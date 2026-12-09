@@ -1,20 +1,24 @@
+import { PLACE_LABELS } from '@fitcore/shared/plan';
 import { useState } from 'react';
-import { activePlace } from '../domain/adaptation';
 import { isSameDay, sessionsInWeekOf, weekDays, weekStreak } from '../domain/history';
 import { repeatedPainZones } from '../domain/pain';
 import { estimateMinutes, muscles, sessionLoads, type Plan, type PlannedExercise } from '../domain/routine';
 import { sessionVolumeKg } from '../domain/session';
-import type { Exercise, PainReport, Profile, Session, WeightUnit, Zone } from '../domain/types';
+import type { PainReport, PlanPlace, Preferences, Session, TrainingSetup, WeightUnit, Zone } from '../domain/types';
 import { CoverImage, HOME_HERO_IMAGE } from './CoverImage';
 import { ExerciseInfoSheet } from './ExerciseInfoSheet';
 import { formatLongDate, formatVolume, formatWeight, greeting } from './format';
-import { REASON_TEXT, ZONE_LABELS } from './labels';
+import { ZONE_LABELS } from './labels';
+import { Logo } from './Logo';
 import { Sheet } from './Sheet';
 
 interface HomeScreenProps {
-  /** Rutina de hoy ya adaptada al perfil y al lugar en uso. */
+  /** Rutina de hoy según el plan del trainer, ajustada por las molestias indicadas. */
   plan: Plan;
-  profile: Profile;
+  setup: TrainingSetup;
+  /** El plan se cargó desde la copia guardada (sin conexión). */
+  offline: boolean;
+  preferences: Preferences;
   history: Session[];
   activeSession?: Session;
   unit: WeightUnit;
@@ -22,20 +26,19 @@ interface HomeScreenProps {
   onStart: () => void;
   onContinue: () => void;
   onFinish: () => void;
-  onSelectPlace: (placeId: string) => void;
+  onSelectPlace: (place: PlanPlace) => void;
   /** Molestia de hoy indicada desde la ficha de un ejercicio, antes de empezar. */
   onPain: (report: PainReport) => void;
-  onCareZone: (zone: Zone) => void;
   onDismissPain: (zone: Zone) => void;
 }
 
 const WEEKDAY_INITIALS = ['L', 'M', 'M', 'J', 'V', 'S', 'D'];
 
 export function HomeScreen(props: HomeScreenProps) {
-  const { profile, history, unit, now, onCareZone, onDismissPain } = props;
+  const { setup, preferences, history, unit, now, offline, onDismissPain } = props;
   const weekSessions = sessionsInWeekOf(history, now);
   const weekVolume = weekSessions.reduce((total, session) => total + sessionVolumeKg(session), 0);
-  const painZones = repeatedPainZones(history, [...profile.careZones, ...profile.dismissedPainAlerts]);
+  const painZones = repeatedPainZones(history, [...setup.careZones, ...preferences.dismissedPainAlerts]);
 
   return (
     <div className="screen home">
@@ -46,18 +49,17 @@ export function HomeScreen(props: HomeScreenProps) {
 
       <WeekStrip history={history} now={now} />
 
+      {offline && <p className="banner">Sin conexión: usas la última versión de tu plan que se descargó.</p>}
+
       {painZones.map((zone) => (
         <section key={zone} className="pain-alert">
           <p>
-            Te ha molestado <strong>{ZONE_LABELS[zone].toLowerCase()}</strong> en tus últimas 3 sesiones. Te recomendamos consultar con un
-            profesional de la salud.
+            Te ha molestado <strong>{ZONE_LABELS[zone].toLowerCase()}</strong> en tus últimas 3 sesiones. Coméntalo con tu trainer y, si sigue, consulta
+            con un profesional de la salud.
           </p>
           <div className="pain-alert-actions">
-            <button type="button" className="button button-ghost" onClick={() => onDismissPain(zone)}>
-              Ahora no
-            </button>
-            <button type="button" className="button button-primary button-grow" onClick={() => onCareZone(zone)}>
-              Cuidar esta zona siempre
+            <button type="button" className="button button-primary button-grow" onClick={() => onDismissPain(zone)}>
+              Entendido
             </button>
           </div>
         </section>
@@ -72,7 +74,8 @@ export function HomeScreen(props: HomeScreenProps) {
         </div>
         <div className="stat">
           <strong className="stat-value">
-            {weekSessions.length}/{profile.daysPerWeek}
+            {weekSessions.length}
+            {setup.daysPerWeek !== null && `/${setup.daysPerWeek}`}
           </strong>
           <span className="stat-label">sesiones semana</span>
         </div>
@@ -81,6 +84,23 @@ export function HomeScreen(props: HomeScreenProps) {
           <span className="stat-label">{unit} esta semana</span>
         </div>
       </div>
+    </div>
+  );
+}
+
+/** Aún no hay plan: el trainer lo arma en la web después de la evaluación. */
+export function NoPlanScreen({ offline }: { offline: boolean }) {
+  return (
+    <div className="screen account">
+      <div className="account-brand">
+        <Logo size={72} />
+      </div>
+      <h1 className="title">{offline ? 'Sin conexión' : 'Tu plan está en preparación'}</h1>
+      <p className="muted">
+        {offline
+          ? 'Conéctate a internet para descargar el plan que armó tu trainer.'
+          : 'Tu trainer arma tu plan después de la evaluación. Cuando esté listo aparecerá aquí.'}
+      </p>
     </div>
   );
 }
@@ -104,12 +124,13 @@ function WeekStrip({ history, now }: { history: Session[]; now: number }) {
 }
 
 function TodayCard(props: HomeScreenProps & { sessionNumber: number }) {
-  const { plan, profile, activeSession, unit, sessionNumber, onStart, onContinue, onFinish, onSelectPlace, onPain } = props;
+  const { plan, setup, activeSession, unit, sessionNumber, onStart, onContinue, onFinish, onSelectPlace, onPain } = props;
   const [info, setInfo] = useState<PlannedExercise>();
   const [choosingPlace, setChoosingPlace] = useState(false);
-  const target = profile.daysPerWeek;
-  const label = sessionNumber <= target ? `Hoy · Sesión ${sessionNumber} de ${target}` : 'Hoy · Sesión extra';
-  const place = profile.places.find(({ id }) => id === (activeSession?.placeId ?? profile.activePlaceId)) ?? activePlace(profile);
+  const target = setup.daysPerWeek;
+  const label = target === null ? 'Hoy' : sessionNumber <= target ? `Hoy · Sesión ${sessionNumber} de ${target}` : 'Hoy · Sesión extra';
+  const places = setup.plans.map(({ place }) => place);
+  const canChoosePlace = activeSession === undefined && places.length > 1;
   const loads = activeSession ? sessionLoads(activeSession) : plan.exercises;
 
   return (
@@ -117,19 +138,14 @@ function TodayCard(props: HomeScreenProps & { sessionNumber: number }) {
       <CoverImage src={HOME_HERO_IMAGE} className="cover" />
       <div className="hero-content">
         <p className="eyebrow accent">{activeSession ? 'En curso' : label}</p>
-        <h2 className="hero-title">{activeSession?.name ?? plan.workout.name}</h2>
+        <h2 className="hero-title">{activeSession?.name ?? plan.routine.name}</h2>
         <div className="hero-meta">
           <span className="muted small">
             {estimateMinutes(loads)} min · {loads.length} ejercicios
           </span>
-          <button
-            type="button"
-            className="place-button"
-            disabled={activeSession !== undefined || profile.places.length < 2}
-            onClick={() => setChoosingPlace(true)}
-          >
-            {place.name}
-            {!activeSession && profile.places.length > 1 && ' ▾'}
+          <button type="button" className="place-button" disabled={!canChoosePlace} onClick={() => setChoosingPlace(true)}>
+            {PLACE_LABELS[activeSession?.placeId ?? plan.place]}
+            {canChoosePlace && ' ▾'}
           </button>
         </div>
         <div className="chips">
@@ -150,7 +166,7 @@ function TodayCard(props: HomeScreenProps & { sessionNumber: number }) {
                 </li>
               ))
             : plan.exercises.map((planned) => (
-                <li key={planned.exercise.id}>
+                <li key={planned.slotId}>
                   <button type="button" className="hero-exercise" onClick={() => setInfo(planned)}>
                     <span>{planned.exercise.name}</span>
                     <span className="muted">{describePlanned(planned, unit)} ›</span>
@@ -158,12 +174,12 @@ function TodayCard(props: HomeScreenProps & { sessionNumber: number }) {
                 </li>
               ))}
         </ul>
-        {!activeSession && plan.omitted.length > 0 && (
-          <p className="muted small">
-            Hoy no incluimos {[...new Set(plan.omitted.map(({ exercise }) => exercise.muscle.toLowerCase()))].join(', ')}:{' '}
-            {REASON_TEXT[plan.omitted[0].reason](omittedZones(plan.omitted[0].exercise, profile.careZones))}.
-          </p>
-        )}
+        {!activeSession &&
+          plan.removedForPain.map(({ name, zone }) => (
+            <p key={name} className="muted small">
+              Hoy no incluimos {name}: no hay una alternativa con tu equipo que no exija {ZONE_LABELS[zone].toLowerCase()}.
+            </p>
+          ))}
         {activeSession ? (
           <div className="hero-actions">
             <button type="button" className="button button-ghost" onClick={onFinish}>
@@ -185,7 +201,6 @@ function TodayCard(props: HomeScreenProps & { sessionNumber: number }) {
       {info && (
         <ExerciseInfoSheet
           planned={info}
-          careZones={profile.careZones}
           unit={unit}
           onClose={() => setInfo(undefined)}
           onPain={(report) => {
@@ -196,19 +211,19 @@ function TodayCard(props: HomeScreenProps & { sessionNumber: number }) {
       )}
 
       {choosingPlace && (
-        <Sheet title="¿Dónde entrenas hoy?" subtitle="La rutina se arma con el equipo de ese lugar. Edita los lugares en Perfil." onClose={() => setChoosingPlace(false)}>
+        <Sheet title="¿Dónde entrenas hoy?" subtitle="Tu trainer armó un plan para cada lugar." onClose={() => setChoosingPlace(false)}>
           <div className="menu-list">
-            {profile.places.map((candidate) => (
+            {places.map((place) => (
               <button
-                key={candidate.id}
+                key={place}
                 type="button"
-                className={candidate.id === profile.activePlaceId ? 'menu-item is-on' : 'menu-item'}
+                className={place === plan.place ? 'menu-item is-on' : 'menu-item'}
                 onClick={() => {
-                  onSelectPlace(candidate.id);
+                  onSelectPlace(place);
                   setChoosingPlace(false);
                 }}
               >
-                <strong>{candidate.name}</strong>
+                <strong>{PLACE_LABELS[place]}</strong>
               </button>
             ))}
           </div>
@@ -216,13 +231,6 @@ function TodayCard(props: HomeScreenProps & { sessionNumber: number }) {
       )}
     </section>
   );
-}
-
-function omittedZones(exercise: Exercise, careZones: Zone[]): string {
-  return exercise.stresses
-    .filter((zone) => careZones.includes(zone))
-    .map((zone) => ZONE_LABELS[zone].toLowerCase())
-    .join(', ');
 }
 
 /** Ej.: "3 × 8 · 40 kg" o "3 × 30 s". */

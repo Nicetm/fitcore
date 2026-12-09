@@ -1,4 +1,6 @@
+import { EQUIPMENT_LABELS, ZONE_LABELS } from '@fitcore/shared/catalog';
 import { formatLongDate, PLAN_LABELS, type MembershipPlan } from '@fitcore/shared/membership';
+import { GOAL_LABELS, PLACE_LABELS, type PlanPlace } from '@fitcore/shared/plan';
 import { formatRut } from '@fitcore/shared/rut';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router';
@@ -6,10 +8,12 @@ import { MembershipBadge } from '../components/MembershipBadge';
 import { TemporaryPassword } from '../components/TemporaryPassword';
 import { useProfile } from '../lib/session';
 import { errorMessage, invoke, supabase } from '../lib/supabase';
-import type { Assignment, ClientDetail, Companionship, Membership, StaffMember } from '../lib/types';
+import type { Assignment, ClientDetail, Companionship, Evaluation, Membership, PlanSummary, StaffMember } from '../lib/types';
 
 const PLANS = Object.keys(PLAN_LABELS) as MembershipPlan[];
 const money = new Intl.NumberFormat('es-CL', { style: 'currency', currency: 'CLP', maximumFractionDigits: 0 });
+
+const PLACES: PlanPlace[] = ['gimnasio', 'casa'];
 
 interface ClientData {
   nombre: string;
@@ -18,18 +22,22 @@ interface ClientData {
   assignments: Assignment[];
   companionships: Companionship[];
   staff: StaffMember[];
+  evaluations: Evaluation[];
+  plans: PlanSummary[];
 }
 
 async function loadClient(id: string): Promise<ClientData> {
-  const [profile, detail, memberships, assignments, companionships, staff] = await Promise.all([
+  const [profile, detail, memberships, assignments, companionships, staff, evaluations, plans] = await Promise.all([
     supabase.from('perfiles').select('nombre').eq('id', id).single<{ nombre: string }>(),
     supabase.from('clientes').select('id, rut, fecha_nacimiento, telefono, correo, consentimiento_en').eq('id', id).single<ClientDetail>(),
     supabase.from('membresias').select('id, plan, inicio, vence, monto, registrado_en').eq('cliente_id', id).order('vence', { ascending: false }).returns<Membership[]>(),
     supabase.from('asignaciones').select('id, trainer_id, desde, hasta').eq('cliente_id', id).order('desde', { ascending: false }).returns<Assignment[]>(),
     supabase.from('acompanamientos').select('id, tipo, inicio, termino, monto').eq('cliente_id', id).order('termino', { ascending: false }).returns<Companionship[]>(),
     supabase.from('perfiles').select('id, nombre, rol, activo').in('rol', ['admin', 'trainer']).returns<StaffMember[]>(),
+    supabase.from('evaluaciones').select('*').eq('cliente_id', id).order('fecha', { ascending: false }).order('id', { ascending: false }).returns<Evaluation[]>(),
+    supabase.from('planes').select('lugar, actualizado_en, rutinas(id)').eq('cliente_id', id).returns<PlanSummary[]>(),
   ]);
-  const failed = [profile, detail, memberships, assignments, companionships, staff].find((result) => result.error);
+  const failed = [profile, detail, memberships, assignments, companionships, staff, evaluations, plans].find((result) => result.error);
   if (failed?.error) throw failed.error;
   return {
     nombre: profile.data!.nombre,
@@ -38,6 +46,8 @@ async function loadClient(id: string): Promise<ClientData> {
     assignments: assignments.data ?? [],
     companionships: companionships.data ?? [],
     staff: staff.data ?? [],
+    evaluations: evaluations.data ?? [],
+    plans: plans.data ?? [],
   };
 }
 
@@ -144,6 +154,39 @@ export function ClientPage() {
         </article>
 
         <article className="card">
+          <div className="card-header">
+            <h2>Evaluación</h2>
+            <Link to={`/clientes/${id}/evaluacion`} className="button secondary">
+              Nueva evaluación
+            </Link>
+          </div>
+          <EvaluationSummary evaluations={data.evaluations} staffName={staffName} />
+        </article>
+
+        <article className="card">
+          <h2>Planes de entrenamiento</h2>
+          {data.evaluations.length === 0 && <p className="muted small">Registra la evaluación antes de armar los planes.</p>}
+          <div className="plan-links">
+            {PLACES.map((place) => {
+              const plan = data.plans.find((candidate) => candidate.lugar === place);
+              return (
+                <Link key={place} to={`/clientes/${id}/plan/${place}`} className="plan-link">
+                  <strong>{PLACE_LABELS[place]}</strong>
+                  <span className="muted small">
+                    {plan
+                      ? `${plan.rutinas.length} ${plan.rutinas.length === 1 ? 'rutina' : 'rutinas'} · actualizado el ${new Date(plan.actualizado_en).toLocaleDateString('es-CL')}`
+                      : place === 'casa'
+                        ? 'Opcional · sin plan'
+                        : 'Sin plan'}
+                  </span>
+                  <span className="accent small">{plan ? 'Editar ›' : 'Armar ›'}</span>
+                </Link>
+              );
+            })}
+          </div>
+        </article>
+
+        <article className="card">
           <h2>Contacto</h2>
           <dl className="details">
             <Detail label="Fecha de nacimiento" value={data.detail.fecha_nacimiento && formatLongDate(data.detail.fecha_nacimiento)} />
@@ -164,6 +207,51 @@ export function ClientPage() {
         />
       )}
     </section>
+  );
+}
+
+const decimal = new Intl.NumberFormat('es-CL', { maximumFractionDigits: 1 });
+
+function measure(value: number | null, unit: string): string | null {
+  return value === null ? null : `${decimal.format(Number(value))} ${unit}`;
+}
+
+/** Última evaluación y la variación de peso y grasa respecto de la anterior. */
+function EvaluationSummary({ evaluations, staffName }: { evaluations: Evaluation[]; staffName: (id: string) => string }) {
+  const [latest, previous] = evaluations;
+  if (!latest) return <p className="muted">Sin evaluaciones.</p>;
+
+  const change = (key: 'peso_kg' | 'grasa_pct', unit: string) => {
+    const now = latest[key];
+    const before = previous?.[key];
+    if (now === null || before === null || before === undefined) return '';
+    const diff = Number(now) - Number(before);
+    return diff === 0 ? ' (sin cambio)' : ` (${diff > 0 ? '+' : ''}${decimal.format(diff)} ${unit})`;
+  };
+
+  return (
+    <>
+      <p className="muted small">
+        {formatLongDate(latest.fecha)} · por {staffName(latest.evaluado_por)}
+      </p>
+      <dl className="details">
+        <Detail label="Objetivo" value={GOAL_LABELS[latest.objetivo]} />
+        <Detail label="Peso" value={measure(latest.peso_kg, 'kg') && `${measure(latest.peso_kg, 'kg')}${change('peso_kg', 'kg')}`} />
+        <Detail label="Grasa corporal" value={measure(latest.grasa_pct, '%') && `${measure(latest.grasa_pct, '%')}${change('grasa_pct', '%')}`} />
+        <Detail label="Zonas a cuidar" value={latest.zonas_cuidar.map((zone) => ZONE_LABELS[zone]).join(', ') || 'Ninguna'} />
+        <Detail label="Disponibilidad" value={`${latest.dias_semana} días por semana${latest.horarios ? ` · ${latest.horarios}` : ''}`} />
+        <Detail label="Equipo en casa" value={latest.equipo_casa.map((item) => EQUIPMENT_LABELS[item]).join(', ') || 'Sin equipo'} />
+        <Detail label="Próxima evaluación" value={`Cada ${latest.horas_reevaluacion} horas entrenadas`} />
+        {latest.notas && <Detail label="Notas" value={latest.notas} />}
+      </dl>
+      <History
+        rows={evaluations.map((evaluation) => [
+          formatLongDate(evaluation.fecha),
+          measure(evaluation.peso_kg, 'kg') ?? '—',
+          measure(evaluation.grasa_pct, '% grasa') ?? '—',
+        ])}
+      />
+    </>
   );
 }
 

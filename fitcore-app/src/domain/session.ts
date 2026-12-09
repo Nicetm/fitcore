@@ -43,11 +43,6 @@ export function canToggleSet(item: SessionExercise, setIndex: number): boolean {
   return setIndex === nextPendingSetIndex(item) || setIndex === lastDoneSetIndex(item);
 }
 
-/** Un ejercicio solo se cambia antes de registrar su primera serie. */
-export function canSwapExercise(item: SessionExercise): boolean {
-  return item.sets.every((set) => !set.done);
-}
-
 export function countSets(session: Session): { done: number; total: number } {
   const sets = session.exercises.flatMap((item) => item.sets);
   return { done: sets.filter((set) => set.done).length, total: sets.length };

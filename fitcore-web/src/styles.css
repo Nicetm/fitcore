@@ -456,3 +456,175 @@ input[aria-invalid='true'] {
   font-size: 1.4rem;
   letter-spacing: 0.08em;
 }
+
+/* ---------- Evaluación y planes ---------- */
+
+.grid-4 {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 16px;
+}
+
+.span-2 {
+  grid-column: span 2;
+}
+
+.field.narrow {
+  max-width: 240px;
+}
+
+.hint {
+  margin-top: 8px;
+}
+
+textarea {
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface-2);
+  font: inherit;
+  color: inherit;
+  resize: vertical;
+}
+
+textarea:focus {
+  border-color: var(--accent);
+  outline: none;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.chip {
+  padding: 8px 14px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--text);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.chip.is-on {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.card-header h2 {
+  margin: 0;
+}
+
+.plan-links {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.plan-link {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 2px 12px;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface-2);
+}
+
+.plan-link .accent {
+  grid-row: span 2;
+  align-self: center;
+  font-weight: 700;
+}
+
+.notice {
+  margin-bottom: 16px;
+  padding: 10px 14px;
+  border-left: 3px solid var(--accent);
+  border-radius: 10px;
+  background: var(--surface);
+  font-size: 0.9rem;
+}
+
+.routine {
+  margin-bottom: 16px;
+}
+
+.routine-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.routine-name {
+  width: 320px;
+  font-weight: 700;
+}
+
+.row-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.icon {
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--surface-3);
+  cursor: pointer;
+}
+
+.icon:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.link.danger {
+  margin-left: 6px;
+  color: var(--danger);
+}
+
+.plan-table tbody tr {
+  cursor: default;
+}
+
+.plan-table tbody tr:hover {
+  background: none;
+}
+
+.plan-table td {
+  vertical-align: middle;
+}
+
+.number {
+  width: 76px;
+}
+
+.range {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.block {
+  display: block;
+  margin-top: 2px;
+}
+
+.add-exercise {
+  margin-top: 12px;
+}

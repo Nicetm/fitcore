@@ -2,9 +2,12 @@ import type { Session, SessionExercise } from './types';
 
 const DAYS_PER_WEEK = 7;
 
-/** `history` está ordenado cronológicamente (más antigua primero). */
-export function findLastPerformance(history: Session[], exerciseId: string): SessionExercise | undefined {
-  for (let index = history.length - 1; index >= 0; index -= 1) {
+/**
+ * Última vez que se hizo el ejercicio, en sesiones desde `since` (marca de tiempo).
+ * `history` está ordenado cronológicamente (más antigua primero).
+ */
+export function findLastPerformance(history: Session[], exerciseId: string, since = 0): SessionExercise | undefined {
+  for (let index = history.length - 1; index >= 0 && history[index].startedAt >= since; index -= 1) {
     const item = history[index].exercises.find(
       (candidate) => candidate.exercise.id === exerciseId && candidate.sets.some((set) => set.done),
     );

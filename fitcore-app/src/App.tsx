@@ -1,25 +1,26 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
+import { useAccount } from './account/AccountGate';
+import { loadSetup, type LoadedSetup } from './account/setup';
 import { constraintsFor, findAlternatives } from './domain/adaptation';
-import { applyPain, mergePain, replaceExercise, skipExercise } from './domain/pain';
-import { buildSessionExercise, createSession, findWorkout, nextWorkout, planWorkout, strongPainZones } from './domain/routine';
-import { canSwapExercise, countSets, sessionReducer, type SessionAction } from './domain/session';
-import type { DayCheck, Exercise, PainReport, Profile, Session, SessionExercise, WeightUnit } from './domain/types';
+import { applyPain, mergePain, skipExercise } from './domain/pain';
+import { buildReplacement, createSession, findRoutine, nextRoutine, planFor, planRoutine, strongPainZones } from './domain/routine';
+import { countSets, sessionReducer, type SessionAction } from './domain/session';
+import type { DayCheck, PainReport, Preferences, Session, SessionExercise, TrainingSetup, WeightUnit } from './domain/types';
 import {
   archiveSession,
   clearActiveSession,
   loadActiveSession,
   loadHistory,
-  loadProfile,
+  loadPreferences,
   loadWeightUnit,
   saveActiveSession,
-  saveProfile,
+  savePreferences,
   saveWeightUnit,
 } from './storage/db';
 import { BottomNav, type Tab } from './ui/BottomNav';
 import { DayCheckSheet } from './ui/DayCheckSheet';
-import { HomeScreen } from './ui/HomeScreen';
+import { HomeScreen, NoPlanScreen } from './ui/HomeScreen';
 import { LoadingScreen } from './ui/Logo';
-import { Onboarding } from './ui/Onboarding';
 import { ProfileScreen } from './ui/ProfileScreen';
 import { SummaryScreen } from './ui/SummaryScreen';
 import { installBackButton, useBack } from './ui/useBack';
@@ -33,11 +34,15 @@ const IDLE_TICK_MS = 30_000;
 /** La pantalla de carga (logo + FITCORE) se ve al menos este tiempo para que no aparezca como un destello. */
 const MIN_LOADING_MS = 900;
 
+const DEFAULT_PREFERENCES: Preferences = { version: 3, place: 'gimnasio', dismissedPainAlerts: [], askDayCheck: true };
+
 const createId = () => crypto.randomUUID();
 
 export function App() {
+  const { account } = useAccount();
   const [loaded, setLoaded] = useState(false);
-  const [profile, setProfile] = useState<Profile>();
+  const [loadedSetup, setLoadedSetup] = useState<LoadedSetup>();
+  const [preferences, setPreferences] = useState<Preferences>(DEFAULT_PREFERENCES);
   const [session, setSession] = useState<Session>();
   const [history, setHistory] = useState<Session[]>([]);
   const [unit, setUnit] = useState<WeightUnit>('kg');
@@ -55,17 +60,18 @@ export function App() {
 
   useEffect(() => {
     const minimumLoading = new Promise((resolve) => setTimeout(resolve, MIN_LOADING_MS));
-    Promise.all([loadActiveSession(), loadHistory(), loadWeightUnit(), loadProfile(), minimumLoading])
-      .then(([storedSession, storedHistory, storedUnit, storedProfile]) => {
+    Promise.all([loadActiveSession(), loadHistory(), loadWeightUnit(), loadPreferences(), loadSetup(account.id), minimumLoading])
+      .then(([storedSession, storedHistory, storedUnit, storedPreferences, setup]) => {
         setSession(storedSession);
         setHistory(storedHistory);
         setInWorkout(storedSession !== undefined);
         if (storedUnit) setUnit(storedUnit);
-        setProfile(storedProfile);
+        if (storedPreferences) setPreferences(storedPreferences);
+        setLoadedSetup(setup);
       })
       .catch(() => setStorageError('No se pudieron leer los datos guardados en el dispositivo.'))
       .finally(() => setLoaded(true));
-  }, []);
+  }, [account.id]);
 
   useEffect(() => {
     if (session) saveActiveSession(session).catch(reportStorageError);
@@ -93,26 +99,33 @@ export function App() {
     }
   }, [now, session?.setTimer, dispatch]);
 
-  const plan = useMemo(() => {
-    if (!profile) return undefined;
-    const workout = (session && findWorkout(session.workoutId)) ?? nextWorkout(profile, history);
-    return planWorkout(workout, profile, history, { energy: 'normal', pains: todayPains });
-  }, [profile, session, history, todayPains]);
+  const setup = loadedSetup?.setup;
+  /** Lugar de hoy: el de la sesión en curso o el elegido, si el trainer armó plan para ese lugar. */
+  const trainingPlan = setup && (planFor(setup, session?.placeId ?? preferences.place) ?? setup.plans[0]);
+
+  const todayPlan = (dayCheck?: DayCheck) => {
+    if (!setup || !trainingPlan) return undefined;
+    const routine = (session && findRoutine(setup, trainingPlan.place, session.workoutId)) ?? nextRoutine(trainingPlan, history);
+    return planRoutine(routine, trainingPlan.place, setup, history, dayCheck);
+  };
+
+  const plan = todayPlan({ energy: 'normal', pains: todayPains });
 
   const changeUnit = (next: WeightUnit) => {
     setUnit(next);
     saveWeightUnit(next).catch(reportStorageError);
   };
 
-  const changeProfile = (next: Profile) => {
-    setProfile(next);
-    saveProfile(next).catch(reportStorageError);
+  const changePreferences = (next: Preferences) => {
+    setPreferences(next);
+    savePreferences(next).catch(reportStorageError);
   };
 
-  const startSession = (dayCheck: DayCheck | undefined, current: Profile) => {
+  const startSession = (dayCheck: DayCheck | undefined) => {
     const day: DayCheck = { energy: dayCheck?.energy ?? 'normal', pains: (dayCheck?.pains ?? []).reduce(mergePain, todayPains) };
-    const todayPlan = planWorkout(nextWorkout(current, history), current, history, day);
-    setSession(createSession(todayPlan, day, Date.now(), createId));
+    const startPlan = todayPlan(day);
+    if (!startPlan) return;
+    setSession(createSession(startPlan, day, Date.now(), createId));
     setTodayPains([]);
     setCheckingDay(false);
     setInWorkout(true);
@@ -143,66 +156,54 @@ export function App() {
   const renderScreen = () => {
     if (!loaded) return <LoadingScreen />;
 
-    if (!profile) {
-      return (
-        <Onboarding
-          planFor={(draft) => planWorkout(nextWorkout(draft, history), draft, history)}
-          onFinish={(created, startNow) => {
-            changeProfile(created);
-            if (startNow) startSession(undefined, created);
-          }}
-        />
-      );
-    }
-
     if (session?.finishedAt !== undefined) {
       return (
         <SummaryScreen
           session={session}
           finishedAt={session.finishedAt}
           history={history}
-          weeklyTarget={profile.daysPerWeek}
+          weeklyTarget={setup?.daysPerWeek ?? null}
           unit={unit}
           onDone={() => closeSummary(session)}
         />
       );
     }
 
-    if (session && inWorkout) {
-      return <Workout session={session} history={history} profile={profile} unit={unit} now={now} dispatch={dispatch} setSession={setSession} onProfileChange={changeProfile} onBack={() => setInWorkout(false)} />;
+    if (session && inWorkout && setup) {
+      return <Workout session={session} history={history} setup={setup} unit={unit} now={now} dispatch={dispatch} setSession={setSession} onBack={() => setInWorkout(false)} />;
     }
 
     return (
       <>
         {tab === 'profile' ? (
-          <ProfileScreen profile={profile} unit={unit} onChange={changeProfile} onUnitChange={changeUnit} />
+          <ProfileScreen careZones={setup?.careZones ?? []} preferences={preferences} unit={unit} onChange={changePreferences} onUnitChange={changeUnit} />
+        ) : plan && setup ? (
+          <HomeScreen
+            plan={plan}
+            setup={setup}
+            offline={loadedSetup?.offline ?? false}
+            preferences={preferences}
+            history={history}
+            activeSession={session}
+            unit={unit}
+            now={now}
+            onStart={() => (preferences.askDayCheck ? setCheckingDay(true) : startSession(undefined))}
+            onContinue={() => setInWorkout(true)}
+            onFinish={finishSession}
+            onSelectPlace={(place) => changePreferences({ ...preferences, place })}
+            onPain={(report) => setTodayPains((current) => mergePain(current, report))}
+            onDismissPain={(zone) => changePreferences({ ...preferences, dismissedPainAlerts: [...preferences.dismissedPainAlerts, zone] })}
+          />
         ) : (
-          plan && (
-            <HomeScreen
-              plan={plan}
-              profile={profile}
-              history={history}
-              activeSession={session}
-              unit={unit}
-              now={now}
-              onStart={() => (profile.askDayCheck ? setCheckingDay(true) : startSession(undefined, profile))}
-              onContinue={() => setInWorkout(true)}
-              onFinish={finishSession}
-              onSelectPlace={(activePlaceId) => changeProfile({ ...profile, activePlaceId })}
-              onPain={(report) => setTodayPains((current) => mergePain(current, report))}
-              onCareZone={(zone) => changeProfile({ ...profile, careZones: [...profile.careZones, zone] })}
-              onDismissPain={(zone) => changeProfile({ ...profile, dismissedPainAlerts: [...profile.dismissedPainAlerts, zone] })}
-            />
-          )
+          <NoPlanScreen offline={loadedSetup === undefined} />
         )}
         <BottomNav tab={tab} onChange={setTab} />
         {checkingDay && (
           <DayCheckSheet
             onCancel={() => setCheckingDay(false)}
             onStart={(dayCheck, stopAsking) => {
-              const current = stopAsking ? { ...profile, askDayCheck: false } : profile;
-              if (stopAsking) changeProfile(current);
-              startSession(dayCheck, current);
+              if (stopAsking) changePreferences({ ...preferences, askDayCheck: false });
+              startSession(dayCheck);
             }}
           />
         )}
@@ -225,31 +226,25 @@ export function App() {
 interface WorkoutProps {
   session: Session;
   history: Session[];
-  profile: Profile;
+  setup: TrainingSetup;
   unit: WeightUnit;
   now: number;
   dispatch: (action: SessionAction) => void;
   setSession: (update: (current: Session | undefined) => Session | undefined) => void;
-  onProfileChange: (profile: Profile) => void;
   onBack: () => void;
 }
 
-/** Conecta la pantalla de entrenamiento con los cambios de ejercicio que dependen del perfil y el historial. */
-function Workout({ session, history, profile, unit, now, dispatch, setSession, onProfileChange, onBack }: WorkoutProps) {
-  const build = (item: SessionExercise, exercise: Exercise, pains: PainReport[]) =>
-    buildSessionExercise(item.slotId, exercise, item.sets.length, history, profile, pains, createId);
+/** Conecta la pantalla de entrenamiento con los ajustes por molestia, que dependen del plan y el historial. */
+function Workout({ session, history, setup, unit, now, dispatch, setSession, onBack }: WorkoutProps) {
+  const update = (change: (current: Session) => Session) => setSession((current) => current && change(current));
 
-  /** Primera alternativa permitida, sin repetir ejercicios de la sesión. */
-  const firstAlternative = (current: Session, item: SessionExercise, pains: PainReport[], target: Profile, used: Set<string>) => {
-    const [alternative] = findAlternatives(item.exercise, constraintsFor(target, strongPainZones(pains), current.placeId), used);
+  /** Primera alternativa permitida en el lugar de la sesión, sin repetir ejercicios. */
+  const replacementFor = (current: Session, used: Set<string>) => (item: SessionExercise, pains: PainReport[]) => {
+    const [alternative] = findAlternatives(item.exercise, constraintsFor(current.placeId, setup, strongPainZones(pains)), used);
     if (!alternative) return undefined;
     used.add(alternative.id);
-    return build(item, alternative, pains);
+    return buildReplacement(item.slotId, alternative, item.sets.length, history, pains, createId);
   };
-
-  const usedIds = (current: Session) => new Set(current.exercises.map(({ exercise }) => exercise.id));
-
-  const update = (change: (current: Session) => Session) => setSession((current) => current && change(current));
 
   return (
     <WorkoutScreen
@@ -259,28 +254,9 @@ function Workout({ session, history, profile, unit, now, dispatch, setSession, o
       now={now}
       dispatch={dispatch}
       onBack={onBack}
-      alternativesFor={(index) =>
-        findAlternatives(session.exercises[index].exercise, constraintsFor(profile, strongPainZones(session.pains), session.placeId), usedIds(session))
-      }
-      onReplace={(index, exercise, permanent) => {
-        const item = session.exercises[index];
-        update((current) => replaceExercise(current, index, build(item, exercise, current.pains)));
-        if (permanent) onProfileChange({ ...profile, swaps: { ...profile.swaps, [item.slotId]: exercise.id } });
-      }}
       onPain={(index, report) =>
-        update((current) => {
-          const used = usedIds(current);
-          return applyPain(current, index, report, (item, pains) => firstAlternative(current, item, pains, profile, used));
-        })
+        update((current) => applyPain(current, index, report, replacementFor(current, new Set(current.exercises.map(({ exercise }) => exercise.id)))))
       }
-      onExclude={(index) => {
-        const item = session.exercises[index];
-        const next = { ...profile, excluded: [...profile.excluded, item.exercise.id] };
-        onProfileChange(next);
-        if (canSwapExercise(item)) {
-          update((current) => replaceExercise(current, index, firstAlternative(current, item, current.pains, next, usedIds(current))));
-        }
-      }}
       onSkip={(index) => update((current) => skipExercise(current, index))}
     />
   );

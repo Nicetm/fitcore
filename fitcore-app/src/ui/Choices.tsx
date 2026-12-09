@@ -7,7 +7,7 @@ interface Option<T> {
 interface OptionCardsProps<T> {
   options: Option<T>[];
   value: T | undefined;
-  columns?: 1 | 2 | 3 | 4;
+  columns?: 1 | 2;
   onChange: (value: T) => void;
 }
 
@@ -29,31 +29,4 @@ export function OptionCards<T extends string | number>({ options, value, columns
       ))}
     </div>
   );
-}
-
-interface PillsProps<T> {
-  options: Option<T>[];
-  selected: T[];
-  onToggle: (value: T) => void;
-}
-
-/** Selección múltiple en píldoras. */
-export function Pills<T extends string>({ options, selected, onToggle }: PillsProps<T>) {
-  return (
-    <div className="pills">
-      {options.map((option) => {
-        const on = selected.includes(option.value);
-        return (
-          <button key={option.value} type="button" className={on ? 'pill is-on' : 'pill'} aria-pressed={on} onClick={() => onToggle(option.value)}>
-            {on ? '✓ ' : ''}
-            {option.label}
-          </button>
-        );
-      })}
-    </div>
-  );
-}
-
-export function toggleValue<T>(values: T[], value: T): T[] {
-  return values.includes(value) ? values.filter((current) => current !== value) : [...values, value];
 }

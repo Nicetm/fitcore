@@ -1,5 +1,5 @@
-import { migrateProfile, migrateSession, type StoredSession } from '../domain/migration';
-import type { Profile, Session, WeightUnit } from '../domain/types';
+import { migratePreferences, migrateSession, type StoredSession } from '../domain/migration';
+import type { Preferences, Session, WeightUnit } from '../domain/types';
 
 const DB_NAME = 'fitcore';
 /** v4: los cambios de esquema se migran al leer; las actualizaciones ya no borran datos. */
@@ -8,7 +8,8 @@ const STATE_STORE = 'state';
 const HISTORY_STORE = 'history';
 const ACTIVE_SESSION_KEY = 'activeSession';
 const WEIGHT_UNIT_KEY = 'weightUnit';
-const PROFILE_KEY = 'profile';
+/** Se mantiene la clave histórica para migrar las preferencias de versiones anteriores. */
+const PREFERENCES_KEY = 'profile';
 
 let databasePromise: Promise<IDBDatabase> | undefined;
 
@@ -82,12 +83,12 @@ export async function saveWeightUnit(unit: WeightUnit): Promise<void> {
   await runTransaction([STATE_STORE], 'readwrite', (tx) => tx.objectStore(STATE_STORE).put(unit, WEIGHT_UNIT_KEY));
 }
 
-export async function loadProfile(): Promise<Profile | undefined> {
-  return migrateProfile(await runTransaction([STATE_STORE], 'readonly', (tx) => tx.objectStore(STATE_STORE).get(PROFILE_KEY)));
+export async function loadPreferences(): Promise<Preferences | undefined> {
+  return migratePreferences(await runTransaction([STATE_STORE], 'readonly', (tx) => tx.objectStore(STATE_STORE).get(PREFERENCES_KEY)));
 }
 
-export async function saveProfile(profile: Profile): Promise<void> {
-  await runTransaction([STATE_STORE], 'readwrite', (tx) => tx.objectStore(STATE_STORE).put(profile, PROFILE_KEY));
+export async function savePreferences(preferences: Preferences): Promise<void> {
+  await runTransaction([STATE_STORE], 'readwrite', (tx) => tx.objectStore(STATE_STORE).put(preferences, PREFERENCES_KEY));
 }
 
 /** Borra todos los datos de entrenamiento del teléfono (al entrar otra persona con su cuenta). */

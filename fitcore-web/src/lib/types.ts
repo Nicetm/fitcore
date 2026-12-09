@@ -1,4 +1,6 @@
+import type { Equipment, Zone } from '@fitcore/shared/catalog';
 import type { MembershipPlan } from '@fitcore/shared/membership';
+import type { Goal, PlanPlace } from '@fitcore/shared/plan';
 
 export type Role = 'admin' | 'trainer' | 'cliente';
 
@@ -53,6 +55,49 @@ export interface Companionship {
   inicio: string;
   termino: string;
   monto: number | null;
+}
+
+export interface Evaluation {
+  id: number;
+  fecha: string;
+  peso_kg: number | null;
+  grasa_pct: number | null;
+  masa_muscular_kg: number | null;
+  cintura_cm: number | null;
+  cadera_cm: number | null;
+  pecho_cm: number | null;
+  brazo_cm: number | null;
+  muslo_cm: number | null;
+  objetivo: Goal;
+  zonas_cuidar: Zone[];
+  dias_semana: number;
+  horarios: string | null;
+  equipo_casa: Equipment[];
+  horas_reevaluacion: number;
+  notas: string | null;
+  evaluado_por: string;
+}
+
+export interface PlanExerciseRow {
+  id?: number;
+  ejercicio_id: string;
+  series: number;
+  reps_min: number;
+  reps_max: number;
+  descanso_seg: number;
+  carga_kg: number | null;
+}
+
+export interface PlanRoutineRow {
+  id?: number;
+  nombre: string;
+  ejercicios: PlanExerciseRow[];
+}
+
+export interface PlanSummary {
+  lugar: PlanPlace;
+  actualizado_en: string;
+  rutinas: { id: number }[];
 }
 
 export interface StaffMember {

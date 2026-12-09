@@ -4,6 +4,8 @@ import { useSession } from './lib/session';
 import { ChangePasswordPage } from './pages/ChangePasswordPage';
 import { ClientPage } from './pages/ClientPage';
 import { ClientsPage } from './pages/ClientsPage';
+import { EvaluationPage } from './pages/EvaluationPage';
+import { PlanEditorPage } from './pages/PlanEditorPage';
 import { LoginPage } from './pages/LoginPage';
 import { NewClientPage } from './pages/NewClientPage';
 import { StaffPage } from './pages/StaffPage';
@@ -22,6 +24,8 @@ export function App() {
         <Route path="clientes" element={<ClientsPage />} />
         <Route path="clientes/nuevo" element={<NewClientPage />} />
         <Route path="clientes/:id" element={<ClientPage />} />
+        <Route path="clientes/:id/evaluacion" element={<EvaluationPage />} />
+        <Route path="clientes/:id/plan/:lugar" element={<PlanEditorPage />} />
         {profile.rol === 'admin' && <Route path="personal" element={<StaffPage />} />}
         <Route path="*" element={<Navigate to="/clientes" replace />} />
       </Route>

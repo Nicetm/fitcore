@@ -1,45 +1,21 @@
-import { ALL_EQUIPMENT, getExercise } from './exercises';
-import { DEFAULT_MINUTES, SESSION_MINUTES } from './profile';
-import type { Equipment, Exercise, Feedback, PainReport, Place, Profile, Session, SessionExercise, Zone } from './types';
+import { getExercise } from '@fitcore/shared/catalog';
+import type { Exercise, Feedback, PainReport, PlanPlace, Preferences, Session, SessionExercise, Zone } from './types';
 
-/** Perfil de versiones anteriores (paquetes de equipo y 3 zonas de molestia). */
+/** Perfiles de versiones anteriores (antes de que el trainer definiera el plan): solo se conservan las preferencias. */
 interface LegacyProfile {
-  level?: 'beginner' | 'intermediate';
-  environment?: string;
-  daysPerWeek?: number;
-  injuries?: Zone[];
+  version?: number;
+  dismissedPainAlerts?: Zone[];
+  askDayCheck?: boolean;
 }
 
-const LEGACY_PLACES: Record<string, Omit<Place, 'id'>> = {
-  'full-gym': { name: 'Gimnasio', kind: 'gym', equipment: ALL_EQUIPMENT },
-  'multi-gym': { name: 'Gimnasio', kind: 'gym', equipment: ['machine', 'cable'] },
-  machines: { name: 'Gimnasio', kind: 'gym', equipment: ['machine', 'cable'] },
-  rack: { name: 'Casa', kind: 'home', equipment: ['barbell', 'rack', 'bench'] },
-  dumbbells: { name: 'Casa', kind: 'home', equipment: ['dumbbell', 'bench'] },
-  bodyweight: { name: 'Casa', kind: 'home', equipment: [] as Equipment[] },
-};
-
-export function migrateProfile(stored: Profile | LegacyProfile | undefined): Profile | undefined {
+export function migratePreferences(stored: Preferences | LegacyProfile | undefined): Preferences | undefined {
   if (!stored) return undefined;
-  if ('version' in stored && stored.version === 2) {
-    return SESSION_MINUTES.includes(stored.minutes) ? stored : { ...stored, minutes: DEFAULT_MINUTES };
-  }
-
-  const legacy = stored as LegacyProfile;
-  const place: Place = { id: 'place-1', ...(LEGACY_PLACES[legacy.environment ?? ''] ?? LEGACY_PLACES['full-gym']) };
+  if (stored.version === 3) return stored as Preferences;
   return {
-    version: 2,
-    goal: 'muscle',
-    experience: legacy.level === 'intermediate' ? 'over-year' : 'under-year',
-    daysPerWeek: legacy.daysPerWeek ?? 3,
-    minutes: DEFAULT_MINUTES,
-    places: [place],
-    activePlaceId: place.id,
-    careZones: legacy.injuries ?? [],
-    excluded: [],
-    swaps: {},
-    dismissedPainAlerts: [],
-    askDayCheck: true,
+    version: 3,
+    place: 'gimnasio',
+    dismissedPainAlerts: stored.dismissedPainAlerts ?? [],
+    askDayCheck: stored.askDayCheck ?? true,
   };
 }
 
@@ -64,9 +40,15 @@ type StoredSession = Omit<Session, 'exercises' | 'pains' | 'placeId'> & {
   todayInjury?: Zone;
 };
 
+/** Lugares de versiones anteriores («home», «home-…», «gym», «place-1»). */
+function migratePlace(placeId: string | undefined): PlanPlace {
+  if (placeId === 'casa' || placeId?.startsWith('home')) return 'casa';
+  return 'gimnasio';
+}
+
 /**
  * La descripción (nombre, músculos y zonas) siempre se toma del catálogo actual; la prescripción
- * guardada (descansos y rangos ajustados al perfil) se conserva.
+ * guardada (descansos y rangos) se conserva.
  */
 function currentExercise(stored: Partial<Exercise> & { id: string }): Exercise | undefined {
   const catalog = getExercise(stored.id);
@@ -91,7 +73,7 @@ export function migrateSession(stored: StoredSession): Session {
   return {
     ...rest,
     exercises,
-    placeId: stored.placeId ?? 'place-1',
+    placeId: migratePlace(stored.placeId),
     pains: stored.pains ?? (todayInjury ? [{ zone: todayInjury, severity: 'strong' }] : []),
     currentExerciseIndex: Math.min(stored.currentExerciseIndex, Math.max(0, exercises.length - 1)),
   };

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { findLastPerformance } from '../domain/history';
 import { compareTrend, lastPerformed, nextPrescription, progressionReason, type Trend } from '../domain/progression';
 import { hasAdjustableLoad } from '../domain/routine';
-import { canSwapExercise, countSets, upcomingExercise, type SessionAction } from '../domain/session';
+import { countSets, upcomingExercise, type SessionAction } from '../domain/session';
 import type { Exercise, PainReport, Session, SessionExercise, SetTimer, WeightUnit } from '../domain/types';
 import { CoverImage, exerciseImage } from './CoverImage';
 import { formatClock, formatPrescription, formatWeight } from './format';
@@ -21,17 +21,14 @@ interface WorkoutScreenProps {
   now: number;
   dispatch: (action: SessionAction) => void;
   onBack: () => void;
-  alternativesFor: (exerciseIndex: number) => Exercise[];
-  onReplace: (exerciseIndex: number, exercise: Exercise, permanent: boolean) => void;
   onPain: (exerciseIndex: number, report: PainReport) => void;
-  onExclude: (exerciseIndex: number) => void;
   onSkip: (exerciseIndex: number) => void;
 }
 
 const TREND_VERBS: Record<Trend, string> = { up: 'sube a', same: 'repites', down: 'baja a' };
 
 export function WorkoutScreen(props: WorkoutScreenProps) {
-  const { session, history, unit, now, dispatch, onBack, alternativesFor, onReplace, onPain, onExclude, onSkip } = props;
+  const { session, history, unit, now, dispatch, onBack, onPain, onSkip } = props;
   const [menuOpen, setMenuOpen] = useState(false);
   const exerciseIndex = session.currentExerciseIndex;
   const item = session.exercises[exerciseIndex];
@@ -103,12 +100,13 @@ export function WorkoutScreen(props: WorkoutScreenProps) {
         )}
         {session.removedForPain?.map(({ name, zone }) => (
           <p key={name} className="pain-note">
-            Quitamos {name} de hoy: no hay una alternativa con tu equipo que no cargue {ZONE_LABELS[zone].toLowerCase()}.
+            Quitamos {name} de hoy: no hay una alternativa con tu equipo que no exija {ZONE_LABELS[zone].toLowerCase()}. Tu trainer verá el cambio.
           </p>
         ))}
         {item.replacedForPain && (
           <p className="pain-note">
-            Reemplaza a {item.replacedForPain.name}: este ejercicio no carga {ZONE_LABELS[item.replacedForPain.zone].toLowerCase()}.
+            Reemplaza hoy a {item.replacedForPain.name}: este ejercicio no exige {ZONE_LABELS[item.replacedForPain.zone].toLowerCase()}. Tu trainer verá el
+            cambio.
           </p>
         )}
         {item.mildPain && (
@@ -117,10 +115,14 @@ export function WorkoutScreen(props: WorkoutScreenProps) {
             aumenta.
           </p>
         )}
-        {previous && (
+        {(previous || item.basis === 'trainer') && (
           <div className="exercise-meta">
-            <LastTime previous={previous} unit={unit} />
-            <ProgressionNote previous={previous} unit={unit} />
+            {previous && <LastTime previous={previous} unit={unit} />}
+            {item.basis === 'trainer' ? (
+              <span className="muted small">Hoy usas lo que indicó tu trainer. Desde la próxima sesión la app ajusta según cómo te vaya.</span>
+            ) : (
+              previous && <ProgressionNote previous={previous} unit={unit} />
+            )}
           </div>
         )}
       </section>
@@ -174,12 +176,9 @@ export function WorkoutScreen(props: WorkoutScreenProps) {
       {menuOpen && (
         <ExerciseMenu
           exercise={exercise}
-          started={!canSwapExercise(item)}
-          alternatives={alternativesFor(exerciseIndex)}
+          started={item.sets.some((set) => set.done)}
           onClose={() => setMenuOpen(false)}
-          onReplace={(replacement, permanent) => close(() => onReplace(exerciseIndex, replacement, permanent))}
           onPain={(report) => close(() => onPain(exerciseIndex, report))}
-          onExclude={() => close(() => onExclude(exerciseIndex))}
           onSkip={() => close(() => onSkip(exerciseIndex))}
         />
       )}

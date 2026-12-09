@@ -1,4 +1,102 @@
-import type { Equipment, Exercise, Level, Pattern, Zone } from './types';
+/**
+ * Catálogo de ejercicios compartido por la web (el trainer arma los planes) y la app (los ejecuta).
+ * Sin dependencias.
+ */
+
+export type Measurement = 'load' | 'reps' | 'time';
+
+/** Nivel de cargas iniciales de referencia. */
+export type Level = 'beginner' | 'intermediate';
+
+export type Equipment =
+  | 'barbell'
+  | 'dumbbell'
+  | 'bench'
+  | 'rack'
+  | 'pullup-bar'
+  | 'bands'
+  | 'kettlebell'
+  | 'trx'
+  | 'machine'
+  | 'cable';
+
+/** Zonas del cuerpo que un ejercicio puede exigir o que pueden molestar. */
+export type Zone = 'neck' | 'shoulder' | 'elbow' | 'wrist' | 'upper-back' | 'ribs' | 'lumbar' | 'hip' | 'knee' | 'ankle';
+
+/** Patrón de movimiento: agrupa ejercicios equivalentes para reemplazos. */
+export type Pattern =
+  | 'horizontal-push'
+  | 'vertical-push'
+  | 'vertical-pull'
+  | 'horizontal-pull'
+  | 'shoulder-raise'
+  | 'squat'
+  | 'lunge'
+  | 'knee-extension'
+  | 'hinge'
+  | 'knee-flexion'
+  | 'elbow-flexion'
+  | 'elbow-extension'
+  | 'core-front'
+  | 'core-side';
+
+export interface Range {
+  min: number;
+  max: number;
+}
+
+/** Todas las cargas se expresan en kg. `target` son repeticiones o segundos según `measurement`. */
+export interface Exercise {
+  id: string;
+  name: string;
+  /** Grupo muscular general, para agrupar la rutina («Brazos»). */
+  muscle: string;
+  /** Músculos que trabaja, el principal primero («Bíceps», «Braquial», «Antebrazo»). */
+  works: string[];
+  pattern: Pattern;
+  /** Equipo necesario (todo); vacío = peso corporal. */
+  requires: Equipment[];
+  /** Zonas que el ejercicio exige (articulaciones y zonas sensibles): se evita o se aliviana si molestan. */
+  stresses: Zone[];
+  /** Requiere técnica previa: no se propone en reemplazos automáticos. */
+  advanced?: boolean;
+  measurement: Measurement;
+  stepKg: number;
+  minWeightKg: number;
+  maxWeightKg?: number;
+  /** Carga de referencia cuando el trainer no indicó una. */
+  startKg: Record<Level, number>;
+  target: Range;
+  restSeconds: number;
+}
+
+export const ZONES: Zone[] = ['neck', 'shoulder', 'elbow', 'wrist', 'upper-back', 'ribs', 'lumbar', 'hip', 'knee', 'ankle'];
+
+export const ZONE_LABELS: Record<Zone, string> = {
+  neck: 'Cuello',
+  shoulder: 'Hombro',
+  elbow: 'Codo',
+  wrist: 'Muñeca y mano',
+  'upper-back': 'Espalda alta',
+  ribs: 'Costillas',
+  lumbar: 'Zona lumbar',
+  hip: 'Cadera',
+  knee: 'Rodilla',
+  ankle: 'Tobillo y pie',
+};
+
+export const EQUIPMENT_LABELS: Record<Equipment, string> = {
+  barbell: 'Barra y discos',
+  dumbbell: 'Mancuernas',
+  bench: 'Banco',
+  rack: 'Rack o jaula',
+  'pullup-bar': 'Barra de dominadas',
+  bands: 'Bandas elásticas',
+  kettlebell: 'Kettlebell',
+  trx: 'TRX',
+  machine: 'Máquinas',
+  cable: 'Poleas',
+};
 
 export const ALL_EQUIPMENT: Equipment[] = [
   'barbell',
@@ -248,6 +346,7 @@ export function getExercise(id: string): Exercise | undefined {
   return BY_ID.get(id);
 }
 
-export function exercisesForPattern(pattern: Pattern): Exercise[] {
-  return CATALOG.filter((exercise) => exercise.pattern === pattern);
+/** Ejercicios que se pueden hacer con ese equipo (los de peso corporal siempre). */
+export function exercisesForEquipment(equipment: Equipment[]): Exercise[] {
+  return CATALOG.filter((exercise) => exercise.requires.every((item) => equipment.includes(item)));
 }

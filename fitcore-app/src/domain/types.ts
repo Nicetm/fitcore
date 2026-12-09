@@ -1,120 +1,58 @@
-export type Measurement = 'load' | 'reps' | 'time';
+import type { Equipment, Exercise, Zone } from '@fitcore/shared/catalog';
+import type { PlanPlace } from '@fitcore/shared/plan';
+
+export type { Equipment, Exercise, Level, Measurement, Pattern, Range, Zone } from '@fitcore/shared/catalog';
+export type { PlanPlace } from '@fitcore/shared/plan';
 
 /** Esfuerzo percibido al terminar un ejercicio; la progresión lo traduce a repeticiones en reserva (RIR). */
 export type Feedback = 'very-easy' | 'easy' | 'moderate' | 'failure' | 'missed';
 
 export type WeightUnit = 'kg' | 'lb';
 
-export type Goal = 'muscle' | 'fat-loss' | 'recomp';
-
-export type Experience = 'none' | 'under-year' | 'over-year';
-
-/** Nivel de cargas derivado de la experiencia. */
-export type Level = 'beginner' | 'intermediate';
-
-export type SessionMinutes = 30 | 60 | 90 | 120;
-
-export type PlaceKind = 'gym' | 'home' | 'outdoor';
-
-export type Equipment =
-  | 'barbell'
-  | 'dumbbell'
-  | 'bench'
-  | 'rack'
-  | 'pullup-bar'
-  | 'bands'
-  | 'kettlebell'
-  | 'trx'
-  | 'machine'
-  | 'cable';
-
-/** Zonas del cuerpo que un ejercicio puede cargar o que pueden molestar. */
-export type Zone =
-  | 'neck'
-  | 'shoulder'
-  | 'elbow'
-  | 'wrist'
-  | 'upper-back'
-  | 'ribs'
-  | 'lumbar'
-  | 'hip'
-  | 'knee'
-  | 'ankle';
+export type PrescriptionBasis = 'trainer' | 'progression';
 
 /** Leve: se mantiene el ejercicio con menos carga. Fuerte: se reemplaza. */
 export type Severity = 'mild' | 'strong';
 
 export type Energy = 'low' | 'normal' | 'high';
 
-/** Patrón de movimiento: define el hueco de la rutina y las alternativas válidas. */
-export type Pattern =
-  | 'horizontal-push'
-  | 'vertical-push'
-  | 'vertical-pull'
-  | 'horizontal-pull'
-  | 'shoulder-raise'
-  | 'squat'
-  | 'lunge'
-  | 'knee-extension'
-  | 'hinge'
-  | 'knee-flexion'
-  | 'elbow-flexion'
-  | 'elbow-extension'
-  | 'core-front'
-  | 'core-side';
-
-export interface Range {
-  min: number;
-  max: number;
+/** Ejercicio del plan que armó el trainer; `exercise` ya trae el rango y el descanso indicados. */
+export interface PlanExercise {
+  id: number;
+  exercise: Exercise;
+  sets: number;
+  /** Carga inicial indicada por el trainer (vacía en ejercicios sin peso). */
+  loadKg: number | null;
+  /** Desde cuándo rige lo indicado: la app progresa con lo hecho después de esta fecha. */
+  prescribedAt: number;
 }
 
-/** Todas las cargas se expresan en kg. `target` son repeticiones o segundos según `measurement`. */
-export interface Exercise {
-  id: string;
+export interface PlanRoutine {
+  id: number;
   name: string;
-  /** Grupo muscular general, para agrupar la rutina («Brazos»). */
-  muscle: string;
-  /** Músculos que trabaja, el principal primero («Bíceps», «Braquial», «Antebrazo»). */
-  works: string[];
-  pattern: Pattern;
-  /** Equipo necesario (todo); vacío = peso corporal. */
-  requires: Equipment[];
-  /** Zonas que el ejercicio exige (articulaciones y zonas sensibles): se evita o se aliviana si molestan. */
-  stresses: Zone[];
-  /** Requiere técnica previa: no se propone a quien nunca entrenó con pesas. */
-  advanced?: boolean;
-  measurement: Measurement;
-  stepKg: number;
-  minWeightKg: number;
-  maxWeightKg?: number;
-  /** Carga inicial por nivel cuando aún no hay historial del ejercicio. */
-  startKg: Record<Level, number>;
-  target: Range;
-  restSeconds: number;
+  exercises: PlanExercise[];
 }
 
-export interface Place {
-  id: string;
-  name: string;
-  kind: PlaceKind;
-  equipment: Equipment[];
+export interface TrainingPlan {
+  place: PlanPlace;
+  routines: PlanRoutine[];
 }
 
-export interface Profile {
-  version: 2;
-  goal: Goal;
-  experience: Experience;
-  daysPerWeek: number;
-  minutes: SessionMinutes;
-  places: Place[];
-  activePlaceId: string;
-  /** Lesiones permanentes: se evitan siempre los ejercicios que cargan estas zonas. */
+/** Lo que define el trainer en la web: planes y datos de la última evaluación. */
+export interface TrainingSetup {
+  plans: TrainingPlan[];
+  /** Zonas a cuidar: no se proponen reemplazos que las exijan. */
   careZones: Zone[];
-  /** Ejercicios marcados «No recomendar más». */
-  excluded: string[];
-  /** Cambios «Siempre»: hueco de rutina → ejercicio elegido. */
-  swaps: Record<string, string>;
-  /** Avisos de molestia repetida descartados por el usuario. */
+  homeEquipment: Equipment[];
+  /** Sesiones por semana acordadas con el trainer. */
+  daysPerWeek: number | null;
+}
+
+/** Preferencias del cliente en este teléfono. */
+export interface Preferences {
+  version: 3;
+  place: PlanPlace;
+  /** Avisos de molestia repetida descartados por el cliente. */
   dismissedPainAlerts: Zone[];
   askDayCheck: boolean;
 }
@@ -139,9 +77,11 @@ export interface WorkSet {
 }
 
 export interface SessionExercise {
-  /** Hueco de la rutina que ocupa; permite guardar un cambio «Siempre». */
+  /** Ejercicio del plan que ocupa (se mantiene aunque se reemplace por molestia). */
   slotId: string;
   exercise: Exercise;
+  /** De dónde salió la carga de hoy: lo indicado por el trainer o la progresión automática. */
+  basis?: PrescriptionBasis;
   sets: WorkSet[];
   feedback?: Feedback;
   /** Zona con molestia leve: la carga se redujo y se recomienda parar si el dolor aumenta. */
@@ -167,9 +107,10 @@ export interface SetTimer {
 
 export interface Session {
   id: string;
+  /** Rutina del plan (`PlanRoutine.id`) como texto. */
   workoutId: string;
   name: string;
-  placeId: string;
+  placeId: PlanPlace;
   startedAt: number;
   finishedAt?: number;
   currentExerciseIndex: number;

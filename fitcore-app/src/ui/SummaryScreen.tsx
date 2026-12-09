@@ -12,7 +12,8 @@ interface SummaryScreenProps {
   session: Session;
   finishedAt: number;
   history: Session[];
-  weeklyTarget: number;
+  /** Sesiones por semana acordadas con el trainer, si ya hay evaluación. */
+  weeklyTarget: number | null;
   unit: WeightUnit;
   onDone: () => void;
 }
@@ -37,9 +38,10 @@ export function SummaryScreen({ session, finishedAt, history, weeklyTarget, unit
           {formatShortDate(session.startedAt)} · {session.name}
         </p>
         <h1 className="title">Sesión completada</h1>
-        <ProgressRing progress={weekCount / weeklyTarget} size={150} stroke={12}>
+        <ProgressRing progress={weeklyTarget ? weekCount / weeklyTarget : 1} size={150} stroke={12}>
           <strong className="ring-number">
-            {weekCount}/{weeklyTarget}
+            {weekCount}
+            {weeklyTarget !== null && `/${weeklyTarget}`}
           </strong>
           <span className="muted small">esta semana</span>
         </ProgressRing>

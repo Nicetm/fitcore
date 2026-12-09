@@ -1,0 +1,370 @@
+import {
+  ALL_EQUIPMENT,
+  exercisesForEquipment,
+  getExercise,
+  ZONE_LABELS,
+  type Equipment,
+  type Exercise,
+  type Zone,
+} from '@fitcore/shared/catalog';
+import { PLACE_LABELS, type PlanPlace } from '@fitcore/shared/plan';
+import { useEffect, useMemo, useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router';
+import { errorMessage, supabase } from '../lib/supabase';
+import type { PlanExerciseRow, PlanRoutineRow } from '../lib/types';
+
+const PLACES: PlanPlace[] = ['gimnasio', 'casa'];
+const DEFAULT_SETS = 3;
+const ROUTINE_LETTERS = 'ABCDEFG';
+
+interface StoredRoutine {
+  id: number;
+  nombre: string;
+  orden: number;
+  ejercicios_rutina: (PlanExerciseRow & { id: number; orden: number })[];
+}
+
+interface Context {
+  nombre: string;
+  zonas: Zone[];
+  equipoCasa: Equipment[];
+  routines: PlanRoutineRow[];
+}
+
+function newExercise(exercise: Exercise): PlanExerciseRow {
+  return {
+    ejercicio_id: exercise.id,
+    series: DEFAULT_SETS,
+    reps_min: exercise.target.min,
+    reps_max: exercise.target.max,
+    descanso_seg: exercise.restSeconds,
+    carga_kg: exercise.measurement === 'load' ? exercise.startKg.beginner : null,
+  };
+}
+
+function move<T>(items: T[], from: number, to: number): T[] {
+  if (to < 0 || to >= items.length) return items;
+  const next = [...items];
+  const [item] = next.splice(from, 1);
+  next.splice(to, 0, item);
+  return next;
+}
+
+async function loadContext(clientId: string, place: PlanPlace): Promise<Context> {
+  const [profile, evaluation, plan] = await Promise.all([
+    supabase.from('perfiles').select('nombre').eq('id', clientId).single<{ nombre: string }>(),
+    supabase
+      .from('evaluaciones')
+      .select('zonas_cuidar, equipo_casa')
+      .eq('cliente_id', clientId)
+      .order('fecha', { ascending: false })
+      .order('id', { ascending: false })
+      .limit(1)
+      .maybeSingle<{ zonas_cuidar: Zone[]; equipo_casa: Equipment[] }>(),
+    supabase
+      .from('planes')
+      .select('rutinas(id, nombre, orden, ejercicios_rutina(id, orden, ejercicio_id, series, reps_min, reps_max, descanso_seg, carga_kg))')
+      .eq('cliente_id', clientId)
+      .eq('lugar', place)
+      .maybeSingle<{ rutinas: StoredRoutine[] }>(),
+  ]);
+  const failed = [profile, evaluation, plan].find((result) => result.error);
+  if (failed?.error) throw failed.error;
+
+  const routines = [...(plan.data?.rutinas ?? [])]
+    .sort((a, b) => a.orden - b.orden)
+    .map((routine) => ({
+      id: routine.id,
+      nombre: routine.nombre,
+      ejercicios: [...routine.ejercicios_rutina]
+        .sort((a, b) => a.orden - b.orden)
+        .map(({ id, ejercicio_id, series, reps_min, reps_max, descanso_seg, carga_kg }) => ({
+          id,
+          ejercicio_id,
+          series,
+          reps_min,
+          reps_max,
+          descanso_seg,
+          carga_kg: carga_kg === null ? null : Number(carga_kg),
+        })),
+    }));
+
+  return {
+    nombre: profile.data!.nombre,
+    zonas: evaluation.data?.zonas_cuidar ?? [],
+    equipoCasa: evaluation.data?.equipo_casa ?? [],
+    routines,
+  };
+}
+
+/** El trainer arma el plan de un lugar: rutinas en orden de rotación, cada una con sus ejercicios y su prescripción. */
+export function PlanEditorPage() {
+  const { id = '', lugar } = useParams();
+  const place = PLACES.includes(lugar as PlanPlace) ? (lugar as PlanPlace) : 'gimnasio';
+  const navigate = useNavigate();
+  const [context, setContext] = useState<Context>();
+  const [routines, setRoutines] = useState<PlanRoutineRow[]>([]);
+  const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [saved, setSaved] = useState(false);
+
+  useEffect(() => {
+    loadContext(id, place).then(
+      (loaded) => {
+        setContext(loaded);
+        setRoutines(loaded.routines);
+      },
+      (caught: unknown) => setError(errorMessage(caught)),
+    );
+  }, [id, place]);
+
+  const equipment = place === 'gimnasio' ? ALL_EQUIPMENT : (context?.equipoCasa ?? []);
+  const available = useMemo(() => exercisesForEquipment(equipment), [equipment]);
+  const groups = useMemo(() => {
+    const byMuscle = new Map<string, Exercise[]>();
+    for (const exercise of available) byMuscle.set(exercise.muscle, [...(byMuscle.get(exercise.muscle) ?? []), exercise]);
+    return [...byMuscle];
+  }, [available]);
+
+  const edit = (next: PlanRoutineRow[]) => {
+    setSaved(false);
+    setRoutines(next);
+  };
+
+  const updateRoutine = (index: number, change: Partial<PlanRoutineRow>) => {
+    setSaved(false);
+    setRoutines((current) => current.map((routine, position) => (position === index ? { ...routine, ...change } : routine)));
+  };
+
+  const updateExercise = (routineIndex: number, exerciseIndex: number, change: Partial<PlanExerciseRow>) =>
+    updateRoutine(routineIndex, {
+      ejercicios: routines[routineIndex].ejercicios.map((item, position) => (position === exerciseIndex ? { ...item, ...change } : item)),
+    });
+
+  const addRoutine = () => {
+    setSaved(false);
+    setRoutines((current) => [...current, { nombre: `Rutina ${ROUTINE_LETTERS[current.length] ?? current.length + 1}`, ejercicios: [] }]);
+  };
+
+  const save = async () => {
+    const invalid = routines.find((routine) => routine.nombre.trim() === '' || routine.ejercicios.length === 0);
+    if (invalid) {
+      setError(invalid.nombre.trim() === '' ? 'Cada rutina necesita un nombre.' : `La rutina «${invalid.nombre}» no tiene ejercicios.`);
+      return;
+    }
+    const badRange = routines.flatMap((routine) => routine.ejercicios).find((item) => item.reps_max < item.reps_min);
+    if (badRange) {
+      setError(`${getExercise(badRange.ejercicio_id)?.name}: el máximo de repeticiones es menor que el mínimo.`);
+      return;
+    }
+    setSaving(true);
+    setError(null);
+    const { error: saveError } = await supabase.rpc('guardar_plan', { p_cliente: id, p_lugar: place, p_rutinas: routines });
+    setSaving(false);
+    if (saveError) {
+      setError(errorMessage(saveError));
+      return;
+    }
+    const reloaded = await loadContext(id, place);
+    setContext(reloaded);
+    setRoutines(reloaded.routines);
+    setSaved(true);
+  };
+
+  if (error && !context) return <p className="error">{error}</p>;
+  if (!context) return <p className="muted">Cargando…</p>;
+
+  return (
+    <section>
+      <header className="page-header">
+        <div>
+          <Link to={`/clientes/${id}`} className="muted small">
+            ‹ {context.nombre}
+          </Link>
+          <h1>Plan {PLACE_LABELS[place].toLowerCase()}</h1>
+          <p className="muted small">
+            Las rutinas se hacen en este orden y luego vuelven a empezar.
+            {place === 'casa' && ` Solo aparecen ejercicios posibles con su equipo de casa${context.equipoCasa.length === 0 ? ' (sin equipo registrado: peso corporal)' : ''}.`}
+          </p>
+        </div>
+        <div className="actions">
+          <button type="button" className="button secondary" onClick={() => navigate(`/clientes/${id}`)}>
+            Volver
+          </button>
+          <button type="button" className="button" disabled={saving} onClick={() => void save()}>
+            {saving ? 'Guardando…' : saved ? 'Guardado' : 'Guardar plan'}
+          </button>
+        </div>
+      </header>
+
+      {context.zonas.length > 0 && (
+        <p className="notice">Zonas a cuidar: {context.zonas.map((zone) => ZONE_LABELS[zone]).join(', ')}. Los ejercicios que las exigen se marcan en naranjo.</p>
+      )}
+      {error && <p className="error">{error}</p>}
+
+      {routines.map((routine, routineIndex) => (
+        <article key={routine.id ?? `nueva-${routineIndex}`} className="card routine">
+          <div className="routine-header">
+            <input className="routine-name" value={routine.nombre} onChange={(event) => updateRoutine(routineIndex, { nombre: event.target.value })} aria-label="Nombre de la rutina" />
+            <div className="row-actions">
+              <button type="button" className="icon" disabled={routineIndex === 0} onClick={() => edit(move(routines, routineIndex, routineIndex - 1))} aria-label="Subir rutina">
+                ↑
+              </button>
+              <button type="button" className="icon" disabled={routineIndex === routines.length - 1} onClick={() => edit(move(routines, routineIndex, routineIndex + 1))} aria-label="Bajar rutina">
+                ↓
+              </button>
+              <button type="button" className="link danger" onClick={() => edit(routines.filter((_, position) => position !== routineIndex))}>
+                Quitar rutina
+              </button>
+            </div>
+          </div>
+
+          {routine.ejercicios.length > 0 && (
+            <table className="table plan-table">
+              <thead>
+                <tr>
+                  <th>Ejercicio</th>
+                  <th>Series</th>
+                  <th>Reps / seg</th>
+                  <th>Descanso (s)</th>
+                  <th>Carga inicial (kg)</th>
+                  <th />
+                </tr>
+              </thead>
+              <tbody>
+                {routine.ejercicios.map((item, exerciseIndex) => {
+                  const exercise = getExercise(item.ejercicio_id);
+                  const conflict = exercise?.stresses.filter((zone) => context.zonas.includes(zone)) ?? [];
+                  const unavailable = exercise !== undefined && !available.includes(exercise);
+                  return (
+                    <tr key={item.id ?? `nuevo-${exerciseIndex}`}>
+                      <td>
+                        <strong className={conflict.length > 0 ? 'accent' : undefined}>{exercise?.name ?? item.ejercicio_id}</strong>
+                        <span className="muted small block">
+                          {exercise?.works.join(', ')}
+                          {conflict.length > 0 && ` · exige ${conflict.map((zone) => ZONE_LABELS[zone].toLowerCase()).join(', ')}`}
+                          {unavailable && ' · no está disponible con el equipo de este lugar'}
+                        </span>
+                      </td>
+                      <td>
+                        <NumberCell value={item.series} min={1} max={10} onChange={(series) => updateExercise(routineIndex, exerciseIndex, { series })} label="Series" />
+                      </td>
+                      <td>
+                        <div className="range">
+                          <NumberCell value={item.reps_min} min={1} max={600} onChange={(reps_min) => updateExercise(routineIndex, exerciseIndex, { reps_min })} label="Mínimo" />
+                          <span className="muted">–</span>
+                          <NumberCell value={item.reps_max} min={1} max={600} onChange={(reps_max) => updateExercise(routineIndex, exerciseIndex, { reps_max })} label="Máximo" />
+                        </div>
+                      </td>
+                      <td>
+                        <NumberCell value={item.descanso_seg} min={15} max={600} step={15} onChange={(descanso_seg) => updateExercise(routineIndex, exerciseIndex, { descanso_seg })} label="Descanso" />
+                      </td>
+                      <td>
+                        {exercise?.measurement === 'load' ? (
+                          <NumberCell
+                            value={item.carga_kg ?? 0}
+                            min={0}
+                            max={500}
+                            step={exercise.stepKg || 1}
+                            onChange={(carga_kg) => updateExercise(routineIndex, exerciseIndex, { carga_kg })}
+                            label="Carga inicial"
+                          />
+                        ) : (
+                          <span className="muted small">Sin peso</span>
+                        )}
+                      </td>
+                      <td>
+                        <div className="row-actions">
+                          <button
+                            type="button"
+                            className="icon"
+                            disabled={exerciseIndex === 0}
+                            onClick={() => updateRoutine(routineIndex, { ejercicios: move(routine.ejercicios, exerciseIndex, exerciseIndex - 1) })}
+                            aria-label="Subir"
+                          >
+                            ↑
+                          </button>
+                          <button
+                            type="button"
+                            className="icon"
+                            disabled={exerciseIndex === routine.ejercicios.length - 1}
+                            onClick={() => updateRoutine(routineIndex, { ejercicios: move(routine.ejercicios, exerciseIndex, exerciseIndex + 1) })}
+                            aria-label="Bajar"
+                          >
+                            ↓
+                          </button>
+                          <button
+                            type="button"
+                            className="icon"
+                            onClick={() => updateRoutine(routineIndex, { ejercicios: routine.ejercicios.filter((_, position) => position !== exerciseIndex) })}
+                            aria-label="Quitar"
+                          >
+                            ×
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          )}
+
+          <select
+            className="add-exercise"
+            value=""
+            onChange={(event) => {
+              const exercise = getExercise(event.target.value);
+              if (exercise) updateRoutine(routineIndex, { ejercicios: [...routine.ejercicios, newExercise(exercise)] });
+            }}
+            aria-label="Agregar ejercicio"
+          >
+            <option value="">+ Agregar ejercicio…</option>
+            {groups.map(([muscle, exercises]) => (
+              <optgroup key={muscle} label={muscle}>
+                {exercises.map((exercise) => (
+                  <option key={exercise.id} value={exercise.id}>
+                    {exercise.name}
+                    {exercise.stresses.some((zone) => context.zonas.includes(zone)) ? ' (exige zona a cuidar)' : ''}
+                  </option>
+                ))}
+              </optgroup>
+            ))}
+          </select>
+        </article>
+      ))}
+
+      <button type="button" className="button secondary" onClick={addRoutine}>
+        + Agregar rutina
+      </button>
+      {routines.length === 0 && <p className="muted small hint">Sin rutinas el cliente no tiene plan {PLACE_LABELS[place].toLowerCase()}. Guardar sin rutinas elimina el plan.</p>}
+    </section>
+  );
+}
+
+interface NumberCellProps {
+  value: number;
+  min: number;
+  max: number;
+  step?: number;
+  label: string;
+  onChange: (value: number) => void;
+}
+
+function NumberCell({ value, min, max, step = 1, label, onChange }: NumberCellProps) {
+  return (
+    <input
+      className="number"
+      type="number"
+      value={value}
+      min={min}
+      max={max}
+      step={step}
+      aria-label={label}
+      onChange={(event) => {
+        const next = Number(event.target.value);
+        if (Number.isFinite(next)) onChange(Math.min(max, Math.max(min, next)));
+      }}
+    />
+  );
+}
