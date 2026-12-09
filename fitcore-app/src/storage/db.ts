@@ -1,0 +1,91 @@
+import { migrateProfile, migrateSession, type StoredSession } from '../domain/migration';
+import type { Profile, Session, WeightUnit } from '../domain/types';
+
+const DB_NAME = 'fitcore';
+/** v4: los cambios de esquema se migran al leer; las actualizaciones ya no borran datos. */
+const DB_VERSION = 4;
+const STATE_STORE = 'state';
+const HISTORY_STORE = 'history';
+const ACTIVE_SESSION_KEY = 'activeSession';
+const WEIGHT_UNIT_KEY = 'weightUnit';
+const PROFILE_KEY = 'profile';
+
+let databasePromise: Promise<IDBDatabase> | undefined;
+
+function openDatabase(): Promise<IDBDatabase> {
+  databasePromise ??= new Promise((resolve, reject) => {
+    const request = indexedDB.open(DB_NAME, DB_VERSION);
+    request.onupgradeneeded = () => {
+      const database = request.result;
+      if (!database.objectStoreNames.contains(STATE_STORE)) database.createObjectStore(STATE_STORE);
+      if (!database.objectStoreNames.contains(HISTORY_STORE)) database.createObjectStore(HISTORY_STORE, { keyPath: 'id' });
+    };
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+  return databasePromise;
+}
+
+async function runTransaction<T>(
+  storeNames: string[],
+  mode: IDBTransactionMode,
+  operation: (transaction: IDBTransaction) => IDBRequest<T>,
+): Promise<T> {
+  const database = await openDatabase();
+  return new Promise((resolve, reject) => {
+    const transaction = database.transaction(storeNames, mode);
+    const request = operation(transaction);
+    transaction.oncomplete = () => resolve(request.result);
+    transaction.onerror = () => reject(transaction.error);
+    transaction.onabort = () => reject(transaction.error);
+  });
+}
+
+export async function loadActiveSession(): Promise<Session | undefined> {
+  const stored = await runTransaction<StoredSession | undefined>([STATE_STORE], 'readonly', (tx) =>
+    tx.objectStore(STATE_STORE).get(ACTIVE_SESSION_KEY),
+  );
+  if (!stored) return undefined;
+  const session = migrateSession(stored);
+  return session.exercises.length > 0 ? session : undefined;
+}
+
+export async function saveActiveSession(session: Session): Promise<void> {
+  await runTransaction([STATE_STORE], 'readwrite', (tx) => tx.objectStore(STATE_STORE).put(session, ACTIVE_SESSION_KEY));
+}
+
+export async function clearActiveSession(): Promise<void> {
+  await runTransaction([STATE_STORE], 'readwrite', (tx) => tx.objectStore(STATE_STORE).delete(ACTIVE_SESSION_KEY));
+}
+
+/** Historial en orden cronológico (más antigua primero). */
+export async function loadHistory(): Promise<Session[]> {
+  const sessions = await runTransaction<StoredSession[]>([HISTORY_STORE], 'readonly', (tx) =>
+    tx.objectStore(HISTORY_STORE).getAll(),
+  );
+  return sessions.map(migrateSession).sort((a, b) => a.startedAt - b.startedAt);
+}
+
+/** Mueve la sesión finalizada al historial y libera la sesión activa en una sola transacción. */
+export async function archiveSession(session: Session): Promise<void> {
+  await runTransaction([STATE_STORE, HISTORY_STORE], 'readwrite', (tx) => {
+    tx.objectStore(HISTORY_STORE).put(session);
+    return tx.objectStore(STATE_STORE).delete(ACTIVE_SESSION_KEY);
+  });
+}
+
+export function loadWeightUnit(): Promise<WeightUnit | undefined> {
+  return runTransaction([STATE_STORE], 'readonly', (tx) => tx.objectStore(STATE_STORE).get(WEIGHT_UNIT_KEY));
+}
+
+export async function saveWeightUnit(unit: WeightUnit): Promise<void> {
+  await runTransaction([STATE_STORE], 'readwrite', (tx) => tx.objectStore(STATE_STORE).put(unit, WEIGHT_UNIT_KEY));
+}
+
+export async function loadProfile(): Promise<Profile | undefined> {
+  return migrateProfile(await runTransaction([STATE_STORE], 'readonly', (tx) => tx.objectStore(STATE_STORE).get(PROFILE_KEY)));
+}
+
+export async function saveProfile(profile: Profile): Promise<void> {
+  await runTransaction([STATE_STORE], 'readwrite', (tx) => tx.objectStore(STATE_STORE).put(profile, PROFILE_KEY));
+}

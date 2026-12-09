@@ -1,0 +1,214 @@
+import { clampWeight, DEFAULT_FEEDBACK } from './progression';
+import type { Feedback, Measurement, Session, SessionExercise, WorkSet } from './types';
+
+export const MIN_SET_VALUE = 1;
+export const PREPARE_SECONDS = 10;
+/** Tiempo para cambiar la valoración propuesta antes de pasar solo al siguiente ejercicio. */
+const RATING_SECONDS = 15;
+const VALUE_STEP: Record<Measurement, number> = { load: 1, reps: 1, time: 5 };
+
+/** Incremento de los botones +/− para repeticiones o segundos. */
+export function valueStep(measurement: Measurement): number {
+  return VALUE_STEP[measurement];
+}
+
+export type SessionAction =
+  | { type: 'update-set'; exerciseIndex: number; setIndex: number; weightKg?: number; value?: number }
+  | { type: 'toggle-set'; exerciseIndex: number; setIndex: number; now: number }
+  | { type: 'start-set'; exerciseIndex: number; setIndex: number; now: number }
+  | { type: 'start-set-timer'; exerciseIndex: number; setIndex: number; now: number }
+  | { type: 'select-exercise'; exerciseIndex: number }
+  | { type: 'rate-exercise'; exerciseIndex: number; feedback: Feedback }
+  | { type: 'advance' }
+  | { type: 'adjust-rest'; seconds: number; now: number }
+  | { type: 'end-rest' }
+  | { type: 'finish'; now: number };
+
+export function isExerciseComplete(item: SessionExercise): boolean {
+  return item.sets.every((set) => set.done);
+}
+
+/** Las series se hacen en orden: solo la primera pendiente puede iniciarse o marcarse. */
+export function nextPendingSetIndex(item: SessionExercise): number {
+  return item.sets.findIndex((set) => !set.done);
+}
+
+/** Solo la última serie hecha puede desmarcarse, para mantener el orden. */
+export function lastDoneSetIndex(item: SessionExercise): number {
+  const pending = nextPendingSetIndex(item);
+  return (pending === -1 ? item.sets.length : pending) - 1;
+}
+
+export function canToggleSet(item: SessionExercise, setIndex: number): boolean {
+  return setIndex === nextPendingSetIndex(item) || setIndex === lastDoneSetIndex(item);
+}
+
+/** Un ejercicio solo se cambia antes de registrar su primera serie. */
+export function canSwapExercise(item: SessionExercise): boolean {
+  return item.sets.every((set) => !set.done);
+}
+
+export function countSets(session: Session): { done: number; total: number } {
+  const sets = session.exercises.flatMap((item) => item.sets);
+  return { done: sets.filter((set) => set.done).length, total: sets.length };
+}
+
+export function sessionVolumeKg(session: Session): number {
+  return session.exercises
+    .filter((item) => item.exercise.measurement === 'load')
+    .flatMap((item) => item.sets)
+    .filter((set) => set.done)
+    .reduce((total, set) => total + set.weightKg * set.value, 0);
+}
+
+/** Siguiente ejercicio sin completar después de `fromIndex`, recorriendo la sesión de forma circular. */
+function findNextExerciseIndex(session: Session, fromIndex: number): number | undefined {
+  const count = session.exercises.length;
+  for (let offset = 1; offset < count; offset += 1) {
+    const index = (fromIndex + offset) % count;
+    if (!isExerciseComplete(session.exercises[index])) return index;
+  }
+  return undefined;
+}
+
+export function sessionReducer(session: Session, action: SessionAction): Session {
+  switch (action.type) {
+    case 'update-set':
+      return updateSets(session, action.exerciseIndex, action.setIndex, (item, set) => ({
+        ...set,
+        weightKg: action.weightKg === undefined ? set.weightKg : clampWeight(item.exercise, action.weightKg),
+        value: action.value === undefined ? set.value : Math.max(MIN_SET_VALUE, Math.round(action.value)),
+      }));
+    case 'toggle-set':
+      if (!canToggleSet(session.exercises[action.exerciseIndex], action.setIndex)) return session;
+      return toggleSet({ ...session, setTimer: undefined, startedSet: undefined }, action.exerciseIndex, action.setIndex, action.now);
+    case 'start-set':
+      return startSet(session, action.exerciseIndex, action.setIndex, action.now);
+    case 'start-set-timer':
+      return startSetTimer(session, action.exerciseIndex, action.setIndex, action.now);
+    case 'select-exercise':
+      return selectExercise(session, action.exerciseIndex);
+    case 'rate-exercise':
+      return updateExercise(session, action.exerciseIndex, (item) => ({ ...item, feedback: action.feedback }));
+    case 'advance':
+      return advance(session);
+    case 'adjust-rest':
+      return adjustRest(session, action.seconds, action.now);
+    case 'end-rest':
+      return advance({ ...session, rest: undefined });
+    case 'finish':
+      return { ...session, rest: undefined, setTimer: undefined, startedSet: undefined, ratingEndsAt: undefined, finishedAt: action.now };
+  }
+}
+
+function updateExercise(session: Session, exerciseIndex: number, update: (item: SessionExercise) => SessionExercise): Session {
+  return {
+    ...session,
+    exercises: session.exercises.map((item, index) => (index === exerciseIndex ? update(item) : item)),
+  };
+}
+
+/** Solo se edita la serie en curso; el ajuste se copia a las pendientes siguientes. */
+function updateSets(
+  session: Session,
+  exerciseIndex: number,
+  setIndex: number,
+  update: (item: SessionExercise, set: WorkSet) => WorkSet,
+): Session {
+  const item = session.exercises[exerciseIndex];
+  if (setIndex !== nextPendingSetIndex(item)) return session;
+  return updateExercise(session, exerciseIndex, (current) => ({
+    ...current,
+    sets: current.sets.map((set, index) => (index >= setIndex ? update(current, set) : set)),
+  }));
+}
+
+/**
+ * Terminar una serie inicia el descanso, salvo la última del ejercicio: ahí se propone «Justo»
+ * y, si queda otro ejercicio, se pasa a él al pedirlo o al vencer la cuenta de valoración.
+ */
+function toggleSet(session: Session, exerciseIndex: number, setIndex: number, now: number): Session {
+  const toggled = updateExercise(session, exerciseIndex, (item) => ({
+    ...item,
+    sets: item.sets.map((set, index) => (index === setIndex ? { ...set, done: !set.done } : set)),
+  }));
+
+  const item = toggled.exercises[exerciseIndex];
+  if (!item.sets[setIndex].done) {
+    return { ...toggled, rest: undefined, completedExerciseIndex: undefined, ratingEndsAt: undefined };
+  }
+
+  if (!isExerciseComplete(item)) {
+    return { ...toggled, rest: { startedAt: now, endsAt: now + item.exercise.restSeconds * 1000 }, completedExerciseIndex: undefined };
+  }
+
+  const hasNext = findNextExerciseIndex(toggled, exerciseIndex) !== undefined;
+  return {
+    ...updateExercise(toggled, exerciseIndex, (current) => ({ ...current, feedback: current.feedback ?? DEFAULT_FEEDBACK })),
+    rest: undefined,
+    completedExerciseIndex: exerciseIndex,
+    ratingEndsAt: hasNext ? now + RATING_SECONDS * 1000 : undefined,
+  };
+}
+
+/** Volver a un ejercicio terminado reabre su valoración para corregirla, sin cuenta regresiva. */
+function selectExercise(session: Session, exerciseIndex: number): Session {
+  const complete = isExerciseComplete(session.exercises[exerciseIndex]);
+  return {
+    ...session,
+    currentExerciseIndex: exerciseIndex,
+    completedExerciseIndex: complete ? exerciseIndex : undefined,
+    ratingEndsAt: undefined,
+  };
+}
+
+/** Pasa al siguiente ejercicio pendiente si el actual quedó completo. */
+function advance(session: Session): Session {
+  if (session.completedExerciseIndex === undefined) return session;
+  return {
+    ...session,
+    completedExerciseIndex: undefined,
+    ratingEndsAt: undefined,
+    currentExerciseIndex: findNextExerciseIndex(session, session.completedExerciseIndex) ?? session.currentExerciseIndex,
+  };
+}
+
+/** Siguiente ejercicio que se mostrará al avanzar, si queda alguno. */
+export function upcomingExercise(session: Session): SessionExercise | undefined {
+  if (session.completedExerciseIndex === undefined) return undefined;
+  const index = findNextExerciseIndex(session, session.completedExerciseIndex);
+  return index === undefined ? undefined : session.exercises[index];
+}
+
+/** ▶ en una serie de repeticiones: empezar corta el descanso pendiente; el nuevo parte al terminarla. */
+function startSet(session: Session, exerciseIndex: number, setIndex: number, now: number): Session {
+  if (setIndex !== nextPendingSetIndex(session.exercises[exerciseIndex])) return session;
+  return { ...session, rest: undefined, setTimer: undefined, startedSet: { exerciseIndex, setIndex, startedAt: now } };
+}
+
+/**
+ * Serie por tiempo: cuenta regresiva de preparación y luego el tiempo de trabajo.
+ * Tocar durante la preparación empieza el trabajo de inmediato.
+ */
+function startSetTimer(session: Session, exerciseIndex: number, setIndex: number, now: number): Session {
+  const item = session.exercises[exerciseIndex];
+  if (setIndex !== nextPendingSetIndex(item)) return session;
+
+  const workMs = item.sets[setIndex].value * 1000;
+  const current = session.setTimer;
+  const preparing = current?.exerciseIndex === exerciseIndex && current.setIndex === setIndex && now < current.workStartsAt;
+  const workStartsAt = preparing ? now : now + PREPARE_SECONDS * 1000;
+
+  return {
+    ...session,
+    rest: undefined,
+    startedSet: undefined,
+    setTimer: { exerciseIndex, setIndex, workStartsAt, endsAt: workStartsAt + workMs },
+  };
+}
+
+function adjustRest(session: Session, seconds: number, now: number): Session {
+  if (!session.rest) return session;
+  const endsAt = session.rest.endsAt + seconds * 1000;
+  return { ...session, rest: endsAt > now ? { ...session.rest, endsAt } : undefined };
+}

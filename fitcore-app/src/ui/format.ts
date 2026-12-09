@@ -1,0 +1,65 @@
+import type { Prescription } from '../domain/progression';
+import type { Measurement, WeightUnit } from '../domain/types';
+import { toDisplayWeight } from '../domain/units';
+
+const numberFormat = new Intl.NumberFormat('es-CL', { maximumFractionDigits: 2 });
+const integerFormat = new Intl.NumberFormat('es-CL', { maximumFractionDigits: 0 });
+const longDateFormat = new Intl.DateTimeFormat('es-CL', { weekday: 'long', day: 'numeric', month: 'long' });
+const shortDateFormat = new Intl.DateTimeFormat('es-CL', { weekday: 'long', day: 'numeric' });
+
+const MORNING_START_HOUR = 6;
+const MORNING_END_HOUR = 12;
+const AFTERNOON_END_HOUR = 20;
+
+export function formatNumber(value: number): string {
+  return numberFormat.format(value);
+}
+
+export function formatWeight(weightKg: number, unit: WeightUnit): string {
+  return `${numberFormat.format(toDisplayWeight(weightKg, unit))} ${unit}`;
+}
+
+export function formatVolume(weightKg: number, unit: WeightUnit): string {
+  return integerFormat.format(toDisplayWeight(weightKg, unit));
+}
+
+export function formatValue(measurement: Measurement, value: number): string {
+  return measurement === 'time' ? `${value} s` : `${value} reps`;
+}
+
+export function formatPrescription(measurement: Measurement, prescription: Prescription, unit: WeightUnit): string {
+  return measurement === 'load'
+    ? `${formatWeight(prescription.weightKg, unit)} × ${prescription.value}`
+    : formatValue(measurement, prescription.value);
+}
+
+export function formatClock(milliseconds: number): string {
+  const totalSeconds = Math.max(0, Math.ceil(milliseconds / 1000));
+  const minutes = Math.floor(totalSeconds / 60);
+  const seconds = totalSeconds % 60;
+  return `${minutes}:${seconds.toString().padStart(2, '0')}`;
+}
+
+export function formatLongDate(timestamp: number): string {
+  return longDateFormat.format(timestamp);
+}
+
+export function formatShortDate(timestamp: number): string {
+  return shortDateFormat.format(timestamp);
+}
+
+export function greeting(timestamp: number): string {
+  const hour = new Date(timestamp).getHours();
+  if (hour < MORNING_START_HOUR) return 'Buenas noches';
+  if (hour < MORNING_END_HOUR) return 'Buenos días';
+  if (hour < AFTERNOON_END_HOUR) return 'Buenas tardes';
+  return 'Buenas noches';
+}
+
+/** Acepta coma o punto decimal; devuelve `undefined` si el texto no es un número. */
+export function parseDecimal(text: string): number | undefined {
+  const trimmed = text.trim();
+  if (trimmed === '') return undefined;
+  const parsed = Number(trimmed.replace(',', '.'));
+  return Number.isFinite(parsed) ? parsed : undefined;
+}

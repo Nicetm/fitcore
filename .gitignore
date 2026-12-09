@@ -1,0 +1,19 @@
+node_modules/
+dist/
+*.log
+.env
+.env.*
+!.env.example
+
+# Android (Capacitor)
+fitcore-app/android/.gradle/
+fitcore-app/android/build/
+fitcore-app/android/app/build/
+fitcore-app/android/capacitor-cordova-android-plugins/build/
+fitcore-app/android/local.properties
+fitcore-app/android/.idea/
+fitcore-app/android/app/src/main/assets/public/
+
+# Supabase local
+supabase/.branches/
+supabase/.temp/
