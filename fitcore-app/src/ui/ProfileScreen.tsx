@@ -1,4 +1,6 @@
+import { formatLongDate } from '@fitcore/shared/membership';
 import { useState, type ReactNode } from 'react';
+import { useAccount } from '../account/AccountGate';
 import { getExercise } from '../domain/exercises';
 import { createPlace } from '../domain/profile';
 import type { Place, PlaceKind, Profile, WeightUnit } from '../domain/types';
@@ -27,6 +29,7 @@ interface ProfileScreenProps {
 
 /** Datos permanentes del usuario. Lo que pasa solo hoy se indica al empezar o durante la sesión. */
 export function ProfileScreen({ profile, unit, onChange, onUnitChange }: ProfileScreenProps) {
+  const { account, signOut } = useAccount();
   const [editingId, setEditingId] = useState<string>();
   const [adding, setAdding] = useState(false);
   const update = (change: Partial<Profile>) => onChange({ ...profile, ...change });
@@ -133,6 +136,18 @@ export function ProfileScreen({ profile, unit, onChange, onUnitChange }: Profile
           <span>Preguntar «¿Cómo llegas hoy?»</span>
           <span className="switch" aria-hidden="true" />
         </button>
+      </Field>
+
+      <Field title="Cuenta">
+        <div className="place-card">
+          <div className="place-text">
+            <strong>{account.name}</strong>
+            {account.lastDay && <span className="muted small">Plan vigente hasta el {formatLongDate(account.lastDay)}</span>}
+          </div>
+          <button type="button" className="text-button" onClick={signOut}>
+            Cerrar sesión
+          </button>
+        </div>
       </Field>
 
       {adding && (

@@ -89,3 +89,16 @@ export async function loadProfile(): Promise<Profile | undefined> {
 export async function saveProfile(profile: Profile): Promise<void> {
   await runTransaction([STATE_STORE], 'readwrite', (tx) => tx.objectStore(STATE_STORE).put(profile, PROFILE_KEY));
 }
+
+/** Borra todos los datos de entrenamiento del teléfono (al entrar otra persona con su cuenta). */
+export async function clearLocalData(): Promise<void> {
+  if (databasePromise) {
+    (await databasePromise).close();
+    databasePromise = undefined;
+  }
+  await new Promise<void>((resolve, reject) => {
+    const request = indexedDB.deleteDatabase(DB_NAME);
+    request.onsuccess = () => resolve();
+    request.onerror = () => reject(request.error);
+  });
+}

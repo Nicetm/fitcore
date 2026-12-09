@@ -1,0 +1,117 @@
+import { membershipStatus, PLAN_LABELS } from '@fitcore/shared/membership';
+import { formatRut, normalizeRut } from '@fitcore/shared/rut';
+import { useEffect, useMemo, useState } from 'react';
+import { Link, useNavigate } from 'react-router';
+import { MembershipBadge } from '../components/MembershipBadge';
+import { useProfile } from '../lib/session';
+import { errorMessage, supabase } from '../lib/supabase';
+import type { ClientRow } from '../lib/types';
+
+type Filter = 'todos' | 'por-vencer' | 'vencida';
+
+const FILTERS: { value: Filter; label: string }[] = [
+  { value: 'todos', label: 'Todos' },
+  { value: 'por-vencer', label: 'Por vencer' },
+  { value: 'vencida', label: 'Vencidos' },
+];
+
+function matches(client: ClientRow, query: string): boolean {
+  if (!query) return true;
+  const rut = normalizeRut(query);
+  if (rut) return client.rut === rut;
+  const text = query.toLowerCase();
+  return client.nombre.toLowerCase().includes(text) || client.rut.replace('-', '').startsWith(text.replace(/[.-]/g, ''));
+}
+
+export function ClientsPage() {
+  const profile = useProfile();
+  const navigate = useNavigate();
+  const [clients, setClients] = useState<ClientRow[]>();
+  const [error, setError] = useState<string | null>(null);
+  const [query, setQuery] = useState('');
+  const [filter, setFilter] = useState<Filter>('todos');
+
+  useEffect(() => {
+    supabase
+      .from('vista_clientes')
+      .select('*')
+      .order('nombre')
+      .returns<ClientRow[]>()
+      .then(({ data, error: loadError }) => (loadError ? setError(errorMessage(loadError)) : setClients(data)));
+  }, []);
+
+  const visible = useMemo(
+    () =>
+      (clients ?? []).filter((client) => {
+        const kind = membershipStatus(client.vence).kind;
+        const byStatus = filter === 'todos' || kind === filter || (filter === 'vencida' && kind === 'sin-membresia');
+        return byStatus && matches(client, query.trim());
+      }),
+    [clients, filter, query],
+  );
+
+  const counts = useMemo(() => {
+    const kinds = (clients ?? []).map((client) => membershipStatus(client.vence).kind);
+    return { porVencer: kinds.filter((kind) => kind === 'por-vencer').length, vencidos: kinds.filter((kind) => kind === 'vencida').length };
+  }, [clients]);
+
+  return (
+    <section>
+      <header className="page-header">
+        <div>
+          <h1>{profile.rol === 'trainer' ? 'Mis alumnos' : 'Clientes'}</h1>
+          {clients && (
+            <p className="muted small">
+              {clients.length} en total · {counts.porVencer} por vencer · {counts.vencidos} vencidos
+            </p>
+          )}
+        </div>
+        <Link to="/clientes/nuevo" className="button">
+          Nuevo cliente
+        </Link>
+      </header>
+
+      <div className="toolbar">
+        <input className="search" placeholder="Buscar por nombre o RUT" value={query} onChange={(event) => setQuery(event.target.value)} />
+        <div className="segmented">
+          {FILTERS.map(({ value, label }) => (
+            <button key={value} type="button" className={filter === value ? 'is-on' : ''} onClick={() => setFilter(value)}>
+              {label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {error && <p className="error">{error}</p>}
+      {!clients && !error && <p className="muted">Cargando…</p>}
+      {clients && visible.length === 0 && <p className="muted">{clients.length === 0 ? 'Aún no hay clientes. Crea el primero.' : 'Ningún cliente coincide.'}</p>}
+
+      {visible.length > 0 && (
+        <table className="table">
+          <thead>
+            <tr>
+              <th>Nombre</th>
+              <th>RUT</th>
+              {profile.rol === 'admin' && <th>Trainer</th>}
+              <th>Plan</th>
+              <th>Membresía</th>
+            </tr>
+          </thead>
+          <tbody>
+            {visible.map((client) => (
+              <tr key={client.id} onClick={() => navigate(`/clientes/${client.id}`)}>
+                <td>{client.nombre}</td>
+                <td>{formatRut(client.rut)}</td>
+                {profile.rol === 'admin' && <td>{client.trainer_nombre ?? '—'}</td>}
+                <td>{client.plan ? PLAN_LABELS[client.plan] : '—'}</td>
+                <td>
+                  <MembershipBadge lastDay={client.vence} />
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </section>
+  );
+}
