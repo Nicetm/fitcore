@@ -1,5 +1,5 @@
 import { PLAN_LABELS, todayInChile, type MembershipPlan } from '@fitcore/shared/membership';
-import { formatRut, normalizeRut } from '@fitcore/shared/rut';
+import { formatRut, formatRutInput, normalizeRut } from '@fitcore/shared/rut';
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { TemporaryPassword } from '../components/TemporaryPassword';
@@ -100,8 +100,8 @@ export function NewClientPage() {
               <span>RUT</span>
               <input
                 value={rut}
-                onChange={(event) => setRut(event.target.value)}
-                onBlur={() => normalizedRut && setRut(formatRut(normalizedRut))}
+                maxLength={12}
+                onChange={(event) => setRut(formatRutInput(event.target.value))}
                 placeholder="12.345.678-5"
                 aria-invalid={rutInvalid}
                 required

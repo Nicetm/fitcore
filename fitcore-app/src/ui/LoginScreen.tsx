@@ -1,4 +1,4 @@
-import { formatRut, normalizeRut } from '@fitcore/shared/rut';
+import { formatRutInput } from '@fitcore/shared/rut';
 import { useState, type FormEvent } from 'react';
 import { AccountError, signInWithRut } from '../account/account';
 import { Logo } from './Logo';
@@ -28,11 +28,6 @@ export function LoginScreen({ initialError, onSignedIn }: LoginScreenProps) {
     }
   };
 
-  const formatOnBlur = () => {
-    const normalized = normalizeRut(rut);
-    if (normalized) setRut(formatRut(normalized));
-  };
-
   return (
     <form className="screen account" onSubmit={(event) => void submit(event)}>
       <div className="account-brand">
@@ -49,8 +44,8 @@ export function LoginScreen({ initialError, onSignedIn }: LoginScreenProps) {
           autoComplete="username"
           placeholder="12.345.678-5"
           value={rut}
-          onChange={(event) => setRut(event.target.value)}
-          onBlur={formatOnBlur}
+          maxLength={12}
+          onChange={(event) => setRut(formatRutInput(event.target.value))}
           required
         />
       </label>

@@ -38,6 +38,21 @@ export function formatRut(rut: string): string {
   return `${body.replace(/\B(?=(\d{3})+(?!\d))/g, '.')}-${digit}`;
 }
 
+/**
+ * Formato mientras se escribe: «123456785» → «12.345.678-5». El último carácter es el dígito
+ * verificador; la K solo se acepta ahí. No valida: para eso está `normalizeRut`.
+ */
+export function formatRutInput(input: string): string {
+  const clean = input
+    .toUpperCase()
+    .replace(/[^0-9K]/g, '')
+    .replace(/K(?=.)/g, '')
+    .slice(0, MAX_BODY_DIGITS + 1);
+  if (clean.length < 2) return clean;
+  const body = clean.slice(0, -1);
+  return `${body.replace(/\B(?=(\d{3})+(?!\d))/g, '.')}-${clean.slice(-1)}`;
+}
+
 /** Usuario interno de Supabase Auth para un RUT normalizado; el cliente nunca lo ve. */
 export function rutLoginEmail(rut: string): string {
   return `${rut.toLowerCase()}@${LOGIN_EMAIL_DOMAIN}`;
