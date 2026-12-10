@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { PlannedExercise } from '../domain/routine';
 import type { PainReport, WeightUnit } from '../domain/types';
+import { ActionButton } from './ActionButton';
 import { formatPrescription } from './format';
 import { EQUIPMENT_LABELS, ZONE_LABELS } from './labels';
 import { PainSheet } from './PainSheet';
@@ -11,7 +12,7 @@ interface ExerciseInfoSheetProps {
   unit: WeightUnit;
   onClose: () => void;
   /** Molestia de hoy reportada desde la ficha: ajusta la rutina antes de empezar. */
-  onPain: (report: PainReport) => void;
+  onPain: (reports: PainReport[]) => void;
 }
 
 /** Ficha del ejercicio desde el inicio: qué trabaja, qué necesita y qué indicó el trainer. */
@@ -47,9 +48,7 @@ export function ExerciseInfoSheet({ planned, unit, onClose, onPain }: ExerciseIn
         </p>
       )}
       <div className="sheet-actions">
-        <button type="button" className="button button-ghost button-block" onClick={() => setReportingPain(true)}>
-          Me molesta algo
-        </button>
+        <ActionButton variant="ghost" icon="heart" label="Me molesta algo" onClick={() => setReportingPain(true)} />
       </div>
     </Sheet>
   );

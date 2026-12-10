@@ -7,7 +7,7 @@ interface ExerciseMenuProps {
   exercise: Exercise;
   started: boolean;
   onClose: () => void;
-  onPain: (report: PainReport) => void;
+  onPain: (reports: PainReport[]) => void;
   onSkip: () => void;
 }
 

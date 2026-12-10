@@ -28,12 +28,6 @@ const PATHS = {
       <path d="M9.6 9.6a2.4 2.4 0 1 1 3.4 2.2c-.7.3-1 .9-1 1.6M12 16.6v.1" />
     </>
   ),
-  info: (
-    <>
-      <circle cx="12" cy="12" r="8.5" />
-      <path d="M12 11v5.5M12 7.6v.1" />
-    </>
-  ),
   user: (
     <>
       <circle cx="12" cy="8" r="4.5" />
@@ -45,6 +39,9 @@ const PATHS = {
   'arrow-up': <path d="M12 20.5v-17M5 10.5l7-7 7 7" />,
   'arrow-down': <path d="M12 3.5v17M5 13.5l7 7 7-7" />,
   equal: <path d="M3.5 9h17M3.5 15h17" />,
+  'arrow-right': <path d="M3.5 12h17M13.5 5l7 7-7 7" />,
+  refresh: <path d="M20.5 12a8.5 8.5 0 1 1-2.5-6M20.5 3.5v5h-5" />,
+  stop: <rect x="4.5" y="4.5" width="15" height="15" rx="3" />,
   mail: (
     <>
       <rect x="3.5" y="5.5" width="17" height="13" rx="2.5" />

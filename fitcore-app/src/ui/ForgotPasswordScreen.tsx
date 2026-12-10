@@ -2,6 +2,7 @@ import { passwordProblem } from '@fitcore/shared/password';
 import { formatRutInput } from '@fitcore/shared/rut';
 import { useState, type FormEvent } from 'react';
 import { AccountError, requestRecoveryCode, resetPasswordWithCode } from '../account/account';
+import { ActionButton } from './ActionButton';
 import { Icon } from './Icons';
 import { useBack } from './useBack';
 
@@ -107,9 +108,12 @@ export function ForgotPasswordScreen({ initialRut, onBack, onDone }: ForgotPassw
       )}
 
       {error && <p className="account-error">{error}</p>}
-      <button type="submit" className="button button-primary button-block" disabled={sending || (destination !== undefined && code.length !== CODE_LENGTH)}>
-        {sending ? 'Enviando…' : destination ? 'Guardar clave nueva' : 'Enviar código'}
-      </button>
+      <ActionButton
+        type="submit"
+        icon={destination ? 'check' : 'mail'}
+        label={sending ? 'Enviando…' : destination ? 'Guardar clave nueva' : 'Enviar código'}
+        disabled={sending || (destination !== undefined && code.length !== CODE_LENGTH)}
+      />
       {destination && (
         <button type="button" className="link-button account-note" disabled={sending} onClick={() => sendCode()}>
           Enviar otro código

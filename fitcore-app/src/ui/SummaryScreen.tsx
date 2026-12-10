@@ -4,6 +4,7 @@ import { countSets, sessionVolumeKg } from '../domain/session';
 import { findPersonalRecords } from '../domain/strength';
 import type { Session, WeightUnit } from '../domain/types';
 import { formatClock, formatPrescription, formatShortDate, formatVolume } from './format';
+import { ActionButton } from './ActionButton';
 import { Icon } from './Icons';
 import { PROGRESSION_TEXT } from './labels';
 import { ProgressRing } from './ProgressRing';
@@ -88,9 +89,9 @@ export function SummaryScreen({ session, finishedAt, history, weeklyTarget, unit
         </section>
       )}
 
-      <button type="button" className="button button-primary button-block summary-done" onClick={onDone}>
-        Listo
-      </button>
+      <div className="summary-done">
+        <ActionButton icon="check" label="Listo" onClick={onDone} />
+      </div>
     </div>
   );
 }

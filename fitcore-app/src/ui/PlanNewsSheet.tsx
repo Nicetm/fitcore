@@ -1,5 +1,6 @@
 import { PLACE_LABELS } from '@fitcore/shared/plan';
 import type { PlanNews } from '../account/setup';
+import { ActionButton } from './ActionButton';
 import { Sheet } from './Sheet';
 
 interface PlanNewsSheetProps {
@@ -30,9 +31,7 @@ export function PlanNewsSheet({ news, sessionKept, onClose }: PlanNewsSheetProps
         </section>
       ))}
       <div className="sheet-actions">
-        <button type="button" className="button button-primary button-block" onClick={onClose}>
-          Entendido
-        </button>
+        <ActionButton icon="check" label="Entendido" onClick={onClose} />
       </div>
     </Sheet>
   );

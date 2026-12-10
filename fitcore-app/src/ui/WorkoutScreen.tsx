@@ -5,6 +5,7 @@ import { hasAdjustableLoad } from '../domain/routine';
 import { countSets, nextPendingSetIndex, sessionVolumeKg, upcomingExercise, type SessionAction } from '../domain/session';
 import type { Exercise, PainReport, Session, SessionExercise, SetTimer, WeightUnit } from '../domain/types';
 import { formatClock, formatPrescription, formatVolume, formatWeight } from './format';
+import { ActionButton } from './ActionButton';
 import { ExerciseDoneCard } from './ExerciseDoneCard';
 import { ExerciseMenu } from './ExerciseMenu';
 import { Icon, MuscleIcon } from './Icons';
@@ -21,7 +22,7 @@ interface WorkoutScreenProps {
   now: number;
   dispatch: (action: SessionAction) => void;
   onBack: () => void;
-  onPain: (exerciseIndex: number, report: PainReport) => void;
+  onPain: (exerciseIndex: number, reports: PainReport[]) => void;
   onSkip: (exerciseIndex: number) => void;
 }
 
@@ -170,9 +171,7 @@ export function WorkoutScreen(props: WorkoutScreenProps) {
           />
         )}
         {sets.done === sets.total && (
-          <button type="button" className="button button-primary button-block" onClick={() => dispatch({ type: 'finish', now: Date.now() })}>
-            Terminar sesión
-          </button>
+          <ActionButton icon="check" label="Terminar sesión" onClick={() => dispatch({ type: 'finish', now: Date.now() })} />
         )}
         {timer && (
           <SetTimerBar
@@ -198,7 +197,7 @@ export function WorkoutScreen(props: WorkoutScreenProps) {
           exercise={exercise}
           started={item.sets.some((set) => set.done)}
           onClose={() => setMenuOpen(false)}
-          onPain={(report) => close(() => onPain(exerciseIndex, report))}
+          onPain={(reports) => close(() => onPain(exerciseIndex, reports))}
           onSkip={() => close(() => onSkip(exerciseIndex))}
         />
       )}
@@ -221,10 +220,11 @@ interface SetActionButtonProps {
 /** Acción principal fija abajo: ▶ empezar la serie y ✓ terminarla (el descanso parte al terminar). */
 function SetActionButton({ setIndex, started, onStart, onFinish }: SetActionButtonProps) {
   return (
-    <button type="button" className="button button-primary button-block with-icon" onClick={started ? onFinish : onStart}>
-      <Icon name={started ? 'check' : 'play'} />
-      {started ? 'Terminar' : 'Empezar'} serie {setIndex + 1}
-    </button>
+    <ActionButton
+      icon={started ? 'check' : 'play'}
+      label={`${started ? 'Terminar' : 'Empezar'} serie ${setIndex + 1}`}
+      onClick={started ? onFinish : onStart}
+    />
   );
 }
 

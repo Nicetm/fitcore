@@ -1,6 +1,7 @@
 import { formatRutInput } from '@fitcore/shared/rut';
 import { useState, type FormEvent } from 'react';
 import { AccountError, signInWithRut } from '../account/account';
+import { ActionButton } from './ActionButton';
 import { ForgotPasswordScreen } from './ForgotPasswordScreen';
 import { Logo } from './Logo';
 
@@ -58,9 +59,7 @@ export function LoginScreen({ initialError, onSignedIn }: LoginScreenProps) {
         <input className="text-field" type="password" autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} required />
       </label>
       {error && <p className="account-error">{error}</p>}
-      <button type="submit" className="button button-primary button-block" disabled={sending}>
-        {sending ? 'Entrando…' : 'Entrar'}
-      </button>
+      <ActionButton type="submit" icon="arrow-right" label={sending ? 'Entrando…' : 'Entrar'} disabled={sending} />
       <button type="button" className="link-button account-note" onClick={() => setRecovering(true)}>
         ¿Olvidaste tu clave?
       </button>

@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import type { DayCheck, Energy, Severity, Zone } from '../domain/types';
+import type { DayCheck, Energy, PainReport } from '../domain/types';
+import { ActionButton } from './ActionButton';
 import { ENERGY_OPTIONS } from './labels';
 import { PainPicker } from './PainPicker';
 import { Sheet } from './Sheet';
@@ -12,8 +13,7 @@ interface DayCheckSheetProps {
 /** Pregunta opcional antes de empezar; solo afecta la sesión de hoy. */
 export function DayCheckSheet({ onCancel, onStart }: DayCheckSheetProps) {
   const [energy, setEnergy] = useState<Energy>('normal');
-  const [zone, setZone] = useState<Zone>();
-  const [severity, setSeverity] = useState<Severity>('mild');
+  const [pains, setPains] = useState<PainReport[]>([]);
   const [stopAsking, setStopAsking] = useState(false);
 
   return (
@@ -29,15 +29,7 @@ export function DayCheckSheet({ onCancel, onStart }: DayCheckSheetProps) {
       {energy === 'low' && <p className="muted small spaced">Haremos una serie menos por ejercicio y un poco menos de carga.</p>}
 
       <p className="section-title sheet-label">¿Algo te molesta hoy?</p>
-      <PainPicker
-        zone={zone}
-        severity={severity}
-        allowNone
-        onChange={(nextZone, nextSeverity) => {
-          setZone(nextZone);
-          setSeverity(nextSeverity);
-        }}
-      />
+      <PainPicker pains={pains} allowNone onChange={setPains} />
 
       <button
         type="button"
@@ -50,9 +42,7 @@ export function DayCheckSheet({ onCancel, onStart }: DayCheckSheetProps) {
       </button>
 
       <div className="sheet-actions">
-        <button type="button" className="button button-primary button-block" onClick={() => onStart({ energy, pains: zone ? [{ zone, severity }] : [] }, stopAsking)}>
-          Empezar
-        </button>
+        <ActionButton icon="play" label="Empezar entrenamiento" onClick={() => onStart({ energy, pains }, stopAsking)} />
       </div>
     </Sheet>
   );

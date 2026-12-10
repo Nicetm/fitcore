@@ -1,6 +1,7 @@
 import { passwordProblem } from '@fitcore/shared/password';
 import { useState, type FormEvent } from 'react';
 import { AccountError, changePassword } from '../account/account';
+import { ActionButton } from './ActionButton';
 
 interface ChangePasswordScreenProps {
   onDone: () => void;
@@ -51,9 +52,7 @@ export function ChangePasswordScreen({ onDone, onSignOut }: ChangePasswordScreen
         <input className="text-field" type="password" autoComplete="new-password" value={confirmation} onChange={(event) => setConfirmation(event.target.value)} required />
       </label>
       {error && <p className="account-error">{error}</p>}
-      <button type="submit" className="button button-primary button-block" disabled={sending}>
-        {sending ? 'Guardando…' : 'Guardar clave'}
-      </button>
+      <ActionButton type="submit" icon="check" label={sending ? 'Guardando…' : 'Guardar clave'} disabled={sending} />
       <button type="button" className="link-button account-note" onClick={onSignOut}>
         Cerrar sesión
       </button>

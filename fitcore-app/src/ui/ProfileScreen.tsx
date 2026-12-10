@@ -63,14 +63,7 @@ export function ProfileScreen({ careZones, preferences, unit, onChange, onUnitCh
         </div>
       </Field>
 
-      <Field
-        title="Zonas a cuidar"
-        hint={
-          careZones.length === 0
-            ? 'Tu trainer las registra en la evaluación si tienes una lesión o molestia.'
-            : 'Las registró tu trainer en la evaluación: la app no te propone ejercicios que las exijan. Si una ya no te molesta, avísale y él la quita.'
-        }
-      >
+      <Field title="Zonas a cuidar">
         {careZones.length === 0 ? (
           <div className="row-card">
             <span className="thumb" aria-hidden="true">
@@ -123,17 +116,11 @@ function errorText(error: unknown): string {
   return error instanceof AccountError ? error.message : 'Ocurrió un error. Intenta de nuevo.';
 }
 
-function Field({ title, hint, children }: { title: string; hint?: string; children: ReactNode }) {
+function Field({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className="field">
       <h2 className="section-title">{title}</h2>
       {children}
-      {hint && (
-        <p className="muted small with-icon hint">
-          <Icon name="info" />
-          <span>{hint}</span>
-        </p>
-      )}
     </section>
   );
 }

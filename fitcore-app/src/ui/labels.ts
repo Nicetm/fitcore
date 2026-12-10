@@ -3,9 +3,10 @@ import type { Energy, Severity } from '../domain/types';
 
 export { EQUIPMENT_LABELS, ZONE_LABELS, ZONES } from '@fitcore/shared/catalog';
 
-export const SEVERITY_OPTIONS: { value: Severity; label: string; detail: string }[] = [
-  { value: 'mild', label: 'Leve', detail: 'Molesta pero puedo seguir' },
-  { value: 'strong', label: 'Fuerte', detail: 'Duele al hacerlo' },
+/** Intensidad de una molestia y qué hace la app con ella, en el mismo texto del botón. */
+export const SEVERITY_OPTIONS: { value: Severity; label: string }[] = [
+  { value: 'mild', label: 'Leve · menos carga' },
+  { value: 'strong', label: 'Fuerte · otro ejercicio' },
 ];
 
 export const ENERGY_OPTIONS: { value: Energy; label: string }[] = [

@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import type { Exercise, PainReport, Severity, Zone } from '../domain/types';
+import type { Exercise, PainReport } from '../domain/types';
+import { ActionButton } from './ActionButton';
 import { PainPicker } from './PainPicker';
 import { Sheet } from './Sheet';
 
@@ -7,29 +8,18 @@ interface PainSheetProps {
   exercise: Exercise;
   subtitle: string;
   onClose: () => void;
-  onPain: (report: PainReport) => void;
+  onPain: (reports: PainReport[]) => void;
 }
 
 /** «¿Qué te molesta?» para un ejercicio: propone primero las zonas que exige. */
 export function PainSheet({ exercise, subtitle, onClose, onPain }: PainSheetProps) {
-  const [zone, setZone] = useState<Zone | undefined>(exercise.stresses[0]);
-  const [severity, setSeverity] = useState<Severity>('mild');
+  const [pains, setPains] = useState<PainReport[]>([]);
 
   return (
     <Sheet eyebrow={exercise.name} title="¿Qué te molesta?" subtitle={subtitle} onClose={onClose}>
-      <PainPicker
-        zone={zone}
-        severity={severity}
-        suggested={exercise.stresses}
-        onChange={(nextZone, nextSeverity) => {
-          setZone(nextZone);
-          setSeverity(nextSeverity);
-        }}
-      />
+      <PainPicker pains={pains} suggested={exercise.stresses} onChange={setPains} />
       <div className="sheet-actions">
-        <button type="button" className="button button-primary button-block" disabled={!zone} onClick={() => zone && onPain({ zone, severity })}>
-          Ajustar
-        </button>
+        <ActionButton icon="check" label="Ajustar ejercicios" disabled={pains.length === 0} onClick={() => onPain(pains)} />
       </div>
     </Sheet>
   );

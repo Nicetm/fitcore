@@ -4,7 +4,7 @@ import { useAccount } from './account/AccountGate';
 import { enablePush } from './account/notifications';
 import { loadSetup, type LoadedSetup, type PlanNews } from './account/setup';
 import { constraintsFor, findAlternatives } from './domain/adaptation';
-import { applyPain, mergePain, skipExercise } from './domain/pain';
+import { applyPains, mergePain, skipExercise } from './domain/pain';
 import { buildReplacement, createSession, findRoutine, nextRoutine, planFor, planRoutine, refreshUnstartedSession, strongPainZones } from './domain/routine';
 import { countSets, sessionReducer, type SessionAction } from './domain/session';
 import type { DayCheck, PainReport, Preferences, Session, SessionExercise, TrainingSetup, WeightUnit } from './domain/types';
@@ -230,7 +230,7 @@ export function App() {
             }}
             onFinish={finishSession}
             onSelectPlace={(place) => changePreferences({ ...preferences, place })}
-            onPain={(report) => setTodayPains((current) => mergePain(current, report))}
+            onPain={(reports) => setTodayPains((current) => reports.reduce(mergePain, current))}
             onDismissPain={(zone) => changePreferences({ ...preferences, dismissedPainAlerts: [...preferences.dismissedPainAlerts, zone] })}
           />
         ) : (
@@ -294,8 +294,8 @@ function Workout({ session, history, setup, unit, now, dispatch, setSession, onB
       now={now}
       dispatch={dispatch}
       onBack={onBack}
-      onPain={(index, report) =>
-        update((current) => applyPain(current, index, report, replacementFor(current, new Set(current.exercises.map(({ exercise }) => exercise.id)))))
+      onPain={(index, reports) =>
+        update((current) => applyPains(current, index, reports, replacementFor(current, new Set(current.exercises.map(({ exercise }) => exercise.id)))))
       }
       onSkip={(index) => update((current) => skipExercise(current, index))}
     />

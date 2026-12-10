@@ -1,4 +1,5 @@
 import { formatLongDate, membershipStatus } from '@fitcore/shared/membership';
+import { ActionButton } from './ActionButton';
 import { Logo } from './Logo';
 import { Sheet } from './Sheet';
 
@@ -21,9 +22,7 @@ export function MembershipBlockedScreen({ lastDay, onRetry, onSignOut }: Blocked
           {lastDay ? `Estuvo vigente hasta el ${formatLongDate(lastDay)}. ` : ''}Renuévalo en el gimnasio para seguir entrenando. Tus datos y tu progreso se mantienen.
         </p>
       </div>
-      <button type="button" className="button button-primary button-block" onClick={onRetry}>
-        Ya renové, revisar de nuevo
-      </button>
+      <ActionButton icon="refresh" label="Ya renové, revisar de nuevo" onClick={onRetry} />
       <button type="button" className="link-button account-note" onClick={onSignOut}>
         Cerrar sesión
       </button>
@@ -43,9 +42,7 @@ export function RenewalNoticeSheet({ lastDay, onClose }: { lastDay: string; onCl
         {when} de tu plan (vigente hasta el {formatLongDate(lastDay)}). Renuévalo en el gimnasio para no perder el acceso a la app.
       </p>
       <div className="sheet-actions">
-        <button type="button" className="button button-primary button-block" onClick={onClose}>
-          Entendido
-        </button>
+        <ActionButton icon="check" label="Entendido" onClick={onClose} />
       </div>
     </Sheet>
   );

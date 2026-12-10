@@ -24,22 +24,28 @@ function closeOrRemove(item: SessionExercise): SessionExercise | undefined {
 export type Replacer = (item: SessionExercise, pains: PainReport[]) => SessionExercise | undefined;
 
 /**
- * Aplica una molestia reportada durante la sesión al ejercicio indicado y a los siguientes
- * no empezados que cargan la misma zona. Leve: menos carga. Fuerte: reemplazo o cierre.
+ * Aplica las molestias reportadas durante la sesión al ejercicio indicado (todas le afectan) y a los
+ * siguientes no empezados que cargan alguna de esas zonas. Si alguna es fuerte se reemplaza o se cierra
+ * el ejercicio; si todas son leves se baja la carga.
  */
-export function applyPain(session: Session, exerciseIndex: number, report: PainReport, replace: Replacer): Session {
-  const pains = mergePain(session.pains, report);
-  const affects = (item: SessionExercise, index: number) =>
-    index === exerciseIndex ||
-    (index > exerciseIndex && !isStarted(item) && item.exercise.stresses.includes(report.zone));
+export function applyPains(session: Session, exerciseIndex: number, reports: PainReport[], replace: Replacer): Session {
+  const reported = reports.reduce(mergePain, [] as PainReport[]);
+  const pains = reported.reduce(mergePain, session.pains);
+  const relevantFor = (item: SessionExercise, index: number): PainReport[] => {
+    if (index === exerciseIndex) return reported;
+    if (index < exerciseIndex || isStarted(item)) return [];
+    return reported.filter(({ zone }) => item.exercise.stresses.includes(zone));
+  };
 
   const removed: { name: string; zone: Zone }[] = [];
   const updated = session.exercises.map((item, index) => {
-    if (!affects(item, index)) return item;
-    if (report.severity === 'mild') return item.mildPain ? item : lightenForPain(item, report.zone);
+    const relevant = relevantFor(item, index);
+    if (relevant.length === 0) return item;
+    const strong = relevant.find(({ severity }) => severity === 'strong');
+    if (!strong) return item.mildPain ? item : lightenForPain(item, relevant[0].zone);
     if (isStarted(item)) return closeOrRemove(item);
     const replacement = replace(item, pains);
-    const original = { name: item.exercise.name, zone: report.zone };
+    const original = { name: item.exercise.name, zone: strong.zone };
     if (!replacement) {
       removed.push(original);
       return undefined;

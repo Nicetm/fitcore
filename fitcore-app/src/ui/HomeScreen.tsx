@@ -5,6 +5,7 @@ import { repeatedPainZones } from '../domain/pain';
 import { estimateMinutes, muscles, sessionLoads, type Plan, type PlannedExercise } from '../domain/routine';
 import { countSets, sessionVolumeKg } from '../domain/session';
 import type { PainReport, PlanPlace, Preferences, Session, TrainingSetup, WeightUnit, Zone } from '../domain/types';
+import { ActionButton } from './ActionButton';
 import { ExerciseInfoSheet } from './ExerciseInfoSheet';
 import { formatLongDate, formatPrescription, formatVolume, greeting } from './format';
 import { Icon, MuscleIcon } from './Icons';
@@ -31,7 +32,7 @@ interface HomeScreenProps {
   onFinish: () => void;
   onSelectPlace: (place: PlanPlace) => void;
   /** Molestia de hoy indicada desde la ficha de un ejercicio, antes de empezar. */
-  onPain: (report: PainReport) => void;
+  onPain: (reports: PainReport[]) => void;
   onDismissPain: (zone: Zone) => void;
 }
 
@@ -61,9 +62,7 @@ export function HomeScreen(props: HomeScreenProps) {
             con un profesional de la salud.
           </p>
           <div className="pain-alert-actions">
-            <button type="button" className="button button-primary button-grow" onClick={() => onDismissPain(zone)}>
-              Entendido
-            </button>
+            <ActionButton icon="check" label="Entendido" onClick={() => onDismissPain(zone)} />
           </div>
         </section>
       ))}
@@ -208,15 +207,13 @@ function TodayPlan(props: HomeScreenProps & { sessionNumber: number }) {
       </section>
 
       <div className="hero-actions">
-        {activeSession && (
-          <button type="button" className="button button-ghost" onClick={onFinish}>
-            Terminar
-          </button>
-        )}
-        <button type="button" className="button button-primary button-grow with-icon" onClick={activeSession ? onContinue : onStart}>
-          <Icon name="play" />
-          {activeSession ? 'Continuar entrenamiento' : 'Empezar entrenamiento'}
-        </button>
+        {activeSession && <ActionButton variant="ghost" width="auto" icon="stop" label="Terminar" onClick={onFinish} />}
+        <ActionButton
+          width="grow"
+          icon="play"
+          label={activeSession ? 'Continuar entrenamiento' : 'Empezar entrenamiento'}
+          onClick={activeSession ? onContinue : onStart}
+        />
       </div>
 
       {info && (
@@ -224,8 +221,8 @@ function TodayPlan(props: HomeScreenProps & { sessionNumber: number }) {
           planned={info}
           unit={unit}
           onClose={() => setInfo(undefined)}
-          onPain={(report) => {
-            onPain(report);
+          onPain={(reports) => {
+            onPain(reports);
             setInfo(undefined);
           }}
         />
