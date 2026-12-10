@@ -512,6 +512,7 @@ strong {
 .workout {
   gap: 0;
   padding-right: 0;
+  padding-bottom: 0;
   padding-left: 0;
 }
 
@@ -587,21 +588,20 @@ strong {
 
 .exercise-info {
   padding: 16px var(--gutter) 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
 }
 
-.exercise-card {
+.exercise-heading {
   display: flex;
   align-items: center;
-  gap: 14px;
-  padding: 14px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--surface);
+  gap: 12px;
 }
 
-.exercise-card .thumb {
-  width: 60px;
-  height: 60px;
+.exercise-heading .thumb {
+  width: 52px;
+  height: 52px;
 }
 
 .exercise-title {
@@ -610,85 +610,151 @@ strong {
   letter-spacing: -0.01em;
 }
 
-.exercise-meta {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  margin-top: 8px;
-}
-
-/* Tabla de series: serie · anterior · carga · reps · ✓ */
-/* Las filas tienen 8 px de relleno: el contenido queda alineado al margen de 16 px. */
-.set-table {
-  margin-top: 12px;
-  padding: 0 8px;
-}
-
-.set-row {
+/* Métricas de la sesión: duración · series · volumen, separadas por líneas. */
+.session-stats {
   display: grid;
-  grid-template-columns: 44px 56px 1fr 1fr 40px;
-  align-items: center;
-  gap: 6px;
-  min-height: 50px;
-  padding: 0 8px;
-  border-radius: var(--radius-sm);
-  font-weight: 600;
-}
-
-.set-table.no-load .set-row {
-  grid-template-columns: 44px 56px 1fr 40px;
-}
-
-.set-head {
-  min-height: 26px;
-  color: var(--muted);
-  font-size: var(--text-sm);
-  font-weight: 600;
-}
-
-.set-head span:nth-child(n + 3) {
+  grid-template-columns: repeat(3, 1fr);
+  padding: 12px 0;
+  border-radius: var(--radius);
+  background: var(--surface);
   text-align: center;
 }
 
-.set-row.is-active {
-  background: var(--surface-2);
-  box-shadow: inset 3px 0 0 var(--accent);
-}
-
-.set-number {
+.session-stats > div {
   display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 32px;
-  height: 32px;
-  border-radius: var(--control-radius);
-  background: var(--surface-2);
-  color: var(--muted);
+  flex-direction: column;
+  gap: 4px;
 }
 
-.set-row.is-active .set-number {
-  box-shadow: inset 0 0 0 1px var(--accent);
-  color: var(--accent);
+.session-stats > div + div {
+  border-left: 1px solid var(--surface-3);
 }
 
-.set-previous {
-  overflow: hidden;
-  color: var(--muted);
-  font-size: var(--text-sm);
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
-.cell {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  height: 36px;
-  border-radius: var(--control-radius);
-  background: var(--surface-2);
+.session-stats strong {
   font-size: var(--text-md);
-  font-weight: 700;
+  font-weight: 800;
   font-variant-numeric: tabular-nums;
+}
+
+/* Series: hechas y pendientes en filas planas; la actual en una tarjeta con controles. */
+.set-section {
+  display: flex;
+  flex-direction: column;
+  margin-top: var(--section-gap);
+  padding: 0 var(--gutter);
+}
+
+.set-section-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-bottom: 4px;
+}
+
+.set-line {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  border-bottom: 1px solid var(--surface-2);
+  color: var(--muted);
+  text-align: left;
+}
+
+.set-line:disabled {
+  cursor: default;
+}
+
+.set-line.is-done {
+  color: var(--text);
+}
+
+.set-line-name {
+  width: 72px;
+  flex-shrink: 0;
+  font-weight: 600;
+}
+
+.set-line-detail {
+  flex: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.set-status {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border: 1.5px solid var(--border-strong);
+  border-radius: 50%;
+}
+
+.set-status.is-done {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.set-status .icon {
+  width: 14px;
+  height: 14px;
+  stroke-width: 3;
+}
+
+.set-active {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 8px 0;
+  padding: 16px;
+  border: 1.5px solid var(--accent);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.set-active-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.set-active-title {
+  font-size: var(--text-md);
+  font-weight: 800;
+}
+
+.set-controls {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.set-controls.is-single {
+  grid-template-columns: 1fr;
+}
+
+.set-control {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.set-control .stepper {
+  height: 56px;
+  border: none;
+  border-radius: var(--radius-sm);
+}
+
+.set-control .stepper-button {
+  width: 44px;
+  font-size: var(--text-lg);
+}
+
+.set-control .stepper-input {
+  font-size: var(--text-lg);
+  font-weight: 800;
 }
 
 .stepper {
@@ -731,71 +797,16 @@ strong {
   color: var(--accent);
 }
 
-.check {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 36px;
-  height: 36px;
-  justify-self: end;
-  border-radius: var(--control-radius);
-  background: var(--surface-3);
-  color: var(--text);
-}
-
-.check .icon {
-  stroke-width: 2.4;
-}
-
-.check.is-on {
-  background: var(--accent);
-  color: var(--on-accent);
-}
-
-.check:disabled {
-  cursor: default;
-}
-
-.check:disabled:not(.is-on) {
-  opacity: 0.35;
-}
-
-.check:disabled:active {
-  transform: none;
-}
-
-.check.is-started {
-  background: var(--surface-3);
-  box-shadow: inset 0 0 0 2px var(--accent);
-}
-
-.check.is-started {
-  color: var(--accent);
-}
-
-.check.is-preparing {
-  background: var(--surface-3);
-  box-shadow: inset 0 0 0 2px var(--accent);
-}
-
-.check-countdown {
-  color: var(--on-accent);
-  font-size: var(--text-sm);
-  font-weight: 800;
-  font-variant-numeric: tabular-nums;
-}
-
-.check.is-preparing .check-countdown {
-  color: var(--accent);
-}
-
-/* Pie en el flujo (no flota): nunca tapa contenido. */
+/* Acción principal fija abajo, a mano del pulgar; el fondo tapa lo que se desplaza detrás. */
 .workout-footer {
+  position: sticky;
+  bottom: 0;
   display: flex;
   flex-direction: column;
   gap: 10px;
   margin-top: auto;
-  padding: 16px 16px 0;
+  padding: 16px var(--gutter) calc(env(safe-area-inset-bottom) + 16px);
+  background: var(--bg);
 }
 
 .rest-bar {

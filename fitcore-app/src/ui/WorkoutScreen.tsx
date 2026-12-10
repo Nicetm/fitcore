@@ -2,15 +2,15 @@ import { useEffect, useState } from 'react';
 import { findLastPerformance } from '../domain/history';
 import { compareTrend, lastPerformed, nextPrescription, progressionReason, type Trend } from '../domain/progression';
 import { hasAdjustableLoad } from '../domain/routine';
-import { countSets, upcomingExercise, type SessionAction } from '../domain/session';
+import { countSets, nextPendingSetIndex, sessionVolumeKg, upcomingExercise, type SessionAction } from '../domain/session';
 import type { Exercise, PainReport, Session, SessionExercise, SetTimer, WeightUnit } from '../domain/types';
-import { formatClock, formatPrescription, formatWeight } from './format';
+import { formatClock, formatPrescription, formatVolume, formatWeight } from './format';
 import { ExerciseDoneCard } from './ExerciseDoneCard';
 import { ExerciseMenu } from './ExerciseMenu';
 import { Icon, MuscleIcon } from './Icons';
 import { PROGRESSION_TEXT, ZONE_LABELS } from './labels';
 import { RestBar } from './RestBar';
-import { SetTable, type RunningSet } from './SetTable';
+import { SetTable } from './SetTable';
 import { SetTimerBar } from './SetTimerBar';
 import { useBack } from './useBack';
 
@@ -36,6 +36,7 @@ export function WorkoutScreen(props: WorkoutScreenProps) {
   const previous = findLastPerformance(history, exercise.id);
   const sets = countSets(session);
   const timer = session.setTimer;
+  const pendingIndex = nextPendingSetIndex(item);
 
   const exerciseDone = session.completedExerciseIndex === exerciseIndex;
 
@@ -83,12 +84,13 @@ export function WorkoutScreen(props: WorkoutScreenProps) {
       </div>
 
       <section className="exercise-info">
-        <div className="exercise-card">
+        <div className="exercise-heading">
           <MuscleIcon muscle={exercise.muscle} size="lg" />
           <div className="row-main row-stack">
             <h2 className="exercise-title">{exercise.name}</h2>
             <span className="muted small">
               {exercise.muscle}
+              {item.basis === 'trainer' && ' · carga de tu trainer'}
               {exercise.maxWeightKg !== undefined && ` · tope ${formatWeight(exercise.maxWeightKg, unit)}`}
             </span>
           </div>
@@ -116,31 +118,48 @@ export function WorkoutScreen(props: WorkoutScreenProps) {
             aumenta.
           </p>
         )}
-        {(previous || item.basis === 'trainer') && (
-          <div className="exercise-meta">
-            {previous && <LastTime previous={previous} unit={unit} />}
-            {item.basis === 'trainer' ? (
-              <span className="muted small">Hoy usas lo que indicó tu trainer. Desde la próxima sesión la app ajusta según cómo te vaya.</span>
-            ) : (
-              previous && <ProgressionNote previous={previous} unit={unit} />
-            )}
+        {item.basis !== 'trainer' && previous && <ProgressionNote previous={previous} unit={unit} />}
+
+        <div className="session-stats">
+          <div>
+            <span className="muted small">Duración</span>
+            <strong>{formatClock(now - session.startedAt)}</strong>
           </div>
-        )}
+          <div>
+            <span className="muted small">Series</span>
+            <strong>
+              {sets.done} / {sets.total}
+            </strong>
+          </div>
+          <div>
+            <span className="muted small">Volumen</span>
+            <strong>
+              {formatVolume(sessionVolumeKg(session), unit)} {unit}
+            </strong>
+          </div>
+        </div>
       </section>
 
       <SetTable
         item={item}
         previous={previous}
         unit={unit}
+        locked={timer?.exerciseIndex === exerciseIndex}
         onUpdate={(setIndex, change) => dispatch({ type: 'update-set', exerciseIndex, setIndex, ...change })}
-        running={timer?.exerciseIndex === exerciseIndex ? describeTimer(timer, now) : undefined}
-        startedSetIndex={session.startedSet?.exerciseIndex === exerciseIndex ? session.startedSet.setIndex : undefined}
-        onToggle={(setIndex) => dispatch({ type: 'toggle-set', exerciseIndex, setIndex, now: Date.now() })}
-        onStartSet={(setIndex) => dispatch({ type: 'start-set', exerciseIndex, setIndex, now: Date.now() })}
-        onStartTimer={(setIndex) => dispatch({ type: 'start-set-timer', exerciseIndex, setIndex, now: Date.now() })}
+        onUndo={(setIndex) => dispatch({ type: 'toggle-set', exerciseIndex, setIndex, now: Date.now() })}
       />
 
       <div className="workout-footer">
+        {pendingIndex !== -1 && !timer && !session.rest && !exerciseDone && (
+          <SetActionButton
+            setIndex={pendingIndex}
+            started={session.startedSet?.exerciseIndex === exerciseIndex && session.startedSet.setIndex === pendingIndex}
+            onStart={() =>
+              dispatch({ type: exercise.measurement === 'time' ? 'start-set-timer' : 'start-set', exerciseIndex, setIndex: pendingIndex, now: Date.now() })
+            }
+            onFinish={() => dispatch({ type: 'toggle-set', exerciseIndex, setIndex: pendingIndex, now: Date.now() })}
+          />
+        )}
         {exerciseDone && (
           <ExerciseDoneCard
             item={item}
@@ -191,24 +210,21 @@ function timerTarget({ exerciseIndex, setIndex }: SetTimer) {
   return { exerciseIndex, setIndex };
 }
 
-function describeTimer(timer: SetTimer, now: number): RunningSet {
-  const preparing = now < timer.workStartsAt;
-  const target = preparing ? timer.workStartsAt : timer.endsAt;
-  return {
-    setIndex: timer.setIndex,
-    phase: preparing ? 'prepare' : 'work',
-    remainingSeconds: Math.max(0, Math.ceil((target - now) / 1000)),
-  };
+interface SetActionButtonProps {
+  setIndex: number;
+  /** La serie de repeticiones ya se empezó con ▶: el botón la termina. */
+  started: boolean;
+  onStart: () => void;
+  onFinish: () => void;
 }
 
-function LastTime({ previous, unit }: { previous: SessionExercise; unit: WeightUnit }) {
-  const performed = lastPerformed(previous);
-  if (!performed) return null;
-  const count = previous.sets.filter((set) => set.done).length;
+/** Acción principal fija abajo: ▶ empezar la serie y ✓ terminarla (el descanso parte al terminar). */
+function SetActionButton({ setIndex, started, onStart, onFinish }: SetActionButtonProps) {
   return (
-    <span className="muted small">
-      Última vez: {count} series · {formatPrescription(previous.exercise.measurement, performed, unit)}
-    </span>
+    <button type="button" className="button button-primary button-block with-icon" onClick={started ? onFinish : onStart}>
+      <Icon name={started ? 'check' : 'play'} />
+      {started ? 'Terminar' : 'Empezar'} serie {setIndex + 1}
+    </button>
   );
 }
 

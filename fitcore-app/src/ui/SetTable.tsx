@@ -1,18 +1,11 @@
 import { isAtMaxWeight } from '../domain/progression';
-import { canToggleSet, MIN_SET_VALUE, nextPendingSetIndex, valueStep } from '../domain/session';
-import type { SessionExercise, WeightUnit, WorkSet } from '../domain/types';
+import { lastDoneSetIndex, MIN_SET_VALUE, nextPendingSetIndex, valueStep } from '../domain/session';
+import type { Measurement, SessionExercise, WeightUnit, WorkSet } from '../domain/types';
 import { displayWeightStep, fromDisplayWeight, toDisplayWeight } from '../domain/units';
-import { formatNumber } from './format';
+import { formatWeight } from './format';
 import { Icon } from './Icons';
 import { NumberInput } from './NumberInput';
 import { Stepper } from './Stepper';
-
-/** Cronómetro de la serie por tiempo en curso. */
-export interface RunningSet {
-  setIndex: number;
-  phase: 'prepare' | 'work';
-  remainingSeconds: number;
-}
 
 type SetChange = { weightKg?: number; value?: number };
 
@@ -20,127 +13,118 @@ interface SetTableProps {
   item: SessionExercise;
   previous?: SessionExercise;
   unit: WeightUnit;
-  running?: RunningSet;
-  /** Serie de repeticiones iniciada con ▶ y pendiente de terminar. */
-  startedSetIndex?: number;
+  /** La serie en curso tiene el cronómetro corriendo: sus valores ya no se editan. */
+  locked: boolean;
   onUpdate: (setIndex: number, change: SetChange) => void;
-  onToggle: (setIndex: number) => void;
-  onStartSet: (setIndex: number) => void;
-  onStartTimer: (setIndex: number) => void;
+  /** Desmarca la última serie hecha para corregirla. */
+  onUndo: (setIndex: number) => void;
 }
 
+/** «40 kg × 8», «12 reps» o «30 s». */
+export function describeSet(measurement: Measurement, set: Pick<WorkSet, 'weightKg' | 'value'>, unit: WeightUnit): string {
+  if (measurement === 'load') return `${formatWeight(set.weightKg, unit)} × ${set.value}`;
+  return measurement === 'time' ? `${set.value} s` : `${set.value} reps`;
+}
 
 /**
- * Tabla de series (serie · anterior · carga · reps · ✓). Solo la serie en curso es editable,
- * con −/+ dentro de su celda; para corregir una hecha se desmarca la última.
+ * Series del ejercicio: las hechas y las pendientes en filas simples; la actual en una tarjeta
+ * con sus controles. Empezar y terminar la serie se hace con el botón fijo de la pantalla.
  */
-export function SetTable({ item, previous, unit, running, startedSetIndex, onUpdate, onToggle, onStartSet, onStartTimer }: SetTableProps) {
+export function SetTable({ item, previous, unit, locked, onUpdate, onUndo }: SetTableProps) {
   const { exercise } = item;
-  const hasLoad = exercise.measurement === 'load';
   const activeIndex = nextPendingSetIndex(item);
-  const valueLabel = exercise.measurement === 'time' ? 'Seg' : 'Reps';
-  const weightStep = displayWeightStep(exercise, unit);
-  const step = valueStep(exercise.measurement);
-
-  const describePrevious = (set: WorkSet | undefined) => {
-    if (!set?.done) return '—';
-    return hasLoad ? `${formatNumber(toDisplayWeight(set.weightKg, unit))} × ${set.value}` : `${set.value}`;
-  };
-
-  /** Pendiente: ▶ para empezar. En curso: ✓ para terminar (o cuenta regresiva si es por tiempo). Hecha: ✓ lleno. */
-  const actionButton = (set: WorkSet, index: number) => {
-    const isRunning = running?.setIndex === index;
-    const isStarted = startedSetIndex === index && !set.done;
-    const isTimed = exercise.measurement === 'time';
-    const showPlay = !set.done && !isStarted && !isRunning;
-    const className = [
-      'check',
-      (set.done || isRunning) && 'is-on',
-      isStarted && 'is-started',
-      isRunning && running.phase === 'prepare' && 'is-preparing',
-    ]
-      .filter(Boolean)
-      .join(' ');
-
-    const handleClick = () => {
-      if (set.done || isStarted || (isRunning && running.phase === 'work')) onToggle(index);
-      else if (isTimed) onStartTimer(index);
-      else onStartSet(index);
-    };
-
-    return (
-      <button
-        type="button"
-        className={className}
-        disabled={!canToggleSet(item, index)}
-        aria-pressed={set.done}
-        aria-label={`${showPlay ? 'Iniciar' : set.done ? 'Desmarcar' : 'Terminar'} serie ${index + 1}`}
-        onClick={handleClick}
-      >
-        {isRunning ? (
-          <span className="check-countdown">{running.remainingSeconds}</span>
-        ) : (
-          <Icon name={showPlay ? 'play' : 'check'} />
-        )}
-      </button>
-    );
-  };
-
-  const weightCell = (set: WorkSet, index: number, editable: boolean) => {
-    const weight = toDisplayWeight(set.weightKg, unit);
-    if (!editable) return <span className="cell">{formatNumber(weight)}</span>;
-    const update = (value: number) => onUpdate(index, { weightKg: fromDisplayWeight(value, unit) });
-    return (
-      <Stepper
-        label={`peso en ${unit}`}
-        canDecrement={set.weightKg > exercise.minWeightKg}
-        canIncrement={!isAtMaxWeight(exercise, set.weightKg)}
-        onDecrement={() => update(weight - weightStep)}
-        onIncrement={() => update(weight + weightStep)}
-      >
-        <NumberInput value={weight} label={`Peso en ${unit}`} decimal className="stepper-input" onCommit={update} />
-      </Stepper>
-    );
-  };
-
-  const valueCell = (set: WorkSet, index: number, editable: boolean) => {
-    if (!editable) return <span className="cell">{set.value}</span>;
-    const update = (value: number) => onUpdate(index, { value });
-    return (
-      <Stepper
-        label={valueLabel.toLowerCase()}
-        canDecrement={set.value - step >= MIN_SET_VALUE}
-        canIncrement
-        onDecrement={() => update(set.value - step)}
-        onIncrement={() => update(set.value + step)}
-      >
-        <NumberInput value={set.value} label={valueLabel} decimal={false} className="stepper-input" onCommit={update} />
-      </Stepper>
-    );
-  };
+  const undoIndex = lastDoneSetIndex(item);
+  const done = item.sets.filter((set) => set.done).length;
 
   return (
-    <div className={hasLoad ? 'set-table' : 'set-table no-load'} role="table" aria-label="Series">
-      <div className="set-row set-head" role="row">
-        <span role="columnheader">Serie</span>
-        <span role="columnheader">Anterior</span>
-        {hasLoad && <span role="columnheader">{unit}</span>}
-        <span role="columnheader">{valueLabel}</span>
-        <span role="columnheader" />
+    <section className="set-section" aria-label="Series">
+      <div className="set-section-head">
+        <h2 className="section-title">Series</h2>
+        <span className="muted small">
+          {done} de {item.sets.length} hechas
+        </span>
       </div>
       {item.sets.map((set, index) => {
-        const isActive = index === activeIndex && running?.setIndex !== index;
-        const className = ['set-row', set.done && 'is-done', index === activeIndex && 'is-active'].filter(Boolean).join(' ');
+        const last = previous?.sets[index];
+        const lastText = last?.done ? `Última vez: ${describeSet(previous!.exercise.measurement, last, unit)}` : undefined;
+        if (index === activeIndex) {
+          return <ActiveSet key={set.id} item={item} set={set} index={index} unit={unit} lastText={lastText} locked={locked} onUpdate={onUpdate} />;
+        }
+        const canUndo = set.done && index === undoIndex;
         return (
-          <div key={set.id} className={className} role="row">
-            <span className="set-number">{index + 1}</span>
-            <span className="set-previous">{describePrevious(previous?.sets[index])}</span>
-            {hasLoad && weightCell(set, index, isActive)}
-            {valueCell(set, index, isActive)}
-            {actionButton(set, index)}
-          </div>
+          <button
+            key={set.id}
+            type="button"
+            className={set.done ? 'set-line is-done' : 'set-line'}
+            disabled={!canUndo}
+            aria-label={canUndo ? `Desmarcar serie ${index + 1}` : undefined}
+            onClick={() => onUndo(index)}
+          >
+            <span className="set-line-name">Serie {index + 1}</span>
+            <span className="muted set-line-detail">{describeSet(exercise.measurement, set, unit)}</span>
+            <span className={set.done ? 'set-status is-done' : 'set-status'} aria-hidden="true">
+              {set.done && <Icon name="check" />}
+            </span>
+          </button>
         );
       })}
+    </section>
+  );
+}
+
+interface ActiveSetProps {
+  item: SessionExercise;
+  set: WorkSet;
+  index: number;
+  unit: WeightUnit;
+  lastText?: string;
+  locked: boolean;
+  onUpdate: (setIndex: number, change: SetChange) => void;
+}
+
+function ActiveSet({ item, set, index, unit, lastText, locked, onUpdate }: ActiveSetProps) {
+  const { exercise } = item;
+  const valueLabel = exercise.measurement === 'time' ? 'Segundos' : 'Reps';
+  const step = valueStep(exercise.measurement);
+  const weight = toDisplayWeight(set.weightKg, unit);
+  const weightStep = displayWeightStep(exercise, unit);
+  const updateWeight = (value: number) => onUpdate(index, { weightKg: fromDisplayWeight(value, unit) });
+  const updateValue = (value: number) => onUpdate(index, { value });
+
+  return (
+    <div className="set-active">
+      <div className="set-active-head">
+        <strong className="set-active-title">Serie {index + 1}</strong>
+        {lastText && <span className="muted small">{lastText}</span>}
+      </div>
+      <div className={exercise.measurement === 'load' ? 'set-controls' : 'set-controls is-single'}>
+        {exercise.measurement === 'load' && (
+          <label className="set-control">
+            <span className="muted small">{unit}</span>
+            <Stepper
+              label={`peso en ${unit}`}
+              canDecrement={!locked && set.weightKg > exercise.minWeightKg}
+              canIncrement={!locked && !isAtMaxWeight(exercise, set.weightKg)}
+              onDecrement={() => updateWeight(weight - weightStep)}
+              onIncrement={() => updateWeight(weight + weightStep)}
+            >
+              <NumberInput value={weight} label={`Peso en ${unit}`} decimal className="stepper-input" disabled={locked} onCommit={updateWeight} />
+            </Stepper>
+          </label>
+        )}
+        <label className="set-control">
+          <span className="muted small">{valueLabel}</span>
+          <Stepper
+            label={valueLabel.toLowerCase()}
+            canDecrement={!locked && set.value - step >= MIN_SET_VALUE}
+            canIncrement={!locked}
+            onDecrement={() => updateValue(set.value - step)}
+            onIncrement={() => updateValue(set.value + step)}
+          >
+            <NumberInput value={set.value} label={valueLabel} decimal={false} className="stepper-input" disabled={locked} onCommit={updateValue} />
+          </Stepper>
+        </label>
+      </div>
     </div>
   );
 }
