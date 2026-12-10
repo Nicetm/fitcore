@@ -15,9 +15,9 @@ export function MembershipBlockedScreen({ lastDay, onRetry, onSignOut }: Blocked
       <div className="account-brand">
         <Logo size={72} />
       </div>
-      <div>
+      <div className="account-heading">
         <h1 className="title">Tu plan venció</h1>
-        <p className="muted spaced">
+        <p className="muted small">
           {lastDay ? `Estuvo vigente hasta el ${formatLongDate(lastDay)}. ` : ''}Renuévalo en el gimnasio para seguir entrenando. Tus datos y tu progreso se mantienen.
         </p>
       </div>
@@ -39,7 +39,7 @@ export function RenewalNoticeSheet({ lastDay, onClose }: { lastDay: string; onCl
 
   return (
     <Sheet title="Tu plan está por vencer" onClose={onClose}>
-      <p className="muted spaced">
+      <p className="muted small">
         {when} de tu plan (vigente hasta el {formatLongDate(lastDay)}). Renuévalo en el gimnasio para no perder el acceso a la app.
       </p>
       <div className="sheet-actions">

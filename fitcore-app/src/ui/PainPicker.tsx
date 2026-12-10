@@ -16,7 +16,7 @@ export function PainPicker({ zone, severity, suggested = [], onChange }: PainPic
 
   return (
     <>
-      <p className="section-title sheet-label">¿Dónde?</p>
+      <p className="eyebrow sheet-label">¿Dónde?</p>
       <div className="pills">
         {ordered.map((candidate) => (
           <button
@@ -32,7 +32,7 @@ export function PainPicker({ zone, severity, suggested = [], onChange }: PainPic
       </div>
       {zone && (
         <>
-          <p className="section-title sheet-label">¿Cuánto?</p>
+          <p className="eyebrow sheet-label">¿Cuánto?</p>
           <OptionCards columns={2} options={SEVERITY_OPTIONS} value={severity} onChange={(value) => onChange(zone, value)} />
           <p className="muted small spaced">
             {severity === 'mild'

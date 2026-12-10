@@ -1,6 +1,7 @@
 import { formatRutInput } from '@fitcore/shared/rut';
 import { useState, type FormEvent } from 'react';
 import { AccountError, signInWithRut } from '../account/account';
+import { ForgotPasswordScreen } from './ForgotPasswordScreen';
 import { Logo } from './Logo';
 
 interface LoginScreenProps {
@@ -14,6 +15,9 @@ export function LoginScreen({ initialError, onSignedIn }: LoginScreenProps) {
   const [password, setPassword] = useState('');
   const [error, setError] = useState(initialError);
   const [sending, setSending] = useState(false);
+  const [recovering, setRecovering] = useState(false);
+
+  if (recovering) return <ForgotPasswordScreen initialRut={rut} onBack={() => setRecovering(false)} onDone={onSignedIn} />;
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
@@ -57,7 +61,9 @@ export function LoginScreen({ initialError, onSignedIn }: LoginScreenProps) {
       <button type="submit" className="button button-primary button-block" disabled={sending}>
         {sending ? 'Entrando…' : 'Entrar'}
       </button>
-      <p className="muted small account-note">¿Olvidaste tu clave? Pídele una nueva a tu trainer en el gimnasio.</p>
+      <button type="button" className="link-button account-note" onClick={() => setRecovering(true)}>
+        ¿Olvidaste tu clave?
+      </button>
     </form>
   );
 }

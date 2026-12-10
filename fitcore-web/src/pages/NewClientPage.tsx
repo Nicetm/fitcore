@@ -121,8 +121,9 @@ export function NewClientPage() {
               <input type="tel" value={telefono} onChange={(event) => setTelefono(event.target.value)} placeholder="+56 9 1234 5678" />
             </label>
             <label className="field">
-              <span>Correo (contacto)</span>
-              <input type="email" value={correo} onChange={(event) => setCorreo(event.target.value)} />
+              <span>Correo</span>
+              <input type="email" value={correo} onChange={(event) => setCorreo(event.target.value)} required />
+              <small className="muted">Le llega el código si olvida su clave.</small>
             </label>
           </div>
         </fieldset>

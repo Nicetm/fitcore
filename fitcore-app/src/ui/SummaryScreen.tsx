@@ -3,10 +3,11 @@ import { compareTrend, lastPerformed, nextPrescription, progressionReason } from
 import { countSets, sessionVolumeKg } from '../domain/session';
 import { findPersonalRecords } from '../domain/strength';
 import type { Session, WeightUnit } from '../domain/types';
-import { formatPrescription, formatShortDate, formatVolume, formatWeight } from './format';
+import { formatClock, formatPrescription, formatShortDate, formatVolume } from './format';
 import { Icon } from './Icons';
 import { PROGRESSION_TEXT } from './labels';
 import { ProgressRing } from './ProgressRing';
+import { Stat } from './Stat';
 import { TrendMark } from './TrendMark';
 
 interface SummaryScreenProps {
@@ -22,7 +23,6 @@ interface SummaryScreenProps {
 export function SummaryScreen({ session, finishedAt, history, weeklyTarget, unit, onDone }: SummaryScreenProps) {
   const sets = countSets(session);
   const weekCount = sessionsInWeekOf(history, session.startedAt).length + 1;
-  const minutes = Math.max(1, Math.round((finishedAt - session.startedAt) / 60000));
   const records = findPersonalRecords(session, history);
   const adjustments = session.exercises.flatMap((item) => {
     const performed = lastPerformed(item);
@@ -49,20 +49,9 @@ export function SummaryScreen({ session, finishedAt, history, weeklyTarget, unit
       </header>
 
       <div className="stats">
-        <div className="stat">
-          <strong className="stat-value">{minutes}'</strong>
-          <span className="stat-label">duración</span>
-        </div>
-        <div className="stat">
-          <strong className="stat-value">{formatVolume(sessionVolumeKg(session), unit)}</strong>
-          <span className="stat-label">{unit} volumen</span>
-        </div>
-        <div className="stat">
-          <strong className="stat-value">
-            {sets.done}/{sets.total}
-          </strong>
-          <span className="stat-label">series</span>
-        </div>
+        <Stat icon="clock" value={formatClock(finishedAt - session.startedAt)} label="duración" />
+        <Stat icon="dumbbell" value={formatVolume(sessionVolumeKg(session), unit)} label={`${unit} volumen`} />
+        <Stat icon="check" value={`${sets.done}/${sets.total}`} label="series" />
       </div>
 
       {records.map((record) => (
@@ -73,7 +62,7 @@ export function SummaryScreen({ session, finishedAt, history, weeklyTarget, unit
           <div>
             <p className="eyebrow">Nuevo récord personal</p>
             <strong className="item-text">
-              {record.name} · {formatWeight(record.set.weightKg, unit)} × {record.set.value}
+              {record.name} · {formatPrescription('load', record.set, unit)}
             </strong>
           </div>
         </section>
@@ -89,8 +78,9 @@ export function SummaryScreen({ session, finishedAt, history, weeklyTarget, unit
                   {item.exercise.name}
                   <span className="muted small">{reason}</span>
                 </span>
-                <strong>
-                  <TrendMark trend={trend} /> {formatPrescription(item.exercise.measurement, next, unit)}
+                <strong className="with-icon">
+                  <TrendMark trend={trend} />
+                  {formatPrescription(item.exercise.measurement, next, unit)}
                 </strong>
               </li>
             ))}

@@ -33,11 +33,13 @@ export function formatPrescription(measurement: Measurement, prescription: Presc
     : formatValue(measurement, prescription.value);
 }
 
+/** «1:04» o, desde una hora, «1:05:09». */
 export function formatClock(milliseconds: number): string {
   const totalSeconds = Math.max(0, Math.ceil(milliseconds / 1000));
-  const minutes = Math.floor(totalSeconds / 60);
-  const seconds = totalSeconds % 60;
-  return `${minutes}:${seconds.toString().padStart(2, '0')}`;
+  const hours = Math.floor(totalSeconds / 3600);
+  const minutes = Math.floor((totalSeconds % 3600) / 60);
+  const seconds = (totalSeconds % 60).toString().padStart(2, '0');
+  return hours > 0 ? `${hours}:${minutes.toString().padStart(2, '0')}:${seconds}` : `${minutes}:${seconds}`;
 }
 
 /** Las fechas se muestran como rótulo al inicio de línea: «Miércoles, 9 de diciembre». */

@@ -38,8 +38,13 @@ export function DayCheckSheet({ onCancel, onStart }: DayCheckSheetProps) {
         }}
       />
 
-      <button type="button" className={stopAsking ? 'toggle-row is-on' : 'toggle-row'} aria-pressed={stopAsking} onClick={() => setStopAsking(!stopAsking)}>
-        <span>No volver a preguntar</span>
+      <button
+        type="button"
+        className={stopAsking ? 'row-card toggle-row is-on' : 'row-card toggle-row'}
+        aria-pressed={stopAsking}
+        onClick={() => setStopAsking(!stopAsking)}
+      >
+        <span className="item-text row-main">No volver a preguntar</span>
         <span className="switch" aria-hidden="true" />
       </button>
 

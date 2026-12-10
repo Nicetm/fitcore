@@ -1,7 +1,6 @@
+import { passwordProblem } from '@fitcore/shared/password';
 import { useState, type FormEvent } from 'react';
 import { AccountError, changePassword } from '../account/account';
-
-const MIN_LENGTH = 8;
 
 interface ChangePasswordScreenProps {
   onDone: () => void;
@@ -17,8 +16,9 @@ export function ChangePasswordScreen({ onDone, onSignOut }: ChangePasswordScreen
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    if (password.length < MIN_LENGTH || !/[a-zA-Z]/.test(password) || !/\d/.test(password)) {
-      setError(`Usa al menos ${MIN_LENGTH} caracteres, con letras y números.`);
+    const problem = passwordProblem(password);
+    if (problem) {
+      setError(problem);
       return;
     }
     if (password !== confirmation) {
@@ -38,9 +38,9 @@ export function ChangePasswordScreen({ onDone, onSignOut }: ChangePasswordScreen
 
   return (
     <form className="screen account" onSubmit={(event) => void submit(event)}>
-      <div>
+      <div className="account-heading">
         <h1 className="title">Crea tu clave</h1>
-        <p className="muted small spaced">Reemplaza la clave que te entregó el gimnasio por una que solo tú conozcas.</p>
+        <p className="muted small">Reemplaza la clave que te entregó el gimnasio por una que solo tú conozcas.</p>
       </div>
       <label className="account-field">
         <span className="eyebrow">Nueva clave</span>

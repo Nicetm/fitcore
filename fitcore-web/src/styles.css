@@ -1,21 +1,21 @@
-/* Misma paleta que la app: grises planos y un solo acento naranjo. */
+/* Misma identidad visual que la app: negro #080808, tarjetas #171717, controles #292929, acento #FF7900. */
 :root {
-  --bg: #0d0d0d;
-  --surface: #181818;
-  --surface-2: #202020;
-  --surface-3: #2a2a2a;
-  --border: #2c2c2c;
-  --text: #f5f5f5;
-  --muted: #9a9a9a;
-  --accent: #ff6b00;
-  --on-accent: #0d0d0d;
+  --bg: #080808;
+  --surface: #171717;
+  --surface-2: #1f1f1f;
+  --surface-3: #292929;
+  --border: #262626;
+  --text: #ffffff;
+  --muted: #8c8c8c;
+  --accent: #ff7900;
+  --on-accent: #080808;
   --ok: #3ecf8e;
   --warning: #ffb020;
   --danger: #ff5a5a;
-  --radius: 14px;
+  --radius: 16px;
 
   color-scheme: dark;
-  font-family: Roboto, 'Segoe UI', system-ui, sans-serif;
+  font-family: Inter, Roboto, system-ui, -apple-system, 'Segoe UI', sans-serif;
   background: var(--bg);
   color: var(--text);
 }

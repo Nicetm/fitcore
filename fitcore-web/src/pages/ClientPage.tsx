@@ -1,4 +1,5 @@
 import { EQUIPMENT_LABELS, ZONE_LABELS } from '@fitcore/shared/catalog';
+import { normalizeEmail } from '@fitcore/shared/email';
 import { formatLongDate, PLAN_LABELS, type MembershipPlan } from '@fitcore/shared/membership';
 import { GOAL_LABELS, PLACE_LABELS, type PlanPlace } from '@fitcore/shared/plan';
 import { formatRut } from '@fitcore/shared/rut';
@@ -186,15 +187,7 @@ export function ClientPage() {
           </div>
         </article>
 
-        <article className="card">
-          <h2>Contacto</h2>
-          <dl className="details">
-            <Detail label="Fecha de nacimiento" value={data.detail.fecha_nacimiento && formatLongDate(data.detail.fecha_nacimiento)} />
-            <Detail label="Teléfono" value={data.detail.telefono} />
-            <Detail label="Correo" value={data.detail.correo} />
-            <Detail label="Consentimiento de datos de salud" value={new Date(data.detail.consentimiento_en).toLocaleDateString('es-CL')} />
-          </dl>
-        </article>
+        <ContactCard detail={data.detail} onSaved={reload} />
       </div>
 
       {temporaryPassword && (
@@ -207,6 +200,76 @@ export function ClientPage() {
         />
       )}
     </section>
+  );
+}
+
+/** Datos de contacto. El correo es por donde el cliente recupera su clave desde la app. */
+function ContactCard({ detail, onSaved }: { detail: ClientDetail; onSaved: () => void }) {
+  const [editing, setEditing] = useState(false);
+  const [correo, setCorreo] = useState(detail.correo ?? '');
+  const [telefono, setTelefono] = useState(detail.telefono ?? '');
+  const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+
+  const save = async (event: FormEvent) => {
+    event.preventDefault();
+    const email = normalizeEmail(correo);
+    if (!email) {
+      setError('Correo inválido.');
+      return;
+    }
+    setSaving(true);
+    setError(null);
+    const { error: saveError } = await supabase.rpc('actualizar_contacto', { p_cliente: detail.id, p_correo: email, p_telefono: telefono });
+    setSaving(false);
+    if (saveError) {
+      setError(errorMessage(saveError));
+      return;
+    }
+    setEditing(false);
+    onSaved();
+  };
+
+  return (
+    <article className="card">
+      <div className="card-header">
+        <h2>Contacto</h2>
+        {!editing && (
+          <button type="button" className="link" onClick={() => setEditing(true)}>
+            Editar
+          </button>
+        )}
+      </div>
+      {!detail.correo && !editing && <p className="notice">Sin correo: el cliente no puede recuperar su clave desde la app.</p>}
+      {editing ? (
+        <form onSubmit={(event) => void save(event)}>
+          <label className="field">
+            <span>Correo</span>
+            <input type="email" value={correo} onChange={(event) => setCorreo(event.target.value)} required />
+          </label>
+          <label className="field">
+            <span>Teléfono</span>
+            <input type="tel" value={telefono} onChange={(event) => setTelefono(event.target.value)} placeholder="+56 9 1234 5678" />
+          </label>
+          {error && <p className="error">{error}</p>}
+          <div className="actions">
+            <button type="button" className="button secondary" onClick={() => setEditing(false)}>
+              Cancelar
+            </button>
+            <button type="submit" className="button" disabled={saving}>
+              {saving ? 'Guardando…' : 'Guardar'}
+            </button>
+          </div>
+        </form>
+      ) : (
+        <dl className="details">
+          <Detail label="Fecha de nacimiento" value={detail.fecha_nacimiento && formatLongDate(detail.fecha_nacimiento)} />
+          <Detail label="Teléfono" value={detail.telefono} />
+          <Detail label="Correo" value={detail.correo} />
+          <Detail label="Consentimiento de datos de salud" value={new Date(detail.consentimiento_en).toLocaleDateString('es-CL')} />
+        </dl>
+      )}
+    </article>
   );
 }
 

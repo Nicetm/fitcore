@@ -1,6 +1,6 @@
 /**
  * Clave temporal nueva para un cliente que olvidó la suya (admin o su trainer vigente).
- * Como el acceso es con RUT, no hay recuperación por correo: el gimnasio entrega la clave.
+ * Es la alternativa en el gimnasio a `recuperar-clave`, que el cliente usa solo desde la app con su correo.
  */
 import { withSupabase } from 'npm:@supabase/server@1';
 import { errorResponse, fromPostgres, HttpError, json, readJson, requireText } from '../_shared/http.ts';

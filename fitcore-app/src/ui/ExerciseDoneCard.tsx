@@ -1,4 +1,5 @@
 import type { Feedback, SessionExercise } from '../domain/types';
+import { Icon } from './Icons';
 
 interface ExerciseDoneCardProps {
   item: SessionExercise;
@@ -26,12 +27,11 @@ export function ExerciseDoneCard({ item, upcoming, remainingSeconds, onRate, onA
   return (
     <section className="done-card" aria-label="Ejercicio completado">
       <div className="done-head">
-        <p className="done-title">
-          <span className="accent">✓</span> ¿Cómo estuvo?
-        </p>
+        <p className="section-title">¿Cómo estuvo?</p>
         {upcoming && (
-          <button type="button" className="text-button" onClick={onAdvance}>
-            Siguiente{remainingSeconds !== undefined && ` en ${remainingSeconds} s`} ›
+          <button type="button" className="text-button with-icon" onClick={onAdvance}>
+            Siguiente{remainingSeconds !== undefined && ` en ${remainingSeconds} s`}
+            <Icon name="chevron" />
           </button>
         )}
       </div>

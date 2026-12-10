@@ -1,6 +1,6 @@
 import { membershipStatus, todayInChile, type MembershipStatus } from '@fitcore/shared/membership';
 import { normalizeRut, rutLoginEmail } from '@fitcore/shared/rut';
-import { createClient } from '@supabase/supabase-js';
+import { createClient, FunctionsHttpError } from '@supabase/supabase-js';
 import { clearLocalData } from '../storage/db';
 
 const url = import.meta.env.VITE_SUPABASE_URL;
@@ -91,6 +91,33 @@ export async function changePassword(password: string): Promise<void> {
   if (error) throw new AccountError(error.code === 'weak_password' ? 'La clave es muy débil. Usa letras y números.' : 'No se pudo guardar la clave. Intenta de nuevo.');
   const { error: flagError } = await supabase.rpc('marcar_clave_cambiada');
   if (flagError) throw new AccountError('No se pudo guardar la clave. Intenta de nuevo.');
+}
+
+/** Llama a `recuperar-clave`; los errores traen el mensaje en español que envía la función. */
+async function callRecovery<T>(body: object): Promise<T> {
+  const { data, error } = await supabase.functions.invoke<T>('recuperar-clave', { body });
+  if (error instanceof FunctionsHttpError) {
+    const payload = (await error.context.json().catch(() => null)) as { error?: string } | null;
+    throw new AccountError(payload?.error ?? 'No se pudo completar. Intenta de nuevo.');
+  }
+  if (error) throw new AccountError('No hay conexión. Revisa tu internet e intenta de nuevo.');
+  return data as T;
+}
+
+/** Envía un código al correo registrado del cliente; devuelve el correo enmascarado. */
+export async function requestRecoveryCode(rutInput: string): Promise<string> {
+  const rut = normalizeRut(rutInput);
+  if (!rut) throw new AccountError('RUT inválido. Revisa el dígito verificador.');
+  const { destino } = await callRecovery<{ destino: string }>({ accion: 'solicitar', rut });
+  return destino;
+}
+
+/** Cambia la clave con el código recibido y deja la sesión iniciada con la clave nueva. */
+export async function resetPasswordWithCode(rutInput: string, code: string, password: string): Promise<void> {
+  const rut = normalizeRut(rutInput);
+  if (!rut) throw new AccountError('RUT inválido. Revisa el dígito verificador.');
+  await callRecovery({ accion: 'confirmar', rut, codigo: code, clave: password });
+  await signInWithRut(rut, password);
 }
 
 export async function signOut(): Promise<void> {

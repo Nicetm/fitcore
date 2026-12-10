@@ -466,6 +466,13 @@
     // },
   },
 
+  // Funciones que se llaman sin sesión: validan la clave publicable dentro de la función.
+  "functions": {
+    "recuperar-clave": {
+      "verify_jwt": false
+    }
+  },
+
   "analytics": {
     "enabled": true,
     "port": 54327,

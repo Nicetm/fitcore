@@ -1,8 +1,8 @@
 import { isAtMaxWeight } from '../domain/progression';
 import { lastDoneSetIndex, MIN_SET_VALUE, nextPendingSetIndex, valueStep } from '../domain/session';
-import type { Measurement, SessionExercise, WeightUnit, WorkSet } from '../domain/types';
+import type { SessionExercise, WeightUnit, WorkSet } from '../domain/types';
 import { displayWeightStep, fromDisplayWeight, toDisplayWeight } from '../domain/units';
-import { formatWeight } from './format';
+import { formatPrescription } from './format';
 import { Icon } from './Icons';
 import { NumberInput } from './NumberInput';
 import { Stepper } from './Stepper';
@@ -20,12 +20,6 @@ interface SetTableProps {
   onUndo: (setIndex: number) => void;
 }
 
-/** «40 kg × 8», «12 reps» o «30 s». */
-export function describeSet(measurement: Measurement, set: Pick<WorkSet, 'weightKg' | 'value'>, unit: WeightUnit): string {
-  if (measurement === 'load') return `${formatWeight(set.weightKg, unit)} × ${set.value}`;
-  return measurement === 'time' ? `${set.value} s` : `${set.value} reps`;
-}
-
 /**
  * Series del ejercicio: las hechas y las pendientes en filas simples; la actual en una tarjeta
  * con sus controles. Empezar y terminar la serie se hace con el botón fijo de la pantalla.
@@ -41,12 +35,12 @@ export function SetTable({ item, previous, unit, locked, onUpdate, onUndo }: Set
       <div className="set-section-head">
         <h2 className="section-title">Series</h2>
         <span className="muted small">
-          {done} de {item.sets.length} hechas
+          {done}/{item.sets.length} hechas
         </span>
       </div>
       {item.sets.map((set, index) => {
         const last = previous?.sets[index];
-        const lastText = last?.done ? `Última vez: ${describeSet(previous!.exercise.measurement, last, unit)}` : 'Última vez: sin registro';
+        const lastText = last?.done ? `Última vez: ${formatPrescription(previous!.exercise.measurement, last, unit)}` : 'Última vez: sin registro';
         if (index === activeIndex) {
           return <ActiveSet key={set.id} item={item} set={set} index={index} unit={unit} lastText={lastText} locked={locked} onUpdate={onUpdate} />;
         }
@@ -61,7 +55,7 @@ export function SetTable({ item, previous, unit, locked, onUpdate, onUndo }: Set
             onClick={() => onUndo(index)}
           >
             <span className="set-line-name">Serie {index + 1}</span>
-            <span className="muted set-line-detail">{describeSet(exercise.measurement, set, unit)}</span>
+            <span className="muted set-line-detail">{formatPrescription(exercise.measurement, set, unit)}</span>
             <span className={set.done ? 'set-status is-done' : 'set-status'} aria-hidden="true">
               {set.done && <Icon name="check" />}
             </span>

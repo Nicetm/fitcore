@@ -4,6 +4,7 @@
  * la asignación de trainer y el primer mes de acompañamiento incluido.
  */
 import { withSupabase } from 'npm:@supabase/server@1';
+import { normalizeEmail } from '../../../packages/shared/src/email.ts';
 import { normalizeRut, rutLoginEmail } from '../../../packages/shared/src/rut.ts';
 import { errorResponse, fromPostgres, HttpError, json, readJson, requireText } from '../_shared/http.ts';
 import { temporaryPassword } from '../_shared/password.ts';
@@ -44,6 +45,8 @@ export default {
       const rut = normalizeRut(requireText(body.rut, 'el RUT'));
       if (!rut) throw new HttpError(400, 'RUT inválido. Revisa el dígito verificador.');
       const nombre = requireText(body.nombre, 'el nombre');
+      const correo = normalizeEmail(requireText(body.correo, 'el correo'));
+      if (!correo) throw new HttpError(400, 'Correo inválido.');
       if (!PLANS.includes(body.plan as (typeof PLANS)[number])) throw new HttpError(400, 'Plan de membresía inválido.');
       const fechaNacimiento = optionalDate(body.fechaNacimiento, 'Fecha de nacimiento');
       const inicio = optionalDate(body.inicio, 'Fecha de inicio');
@@ -74,7 +77,7 @@ export default {
         p_nombre: nombre,
         p_fecha_nacimiento: fechaNacimiento,
         p_telefono: optionalText(body.telefono),
-        p_correo: optionalText(body.correo),
+        p_correo: correo,
         p_plan: body.plan,
         p_inicio: inicio,
         p_monto: body.monto,

@@ -42,6 +42,15 @@ const PATHS = {
   ),
   play: <path className="icon-fill" d="M7 3.5v17L20.5 12z" />,
   check: <path d="M3.5 12.5l5.5 5.5L20.5 6.5" />,
+  'arrow-up': <path d="M12 20.5v-17M5 10.5l7-7 7 7" />,
+  'arrow-down': <path d="M12 3.5v17M5 13.5l7 7 7-7" />,
+  equal: <path d="M3.5 9h17M3.5 15h17" />,
+  mail: (
+    <>
+      <rect x="3.5" y="5.5" width="17" height="13" rx="2.5" />
+      <path d="M3.5 8l8.5 6 8.5-6" />
+    </>
+  ),
   star: <path className="icon-fill" d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9L12 16.9l-5.2 2.8 1-5.9-4.3-4.1 5.9-.8z" />,
   home: <path d="M3.5 10.5L12 3.5l8.5 7v10h-5.5v-6h-6v6H3.5z" />,
   more: (

@@ -6,11 +6,12 @@ import { estimateMinutes, muscles, sessionLoads, type Plan, type PlannedExercise
 import { countSets, sessionVolumeKg } from '../domain/session';
 import type { PainReport, PlanPlace, Preferences, Session, TrainingSetup, WeightUnit, Zone } from '../domain/types';
 import { ExerciseInfoSheet } from './ExerciseInfoSheet';
-import { formatLongDate, formatVolume, formatWeight, greeting } from './format';
-import { Icon, MuscleIcon, type IconName } from './Icons';
+import { formatLongDate, formatPrescription, formatVolume, greeting } from './format';
+import { Icon, MuscleIcon } from './Icons';
 import { ZONE_LABELS } from './labels';
 import { Logo } from './Logo';
 import { Sheet } from './Sheet';
+import { Stat } from './Stat';
 
 interface HomeScreenProps {
   /** Rutina de hoy según el plan del trainer, ajustada por las molestias indicadas. */
@@ -78,17 +79,7 @@ export function HomeScreen(props: HomeScreenProps) {
   );
 }
 
-function Stat({ icon, value, label }: { icon: IconName; value: string | number; label: string }) {
-  return (
-    <div className="stat">
-      <div className="stat-top">
-        <strong className="stat-value">{value}</strong>
-        <Icon name={icon} />
-      </div>
-      <span className="stat-label">{label}</span>
-    </div>
-  );
-}
+
 
 /** Aún no hay plan: el trainer lo arma en la web después de la evaluación. */
 export function NoPlanScreen({ offline }: { offline: boolean }) {
@@ -97,12 +88,14 @@ export function NoPlanScreen({ offline }: { offline: boolean }) {
       <div className="account-brand">
         <Logo size={72} />
       </div>
-      <h1 className="title">{offline ? 'Sin conexión' : 'Tu plan está en preparación'}</h1>
-      <p className="muted">
-        {offline
-          ? 'Conéctate a internet para descargar el plan que armó tu trainer.'
-          : 'Tu trainer arma tu plan después de la evaluación. Cuando esté listo aparecerá aquí.'}
-      </p>
+      <div className="account-heading">
+        <h1 className="title">{offline ? 'Sin conexión' : 'Tu plan está en preparación'}</h1>
+        <p className="muted small">
+          {offline
+            ? 'Conéctate a internet para descargar el plan que armó tu trainer.'
+            : 'Tu trainer arma tu plan después de la evaluación. Cuando esté listo aparecerá aquí.'}
+        </p>
+      </div>
     </div>
   );
 }
@@ -265,15 +258,16 @@ function ExerciseRow({ name, muscle, detail, onClick }: { name: string; muscle: 
   return (
     <button type="button" className="row-card" onClick={onClick}>
       <MuscleIcon muscle={muscle} />
-      <span className="item-text row-main">{name}</span>
-      <span className="muted small row-detail">{detail}</span>
+      <span className="row-main row-stack">
+        <span className="item-text">{name}</span>
+        <span className="muted small row-detail">{detail}</span>
+      </span>
       <Icon name="chevron" />
     </button>
   );
 }
 
-/** Ej.: "3 × 8 · 40 kg" o "3 × 30 s". */
+/** Ej.: «3 series · 40 kg × 8» o «3 series · 30 s», con el mismo formato que la pantalla de series. */
 function describePlanned({ sets, exercise, prescription }: PlannedExercise, unit: WeightUnit): string {
-  const volume = `${sets} × ${exercise.measurement === 'time' ? `${prescription.value} s` : prescription.value}`;
-  return exercise.measurement === 'load' ? `${volume} · ${formatWeight(prescription.weightKg, unit)}` : volume;
+  return `${sets} series · ${formatPrescription(exercise.measurement, prescription, unit)}`;
 }

@@ -128,7 +128,7 @@ export function WorkoutScreen(props: WorkoutScreenProps) {
           <div>
             <span className="muted small">Series</span>
             <strong>
-              {sets.done} / {sets.total}
+              {sets.done}/{sets.total}
             </strong>
           </div>
           <div>
