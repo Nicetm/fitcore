@@ -207,13 +207,8 @@ function TodayPlan(props: HomeScreenProps & { sessionNumber: number }) {
       </section>
 
       <div className="hero-actions">
-        {activeSession && <ActionButton variant="ghost" width="auto" icon="stop" label="Terminar" onClick={onFinish} />}
-        <ActionButton
-          width="grow"
-          icon="play"
-          label={activeSession ? 'Continuar entrenamiento' : 'Empezar entrenamiento'}
-          onClick={activeSession ? onContinue : onStart}
-        />
+        <ActionButton icon="play" label={activeSession ? 'Continuar entrenamiento' : 'Empezar entrenamiento'} onClick={activeSession ? onContinue : onStart} />
+        {activeSession && <ActionButton variant="ghost" icon="stop" label="Terminar sesión" onClick={onFinish} />}
       </div>
 
       {info && (

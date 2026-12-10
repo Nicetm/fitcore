@@ -22,7 +22,22 @@ export type SessionAction =
   | { type: 'advance' }
   | { type: 'adjust-rest'; seconds: number; now: number }
   | { type: 'end-rest' }
+  | { type: 'complete-all'; exerciseIndex: number; now: number }
+  | { type: 'pause'; now: number }
+  | { type: 'resume'; now: number }
   | { type: 'finish'; now: number };
+
+/** Duración de la sesión sin contar las pausas. */
+export function activeDuration(session: Session, now: number): number {
+  const end = session.finishedAt ?? session.pausedAt ?? now;
+  return Math.max(0, end - session.startedAt - (session.pausedMs ?? 0));
+}
+
+/** Lo que lleva la serie empezada con ▶, sin contar la pausa en curso. */
+export function startedSetElapsed(session: Session, now: number): number {
+  if (!session.startedSet) return 0;
+  return Math.max(0, (session.pausedAt ?? now) - session.startedSet.startedAt);
+}
 
 export function isExerciseComplete(item: SessionExercise): boolean {
   return item.sets.every((set) => set.done);
@@ -66,7 +81,11 @@ function findNextExerciseIndex(session: Session, fromIndex: number): number | un
   return undefined;
 }
 
+/** En pausa solo se puede reanudar, terminar, ajustar valores o mirar otro ejercicio. */
+const ALLOWED_WHILE_PAUSED: SessionAction['type'][] = ['resume', 'finish', 'update-set', 'select-exercise', 'rate-exercise'];
+
 export function sessionReducer(session: Session, action: SessionAction): Session {
+  if (session.pausedAt !== undefined && !ALLOWED_WHILE_PAUSED.includes(action.type)) return session;
   switch (action.type) {
     case 'update-set':
       return updateSets(session, action.exerciseIndex, action.setIndex, (item, set) => ({
@@ -76,7 +95,13 @@ export function sessionReducer(session: Session, action: SessionAction): Session
       }));
     case 'toggle-set':
       if (!canToggleSet(session.exercises[action.exerciseIndex], action.setIndex)) return session;
-      return toggleSet({ ...session, setTimer: undefined, startedSet: undefined }, action.exerciseIndex, action.setIndex, action.now);
+      return toggleSet(recordDuration(session, action.exerciseIndex, action.setIndex, action.now), action.exerciseIndex, action.setIndex, action.now);
+    case 'complete-all':
+      return completeAll(session, action.exerciseIndex, action.now);
+    case 'pause':
+      return { ...session, pausedAt: action.now };
+    case 'resume':
+      return resume(session, action.now);
     case 'start-set':
       return startSet(session, action.exerciseIndex, action.setIndex, action.now);
     case 'start-set-timer':
@@ -91,8 +116,10 @@ export function sessionReducer(session: Session, action: SessionAction): Session
       return adjustRest(session, action.seconds, action.now);
     case 'end-rest':
       return advance({ ...session, rest: undefined });
-    case 'finish':
-      return { ...session, rest: undefined, setTimer: undefined, startedSet: undefined, ratingEndsAt: undefined, finishedAt: action.now };
+    case 'finish': {
+      const active = resume(session, action.now);
+      return { ...active, rest: undefined, setTimer: undefined, startedSet: undefined, ratingEndsAt: undefined, finishedAt: action.now };
+    }
   }
 }
 
@@ -173,6 +200,50 @@ export function upcomingExercise(session: Session): SessionExercise | undefined 
   if (session.completedExerciseIndex === undefined) return undefined;
   const index = findNextExerciseIndex(session, session.completedExerciseIndex);
   return index === undefined ? undefined : session.exercises[index];
+}
+
+/** Al terminar la serie empezada con ▶ se guarda lo que tomó; luego se limpian los cronómetros. */
+function recordDuration(session: Session, exerciseIndex: number, setIndex: number, now: number): Session {
+  const started = session.startedSet;
+  const cleared = { ...session, setTimer: undefined, startedSet: undefined };
+  if (!started || started.exerciseIndex !== exerciseIndex || started.setIndex !== setIndex) return cleared;
+  const durationMs = Math.max(0, now - started.startedAt);
+  return updateExercise(cleared, exerciseIndex, (item) => ({
+    ...item,
+    sets: item.sets.map((set, index) => (index === setIndex ? { ...set, durationMs } : set)),
+  }));
+}
+
+/**
+ * «Completar todas»: marca de una vez las series pendientes con lo indicado. Cierra como la última
+ * serie (sin descanso y con la valoración del ejercicio).
+ */
+function completeAll(session: Session, exerciseIndex: number, now: number): Session {
+  const item = session.exercises[exerciseIndex];
+  const pending = item.sets.flatMap((set, index) => (set.done ? [] : [index]));
+  if (pending.length === 0) return session;
+  const last = pending[pending.length - 1];
+  const marked = updateExercise({ ...session, rest: undefined, setTimer: undefined, startedSet: undefined }, exerciseIndex, (current) => ({
+    ...current,
+    sets: current.sets.map((set, index) => (index !== last && !set.done ? { ...set, done: true } : set)),
+  }));
+  return toggleSet(marked, exerciseIndex, last, now);
+}
+
+/** Al reanudar, los cronómetros corren desde donde quedaron: todo se corre en lo que duró la pausa. */
+function resume(session: Session, now: number): Session {
+  if (session.pausedAt === undefined) return session;
+  const paused = now - session.pausedAt;
+  const shift = (time: number) => time + paused;
+  return {
+    ...session,
+    pausedAt: undefined,
+    pausedMs: (session.pausedMs ?? 0) + paused,
+    rest: session.rest && { startedAt: shift(session.rest.startedAt), endsAt: shift(session.rest.endsAt) },
+    startedSet: session.startedSet && { ...session.startedSet, startedAt: shift(session.startedSet.startedAt) },
+    setTimer: session.setTimer && { ...session.setTimer, workStartsAt: shift(session.setTimer.workStartsAt), endsAt: shift(session.setTimer.endsAt) },
+    ratingEndsAt: session.ratingEndsAt === undefined ? undefined : shift(session.ratingEndsAt),
+  };
 }
 
 /** ▶ en una serie de repeticiones: empezar corta el descanso pendiente; el nuevo parte al terminarla. */

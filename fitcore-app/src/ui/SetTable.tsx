@@ -2,7 +2,7 @@ import { isAtMaxWeight } from '../domain/progression';
 import { lastDoneSetIndex, MIN_SET_VALUE, nextPendingSetIndex, valueStep } from '../domain/session';
 import type { SessionExercise, WeightUnit, WorkSet } from '../domain/types';
 import { displayWeightStep, fromDisplayWeight, toDisplayWeight } from '../domain/units';
-import { formatPrescription } from './format';
+import { formatClock, formatPrescription } from './format';
 import { Icon } from './Icons';
 import { NumberInput } from './NumberInput';
 import { Stepper } from './Stepper';
@@ -15,16 +15,20 @@ interface SetTableProps {
   unit: WeightUnit;
   /** La serie en curso tiene el cronómetro corriendo: sus valores ya no se editan. */
   locked: boolean;
+  /** Tiempo que lleva la serie actual desde ▶; sin valor si no se ha empezado. */
+  runningMs?: number;
   onUpdate: (setIndex: number, change: SetChange) => void;
   /** Desmarca la última serie hecha para corregirla. */
   onUndo: (setIndex: number) => void;
+  /** Marca de una vez todas las series pendientes; sin valor cuando no se puede (en pausa). */
+  onCompleteAll?: () => void;
 }
 
 /**
  * Series del ejercicio: las hechas y las pendientes en filas simples; la actual en una tarjeta
  * con sus controles. Empezar y terminar la serie se hace con el botón fijo de la pantalla.
  */
-export function SetTable({ item, previous, unit, locked, onUpdate, onUndo }: SetTableProps) {
+export function SetTable({ item, previous, unit, locked, runningMs, onUpdate, onUndo, onCompleteAll }: SetTableProps) {
   const { exercise } = item;
   const activeIndex = nextPendingSetIndex(item);
   const undoIndex = lastDoneSetIndex(item);
@@ -33,16 +37,23 @@ export function SetTable({ item, previous, unit, locked, onUpdate, onUndo }: Set
   return (
     <section className="set-section" aria-label="Series">
       <div className="set-section-head">
-        <h2 className="section-title">Series</h2>
-        <span className="muted small">
-          {done}/{item.sets.length} hechas
-        </span>
+        <h2 className="section-title">
+          Series <span className="muted small">{done}/{item.sets.length}</span>
+        </h2>
+        {activeIndex !== -1 && onCompleteAll && (
+          <button type="button" className="text-button with-icon" onClick={onCompleteAll}>
+            <Icon name="check" />
+            Completar todas
+          </button>
+        )}
       </div>
       {item.sets.map((set, index) => {
         const last = previous?.sets[index];
         const lastText = last?.done ? `Última vez: ${formatPrescription(previous!.exercise.measurement, last, unit)}` : 'Última vez: sin registro';
         if (index === activeIndex) {
-          return <ActiveSet key={set.id} item={item} set={set} index={index} unit={unit} lastText={lastText} locked={locked} onUpdate={onUpdate} />;
+          return (
+            <ActiveSet key={set.id} item={item} set={set} index={index} unit={unit} lastText={lastText} locked={locked} runningMs={runningMs} onUpdate={onUpdate} />
+          );
         }
         const canUndo = set.done && index === undoIndex;
         return (
@@ -56,6 +67,7 @@ export function SetTable({ item, previous, unit, locked, onUpdate, onUndo }: Set
           >
             <span className="set-line-name">Serie {index + 1}</span>
             <span className="muted set-line-detail">{formatPrescription(exercise.measurement, set, unit)}</span>
+            {set.durationMs !== undefined && <span className="muted small set-line-time">{formatClock(set.durationMs)}</span>}
             <span className={set.done ? 'set-status is-done' : 'set-status'} aria-hidden="true">
               {set.done && <Icon name="check" />}
             </span>
@@ -74,10 +86,11 @@ interface ActiveSetProps {
   /** Lo hecho en esta serie la sesión anterior, o que aún no hay registro. */
   lastText: string;
   locked: boolean;
+  runningMs?: number;
   onUpdate: (setIndex: number, change: SetChange) => void;
 }
 
-function ActiveSet({ item, set, index, unit, lastText, locked, onUpdate }: ActiveSetProps) {
+function ActiveSet({ item, set, index, unit, lastText, locked, runningMs, onUpdate }: ActiveSetProps) {
   const { exercise } = item;
   const valueLabel = exercise.measurement === 'time' ? 'Segundos' : 'Reps';
   const step = valueStep(exercise.measurement);
@@ -90,7 +103,13 @@ function ActiveSet({ item, set, index, unit, lastText, locked, onUpdate }: Activ
     <div className="set-active">
       <div className="set-active-head">
         <strong className="set-active-title">Serie {index + 1}</strong>
-        <span className="muted small">{lastText}</span>
+        {runningMs === undefined ? (
+          <span className="muted small">{lastText}</span>
+        ) : (
+          <span className="set-running" role="timer">
+            En curso · {formatClock(runningMs)}
+          </span>
+        )}
       </div>
       <div className={exercise.measurement === 'load' ? 'set-controls' : 'set-controls is-single'}>
         {exercise.measurement === 'load' && (

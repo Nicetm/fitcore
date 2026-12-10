@@ -237,6 +237,8 @@ export function refreshUnstartedSession(session: Session, setup: TrainingSetup, 
     ...createSession({ ...plan, exercises }, dayCheck, session.startedAt, createId),
     id: session.id,
     skippedSlots: session.skippedSlots,
+    pausedAt: session.pausedAt,
+    pausedMs: session.pausedMs,
   };
 }
 

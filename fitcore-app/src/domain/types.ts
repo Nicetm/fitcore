@@ -74,6 +74,8 @@ export interface WorkSet {
   weightKg: number;
   value: number;
   done: boolean;
+  /** Lo que tomó la serie entre ▶ y ✓ (sin pausas). Falta si se marcó sin cronometrar. */
+  durationMs?: number;
 }
 
 export interface SessionExercise {
@@ -113,6 +115,10 @@ export interface Session {
   placeId: PlanPlace;
   startedAt: number;
   finishedAt?: number;
+  /** Sesión en pausa desde este momento: los cronómetros se detienen. */
+  pausedAt?: number;
+  /** Tiempo total en pausa; no cuenta en la duración de la sesión. */
+  pausedMs?: number;
   currentExerciseIndex: number;
   exercises: SessionExercise[];
   /** Molestias reportadas hoy (antes de empezar o durante la sesión). */

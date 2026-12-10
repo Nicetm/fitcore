@@ -75,6 +75,18 @@ body {
   background: var(--bg);
 }
 
+/* Franja fija bajo la barra de estado: al desplazar, el contenido no pasa por detrás de la hora. */
+body::before {
+  content: '';
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 20;
+  height: env(safe-area-inset-top);
+  background: var(--bg);
+}
+
 button,
 input {
   font: inherit;
@@ -680,7 +692,8 @@ strong {
 
 .hero-actions {
   display: flex;
-  gap: var(--space-3);
+  flex-direction: column;
+  gap: var(--space-2);
 }
 
 .stats {
@@ -746,16 +759,23 @@ strong {
   align-items: center;
 }
 
-.elapsed {
+/* Pausar la sesión (p. ej. por una llamada): detiene el tiempo, el descanso y los cronómetros. */
+.pause-button {
   justify-self: end;
-  padding: var(--space-1) var(--space-3);
   border: 1px solid var(--line);
   border-radius: var(--radius-sm);
   background: var(--surface);
   color: var(--accent);
-  font-size: var(--text-sm);
-  font-weight: var(--weight-bold);
-  font-variant-numeric: tabular-nums;
+}
+
+.paused-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-3) var(--space-3) var(--space-4);
+  border: 1px solid var(--accent);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
 }
 
 .segments {
@@ -888,6 +908,18 @@ strong {
 
 .set-line-detail {
   flex: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.set-line-time {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Cronómetro de la serie empezada con ▶. */
+.set-running {
+  color: var(--accent);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-bold);
   font-variant-numeric: tabular-nums;
 }
 

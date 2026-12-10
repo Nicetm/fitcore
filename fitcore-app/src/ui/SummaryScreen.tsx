@@ -1,6 +1,6 @@
 import { sessionsInWeekOf } from '../domain/history';
 import { compareTrend, lastPerformed, nextPrescription, progressionReason } from '../domain/progression';
-import { countSets, sessionVolumeKg } from '../domain/session';
+import { activeDuration, countSets, sessionVolumeKg } from '../domain/session';
 import { findPersonalRecords } from '../domain/strength';
 import type { Session, WeightUnit } from '../domain/types';
 import { formatClock, formatPrescription, formatShortDate, formatVolume } from './format';
@@ -50,7 +50,7 @@ export function SummaryScreen({ session, finishedAt, history, weeklyTarget, unit
       </header>
 
       <div className="stats">
-        <Stat icon="clock" value={formatClock(finishedAt - session.startedAt)} label="duración" />
+        <Stat icon="clock" value={formatClock(activeDuration(session, finishedAt))} label="duración" />
         <Stat icon="dumbbell" value={formatVolume(sessionVolumeKg(session), unit)} label={`${unit} volumen`} />
         <Stat icon="check" value={`${sets.done}/${sets.total}`} label="series" />
       </div>

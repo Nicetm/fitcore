@@ -43,6 +43,7 @@ const PATHS = {
   'arrow-right': <path d="M3.5 12h17M13.5 5l7 7-7 7" />,
   refresh: <path d="M20.5 12a8.5 8.5 0 1 1-2.5-6M20.5 3.5v5h-5" />,
   stop: <rect x="4.5" y="4.5" width="15" height="15" rx="3" />,
+  pause: <path d="M8.5 4.5v15M15.5 4.5v15" />,
   mail: (
     <>
       <rect x="3.5" y="5.5" width="17" height="13" rx="2.5" />

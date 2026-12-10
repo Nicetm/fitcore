@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { findLastPerformance } from '../domain/history';
 import { compareTrend, lastPerformed, nextPrescription, progressionReason, type Trend } from '../domain/progression';
 import { hasAdjustableLoad } from '../domain/routine';
-import { countSets, nextPendingSetIndex, sessionVolumeKg, upcomingExercise, type SessionAction } from '../domain/session';
+import { activeDuration, countSets, nextPendingSetIndex, sessionVolumeKg, startedSetElapsed, upcomingExercise, type SessionAction } from '../domain/session';
 import type { Exercise, PainReport, Session, SessionExercise, SetTimer, WeightUnit } from '../domain/types';
 import { formatClock, formatPrescription, formatVolume, formatWeight } from './format';
 import { ActionButton } from './ActionButton';
@@ -29,7 +29,10 @@ interface WorkoutScreenProps {
 const TREND_VERBS: Record<Trend, string> = { up: 'sube a', same: 'repites', down: 'baja a' };
 
 export function WorkoutScreen(props: WorkoutScreenProps) {
-  const { session, history, unit, now, dispatch, onBack, onPain, onSkip } = props;
+  const { session, history, unit, dispatch, onBack, onPain, onSkip } = props;
+  /** En pausa los cronómetros se muestran detenidos en el momento de la pausa. */
+  const now = session.pausedAt ?? props.now;
+  const paused = session.pausedAt !== undefined;
   const [menuOpen, setMenuOpen] = useState(false);
   const exerciseIndex = session.currentExerciseIndex;
   const item = session.exercises[exerciseIndex];
@@ -38,6 +41,7 @@ export function WorkoutScreen(props: WorkoutScreenProps) {
   const sets = countSets(session);
   const timer = session.setTimer;
   const pendingIndex = nextPendingSetIndex(item);
+  const setRunning = session.startedSet?.exerciseIndex === exerciseIndex && session.startedSet.setIndex === pendingIndex;
 
   const exerciseDone = session.completedExerciseIndex === exerciseIndex;
 
@@ -64,7 +68,14 @@ export function WorkoutScreen(props: WorkoutScreenProps) {
             Ejercicio {exerciseIndex + 1} de {session.exercises.length}
           </span>
         </div>
-        <span className="elapsed">{formatClock(now - session.startedAt)}</span>
+        <button
+          type="button"
+          className="icon-button pause-button"
+          aria-label={paused ? 'Reanudar sesión' : 'Pausar sesión'}
+          onClick={() => dispatch({ type: paused ? 'resume' : 'pause', now: Date.now() })}
+        >
+          <Icon name={paused ? 'play' : 'pause'} size="md" />
+        </button>
       </header>
 
       <div className="segments">
@@ -124,7 +135,7 @@ export function WorkoutScreen(props: WorkoutScreenProps) {
         <div className="session-stats">
           <div>
             <span className="muted small">Duración</span>
-            <strong>{formatClock(now - session.startedAt)}</strong>
+            <strong className={paused ? 'accent' : undefined}>{formatClock(activeDuration(session, now))}</strong>
           </div>
           <div>
             <span className="muted small">Series</span>
@@ -146,22 +157,33 @@ export function WorkoutScreen(props: WorkoutScreenProps) {
         previous={previous}
         unit={unit}
         locked={timer?.exerciseIndex === exerciseIndex}
+        runningMs={setRunning ? startedSetElapsed(session, now) : undefined}
         onUpdate={(setIndex, change) => dispatch({ type: 'update-set', exerciseIndex, setIndex, ...change })}
         onUndo={(setIndex) => dispatch({ type: 'toggle-set', exerciseIndex, setIndex, now: Date.now() })}
+        onCompleteAll={paused ? undefined : () => dispatch({ type: 'complete-all', exerciseIndex, now: Date.now() })}
       />
 
       <div className="workout-footer">
-        {pendingIndex !== -1 && !timer && !session.rest && !exerciseDone && (
+        {paused && (
+          <div className="paused-bar" role="status">
+            <span className="row-main row-stack">
+              <strong className="item-text">Sesión en pausa</strong>
+              <span className="muted small">El tiempo y el descanso están detenidos.</span>
+            </span>
+            <ActionButton width="auto" icon="play" label="Reanudar" onClick={() => dispatch({ type: 'resume', now: Date.now() })} />
+          </div>
+        )}
+        {!paused && pendingIndex !== -1 && !timer && !session.rest && !exerciseDone && (
           <SetActionButton
             setIndex={pendingIndex}
-            started={session.startedSet?.exerciseIndex === exerciseIndex && session.startedSet.setIndex === pendingIndex}
+            started={setRunning}
             onStart={() =>
               dispatch({ type: exercise.measurement === 'time' ? 'start-set-timer' : 'start-set', exerciseIndex, setIndex: pendingIndex, now: Date.now() })
             }
             onFinish={() => dispatch({ type: 'toggle-set', exerciseIndex, setIndex: pendingIndex, now: Date.now() })}
           />
         )}
-        {exerciseDone && (
+        {!paused && exerciseDone && (
           <ExerciseDoneCard
             item={item}
             upcoming={upcomingExercise(session)}
@@ -170,10 +192,10 @@ export function WorkoutScreen(props: WorkoutScreenProps) {
             onAdvance={() => dispatch({ type: 'advance' })}
           />
         )}
-        {sets.done === sets.total && (
+        {!paused && sets.done === sets.total && (
           <ActionButton icon="check" label="Terminar sesión" onClick={() => dispatch({ type: 'finish', now: Date.now() })} />
         )}
-        {timer && (
+        {!paused && timer && (
           <SetTimerBar
             timer={timer}
             exerciseName={session.exercises[timer.exerciseIndex].exercise.name}
@@ -182,7 +204,7 @@ export function WorkoutScreen(props: WorkoutScreenProps) {
             onFinishNow={() => dispatch({ type: 'toggle-set', ...timerTarget(timer), now: Date.now() })}
           />
         )}
-        {session.rest && (
+        {!paused && session.rest && (
           <RestBar
             rest={session.rest}
             now={now}
@@ -211,7 +233,7 @@ function timerTarget({ exerciseIndex, setIndex }: SetTimer) {
 
 interface SetActionButtonProps {
   setIndex: number;
-  /** La serie de repeticiones ya se empezó con ▶: el botón la termina. */
+  /** La serie de repeticiones ya se empezó con ▶: el botón la termina (lo que lleva se ve en la tarjeta). */
   started: boolean;
   onStart: () => void;
   onFinish: () => void;
