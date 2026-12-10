@@ -46,7 +46,7 @@ export function SetTable({ item, previous, unit, locked, onUpdate, onUndo }: Set
       </div>
       {item.sets.map((set, index) => {
         const last = previous?.sets[index];
-        const lastText = last?.done ? `Última vez: ${describeSet(previous!.exercise.measurement, last, unit)}` : undefined;
+        const lastText = last?.done ? `Última vez: ${describeSet(previous!.exercise.measurement, last, unit)}` : 'Última vez: sin registro';
         if (index === activeIndex) {
           return <ActiveSet key={set.id} item={item} set={set} index={index} unit={unit} lastText={lastText} locked={locked} onUpdate={onUpdate} />;
         }
@@ -77,7 +77,8 @@ interface ActiveSetProps {
   set: WorkSet;
   index: number;
   unit: WeightUnit;
-  lastText?: string;
+  /** Lo hecho en esta serie la sesión anterior, o que aún no hay registro. */
+  lastText: string;
   locked: boolean;
   onUpdate: (setIndex: number, change: SetChange) => void;
 }
@@ -95,7 +96,7 @@ function ActiveSet({ item, set, index, unit, lastText, locked, onUpdate }: Activ
     <div className="set-active">
       <div className="set-active-head">
         <strong className="set-active-title">Serie {index + 1}</strong>
-        {lastText && <span className="muted small">{lastText}</span>}
+        <span className="muted small">{lastText}</span>
       </div>
       <div className={exercise.measurement === 'load' ? 'set-controls' : 'set-controls is-single'}>
         {exercise.measurement === 'load' && (
