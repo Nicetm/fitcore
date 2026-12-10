@@ -1,6 +1,8 @@
+import { App as NativeApp } from '@capacitor/app';
 import { useCallback, useEffect, useState } from 'react';
 import { useAccount } from './account/AccountGate';
-import { loadSetup, type LoadedSetup } from './account/setup';
+import { enablePush } from './account/notifications';
+import { loadSetup, type LoadedSetup, type PlanNews } from './account/setup';
 import { constraintsFor, findAlternatives } from './domain/adaptation';
 import { applyPain, mergePain, skipExercise } from './domain/pain';
 import { buildReplacement, createSession, findRoutine, nextRoutine, planFor, planRoutine, strongPainZones } from './domain/routine';
@@ -21,6 +23,7 @@ import { BottomNav, type Tab } from './ui/BottomNav';
 import { DayCheckSheet } from './ui/DayCheckSheet';
 import { HomeScreen, NoPlanScreen } from './ui/HomeScreen';
 import { LoadingScreen } from './ui/Logo';
+import { PlanNewsSheet } from './ui/PlanNewsSheet';
 import { ProfileScreen } from './ui/ProfileScreen';
 import { SummaryScreen } from './ui/SummaryScreen';
 import { installBackButton, useBack } from './ui/useBack';
@@ -38,6 +41,13 @@ const DEFAULT_PREFERENCES: Preferences = { version: 3, place: 'gimnasio', dismis
 
 const createId = () => crypto.randomUUID();
 
+/** Suma novedades que llegan antes de que el cliente cierre la hoja, sin repetir líneas. */
+function mergeNews(current: PlanNews[], incoming: PlanNews[]): PlanNews[] {
+  const merged = new Map(current.map((news) => [news.place, news.changes]));
+  for (const { place, changes } of incoming) merged.set(place, [...new Set([...(merged.get(place) ?? []), ...changes])]);
+  return [...merged].map(([place, changes]) => ({ place, changes }));
+}
+
 export function App() {
   const { account } = useAccount();
   const [loaded, setLoaded] = useState(false);
@@ -52,8 +62,16 @@ export function App() {
   /** Molestias indicadas desde el inicio antes de empezar; ajustan la rutina mostrada y la sesión. */
   const [todayPains, setTodayPains] = useState<PainReport[]>([]);
   const [storageError, setStorageError] = useState<string>();
+  const [planNews, setPlanNews] = useState<PlanNews[]>([]);
 
   const reportStorageError = useCallback(() => setStorageError(STORAGE_ERROR), []);
+
+  /** Sin plan descargado ni copia guardada se mantiene lo que ya se mostraba. */
+  const applySetup = useCallback((result: LoadedSetup | undefined) => {
+    if (!result) return;
+    setLoadedSetup(result);
+    if (result.news.length > 0) setPlanNews((current) => mergeNews(current, result.news));
+  }, []);
 
   useEffect(installBackButton, []);
   useBack(() => setTab('home'), tab === 'profile' && !inWorkout);
@@ -67,11 +85,25 @@ export function App() {
         setInWorkout(storedSession !== undefined);
         if (storedUnit) setUnit(storedUnit);
         if (storedPreferences) setPreferences(storedPreferences);
-        setLoadedSetup(setup);
+        applySetup(setup);
       })
       .catch(() => setStorageError('No se pudieron leer los datos guardados en el dispositivo.'))
       .finally(() => setLoaded(true));
-  }, [account.id]);
+  }, [account.id, applySetup]);
+
+  /** El plan se vuelve a descargar al volver a la app (por ejemplo, al tocar un aviso) y al llegar un aviso con la app abierta. */
+  useEffect(() => {
+    if (!loaded) return;
+    const reload = () => void loadSetup(account.id).then(applySetup).catch(reportStorageError);
+    const resume = NativeApp.addListener('appStateChange', ({ isActive }) => {
+      if (isActive) reload();
+    });
+    const stopPush = enablePush(reload);
+    return () => {
+      void resume.then((handle) => handle.remove());
+      stopPush();
+    };
+  }, [loaded, account.id, applySetup, reportStorageError]);
 
   useEffect(() => {
     if (session) saveActiveSession(session).catch(reportStorageError);
@@ -207,6 +239,7 @@ export function App() {
             }}
           />
         )}
+        {planNews.length > 0 && <PlanNewsSheet news={planNews} sessionInProgress={session !== undefined} onClose={() => setPlanNews([])} />}
       </>
     );
   };

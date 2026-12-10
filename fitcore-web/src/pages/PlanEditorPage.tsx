@@ -8,9 +8,10 @@ import {
   type Zone,
 } from '@fitcore/shared/catalog';
 import { PLACE_LABELS, type PlanPlace } from '@fitcore/shared/plan';
+import { comparePlans, summarizeChanges, type ComparableRoutine } from '@fitcore/shared/planChanges';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
-import { errorMessage, supabase } from '../lib/supabase';
+import { errorMessage, invoke, supabase } from '../lib/supabase';
 import type { PlanExerciseRow, PlanRoutineRow } from '../lib/types';
 
 const PLACES: PlanPlace[] = ['gimnasio', 'casa'];
@@ -40,6 +41,25 @@ function newExercise(exercise: Exercise): PlanExerciseRow {
     descanso_seg: exercise.restSeconds,
     carga_kg: exercise.measurement === 'load' ? exercise.startKg.beginner : null,
   };
+}
+
+function comparable(routines: PlanRoutineRow[]): ComparableRoutine[] {
+  return routines.map((routine) => ({
+    name: routine.nombre,
+    exercises: routine.ejercicios.map((item) => ({
+      exerciseId: item.ejercicio_id,
+      sets: item.series,
+      repsMin: item.reps_min,
+      repsMax: item.reps_max,
+      loadKg: item.carga_kg,
+    })),
+  }));
+}
+
+function deliveryNotice({ enviados, dispositivos }: { enviados: number; dispositivos: number }): string {
+  if (dispositivos === 0) return 'Plan guardado. El cliente aún no tiene la app con notificaciones activadas; verá los cambios al abrirla.';
+  if (enviados === 0) return 'Plan guardado, pero no se pudo entregar el aviso. El cliente verá los cambios al abrir la app.';
+  return `Plan guardado y aviso enviado a ${enviados === 1 ? '1 teléfono' : `${enviados} teléfonos`}.`;
 }
 
 function move<T>(items: T[], from: number, to: number): T[] {
@@ -107,12 +127,16 @@ export function PlanEditorPage() {
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
+  /** Plan que el cliente conoce: el de al abrir la página o el del último aviso. El aviso describe lo cambiado desde ahí. */
+  const [notifiedRoutines, setNotifiedRoutines] = useState<PlanRoutineRow[]>([]);
+  const [notice, setNotice] = useState<string | null>(null);
 
   useEffect(() => {
     loadContext(id, place).then(
       (loaded) => {
         setContext(loaded);
         setRoutines(loaded.routines);
+        setNotifiedRoutines(loaded.routines);
       },
       (caught: unknown) => setError(errorMessage(caught)),
     );
@@ -126,13 +150,18 @@ export function PlanEditorPage() {
     return [...byMuscle];
   }, [available]);
 
-  const edit = (next: PlanRoutineRow[]) => {
+  const markEdited = () => {
     setSaved(false);
+    setNotice(null);
+  };
+
+  const edit = (next: PlanRoutineRow[]) => {
+    markEdited();
     setRoutines(next);
   };
 
   const updateRoutine = (index: number, change: Partial<PlanRoutineRow>) => {
-    setSaved(false);
+    markEdited();
     setRoutines((current) => current.map((routine, position) => (position === index ? { ...routine, ...change } : routine)));
   };
 
@@ -142,11 +171,12 @@ export function PlanEditorPage() {
     });
 
   const addRoutine = () => {
-    setSaved(false);
+    markEdited();
     setRoutines((current) => [...current, { nombre: `Rutina ${ROUTINE_LETTERS[current.length] ?? current.length + 1}`, ejercicios: [] }]);
   };
 
-  const save = async () => {
+  /** Con `notify` se avisa al teléfono del cliente; guardar seguido no envía un aviso por cada guardado. */
+  const save = async (notify: boolean) => {
     const invalid = routines.find((routine) => routine.nombre.trim() === '' || routine.ejercicios.length === 0);
     if (invalid) {
       setError(invalid.nombre.trim() === '' ? 'Cada rutina necesita un nombre.' : `La rutina «${invalid.nombre}» no tiene ejercicios.`);
@@ -159,16 +189,25 @@ export function PlanEditorPage() {
     }
     setSaving(true);
     setError(null);
-    const { error: saveError } = await supabase.rpc('guardar_plan', { p_cliente: id, p_lugar: place, p_rutinas: routines });
-    setSaving(false);
-    if (saveError) {
-      setError(errorMessage(saveError));
-      return;
+    setNotice(null);
+    try {
+      const { error: saveError } = await supabase.rpc('guardar_plan', { p_cliente: id, p_lugar: place, p_rutinas: routines });
+      if (saveError) throw saveError;
+      const reloaded = await loadContext(id, place);
+      setContext(reloaded);
+      setRoutines(reloaded.routines);
+      setSaved(true);
+      if (notify) {
+        const resumen = summarizeChanges(comparePlans(comparable(notifiedRoutines), comparable(reloaded.routines)));
+        const delivery = await invoke<{ enviados: number; dispositivos: number }>('avisar-plan', { clienteId: id, lugar: place, resumen });
+        setNotifiedRoutines(reloaded.routines);
+        setNotice(deliveryNotice(delivery));
+      }
+    } catch (caught) {
+      setError(errorMessage(caught));
+    } finally {
+      setSaving(false);
     }
-    const reloaded = await loadContext(id, place);
-    setContext(reloaded);
-    setRoutines(reloaded.routines);
-    setSaved(true);
   };
 
   if (error && !context) return <p className="error">{error}</p>;
@@ -191,11 +230,16 @@ export function PlanEditorPage() {
           <button type="button" className="button secondary" onClick={() => navigate(`/clientes/${id}`)}>
             Volver
           </button>
-          <button type="button" className="button" disabled={saving} onClick={() => void save()}>
+          <button type="button" className="button secondary" disabled={saving} onClick={() => void save(false)}>
             {saving ? 'Guardando…' : saved ? 'Guardado' : 'Guardar plan'}
+          </button>
+          <button type="button" className="button" disabled={saving} onClick={() => void save(true)}>
+            Guardar y avisar al cliente
           </button>
         </div>
       </header>
+
+      {notice && <p className="notice">{notice}</p>}
 
       {context.zonas.length > 0 && (
         <p className="notice">Zonas a cuidar: {context.zonas.map((zone) => ZONE_LABELS[zone]).join(', ')}. Los ejercicios que las exigen se marcan en naranjo.</p>

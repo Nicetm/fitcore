@@ -4,6 +4,7 @@ import { LoadingScreen } from '../ui/Logo';
 import { LoginScreen } from '../ui/LoginScreen';
 import { MembershipBlockedScreen, RenewalNoticeSheet } from '../ui/MembershipScreens';
 import { AccountError, dismissRenewalNotice, loadAccount, shouldShowRenewalNotice, signOut, type Account } from './account';
+import { disablePush } from './notifications';
 
 type GateState =
   | { kind: 'loading' }
@@ -47,7 +48,9 @@ export function AccountGate({ children }: { children: ReactNode }) {
   }, [refresh]);
 
   const leave = useCallback(() => {
-    void signOut().then(() => setState({ kind: 'signed-out' }));
+    void disablePush()
+      .then(signOut)
+      .then(() => setState({ kind: 'signed-out' }));
   }, []);
 
   if (state.kind === 'loading') return <LoadingScreen />;

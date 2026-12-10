@@ -1233,6 +1233,20 @@ button {
   margin-top: 18px;
 }
 
+.news-list {
+  list-style: none;
+}
+
+.news-item {
+  padding: 10px 0;
+  border-bottom: 1px solid var(--surface-3);
+  font-size: 0.9rem;
+}
+
+.news-item:last-child {
+  border-bottom: none;
+}
+
 .button:disabled {
   opacity: 0.4;
 }

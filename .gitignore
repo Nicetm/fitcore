@@ -13,6 +13,8 @@ fitcore-app/android/capacitor-cordova-android-plugins/build/
 fitcore-app/android/local.properties
 fitcore-app/android/.idea/
 fitcore-app/android/app/src/main/assets/public/
+# Configuración de Firebase del proyecto (se entrega aparte; el repositorio es público)
+fitcore-app/android/app/google-services.json
 
 # Supabase local
 supabase/.branches/

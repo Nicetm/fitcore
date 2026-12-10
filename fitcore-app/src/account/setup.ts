@@ -1,4 +1,6 @@
 import { getExercise } from '@fitcore/shared/catalog';
+import { comparePlans, describeChange, type ComparableRoutine } from '@fitcore/shared/planChanges';
+import { planFor } from '../domain/routine';
 import type { Equipment, PlanPlace, PlanRoutine, TrainingSetup, Zone } from '../domain/types';
 import { supabase } from './account';
 
@@ -79,13 +81,43 @@ function readCache(owner: string): Snapshot | undefined {
   }
 }
 
+/** Cambios que hizo el trainer en el plan de un lugar desde la última descarga. */
+export interface PlanNews {
+  place: PlanPlace;
+  changes: string[];
+}
+
 export interface LoadedSetup {
   setup: TrainingSetup;
   /** Se usó la copia guardada porque no hubo conexión. */
   offline: boolean;
+  news: PlanNews[];
 }
 
-/** Planes y última evaluación definidos por el trainer; sin conexión, la última copia descargada. */
+function comparable(setup: TrainingSetup, place: PlanPlace): ComparableRoutine[] {
+  return (planFor(setup, place)?.routines ?? []).map((routine) => ({
+    name: routine.name,
+    exercises: routine.exercises.map((item) => ({
+      exerciseId: item.exercise.id,
+      sets: item.sets,
+      repsMin: item.exercise.target.min,
+      repsMax: item.exercise.target.max,
+      loadKg: item.loadKg,
+    })),
+  }));
+}
+
+function newsBetween(before: TrainingSetup, after: TrainingSetup): PlanNews[] {
+  const places = new Set([...before.plans, ...after.plans].map((plan) => plan.place));
+  return [...places]
+    .map((place) => ({ place, changes: comparePlans(comparable(before, place), comparable(after, place)).map(describeChange) }))
+    .filter((news) => news.changes.length > 0);
+}
+
+/**
+ * Planes y última evaluación definidos por el trainer; sin conexión, la última copia descargada.
+ * Las novedades se calculan contra esa copia, así se muestran una sola vez aunque la app estuviera cerrada.
+ */
 export async function loadSetup(owner: string): Promise<LoadedSetup | undefined> {
   const [plans, evaluation] = await Promise.all([
     supabase
@@ -103,12 +135,11 @@ export async function loadSetup(owner: string): Promise<LoadedSetup | undefined>
       .maybeSingle<EvaluationRow>(),
   ]);
 
-  if (plans.error || evaluation.error) {
-    const cached = readCache(owner);
-    return cached && { setup: toSetup(cached), offline: true };
-  }
+  const cached = readCache(owner);
+  if (plans.error || evaluation.error) return cached && { setup: toSetup(cached), offline: true, news: [] };
 
   const snapshot: Snapshot = { owner, plans: plans.data ?? [], evaluation: evaluation.data };
   localStorage.setItem(SETUP_CACHE_KEY, JSON.stringify(snapshot));
-  return { setup: toSetup(snapshot), offline: false };
+  const setup = toSetup(snapshot);
+  return { setup, offline: false, news: cached ? newsBetween(toSetup(cached), setup) : [] };
 }
