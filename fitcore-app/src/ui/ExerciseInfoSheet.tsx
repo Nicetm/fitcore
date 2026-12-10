@@ -24,44 +24,33 @@ export function ExerciseInfoSheet({ planned, unit, onClose, onPain }: ExerciseIn
     return <PainSheet exercise={exercise} subtitle="Ajustamos los ejercicios de hoy que cargan esa zona." onClose={onClose} onPain={onPain} />;
   }
 
+  const rows: [string, string][] = [
+    ['Hoy', `${sets} series · ${formatPrescription(exercise.measurement, prescription, unit)}`],
+    ['Equipo', equipment],
+    ['Trabaja', exercise.works.join(', ')],
+  ];
+  if (exercise.stresses.length > 0) rows.push(['Exige a', exercise.stresses.map((zone) => ZONE_LABELS[zone]).join(', ')]);
+
   return (
-    <Sheet title={exercise.name} eyebrow={exercise.muscle} onClose={onClose}>
+    <Sheet title={exercise.name} subtitle={exercise.muscle} onClose={onClose}>
       <dl className="info-list">
-        <div>
-          <dt className="muted small">Hoy</dt>
-          <dd>
-            {sets} series · {formatPrescription(exercise.measurement, prescription, unit)}
-          </dd>
-        </div>
-        <div>
-          <dt className="muted small">Equipo</dt>
-          <dd>{equipment}</dd>
-        </div>
-        <div>
-          <dt className="muted small">Trabaja</dt>
-          <dd>{exercise.works.join(', ')}</dd>
-        </div>
-        {exercise.stresses.length > 0 && (
-          <div>
-            <dt className="muted small">Exige a</dt>
-            <dd>
-              {exercise.stresses.map((zone) => ZONE_LABELS[zone]).join(', ')}
-              <span className="muted small info-note">
-                Si te molesta alguna,{' '}
-                <button type="button" className="link-button" onClick={() => setReportingPain(true)}>
-                  indícalo aquí
-                </button>
-                .
-              </span>
-            </dd>
+        {rows.map(([label, value]) => (
+          <div key={label} className="info-row">
+            <dt className="muted small">{label}</dt>
+            <dd className="item-text">{value}</dd>
           </div>
-        )}
+        ))}
       </dl>
       {replacedForPain && (
         <p className="banner">
           Reemplaza hoy a {replacedForPain.name}, que exige {ZONE_LABELS[replacedForPain.zone].toLowerCase()}. Tu trainer verá el cambio.
         </p>
       )}
+      <div className="sheet-actions">
+        <button type="button" className="button button-ghost button-block" onClick={() => setReportingPain(true)}>
+          Me molesta algo
+        </button>
+      </div>
     </Sheet>
   );
 }

@@ -1,4 +1,4 @@
-import { EQUIPMENT_LABELS, ZONE_LABELS } from '@fitcore/shared/catalog';
+import { EQUIPMENT_LABELS, ZONE_LABELS, type Zone } from '@fitcore/shared/catalog';
 import { normalizeEmail } from '@fitcore/shared/email';
 import { formatLongDate, PLAN_LABELS, type MembershipPlan } from '@fitcore/shared/membership';
 import { GOAL_LABELS, PLACE_LABELS, type PlanPlace } from '@fitcore/shared/plan';
@@ -25,10 +25,18 @@ interface ClientData {
   staff: StaffMember[];
   evaluations: Evaluation[];
   plans: PlanSummary[];
+  zoneNotices: ZoneNotice[];
+}
+
+/** Aviso del cliente desde la app: una zona a cuidar ya no le molesta. */
+interface ZoneNotice {
+  id: number;
+  zona: Zone;
+  creado_en: string;
 }
 
 async function loadClient(id: string): Promise<ClientData> {
-  const [profile, detail, memberships, assignments, companionships, staff, evaluations, plans] = await Promise.all([
+  const [profile, detail, memberships, assignments, companionships, staff, evaluations, plans, zoneNotices] = await Promise.all([
     supabase.from('perfiles').select('nombre').eq('id', id).single<{ nombre: string }>(),
     supabase.from('clientes').select('id, rut, fecha_nacimiento, telefono, correo, consentimiento_en').eq('id', id).single<ClientDetail>(),
     supabase.from('membresias').select('id, plan, inicio, vence, monto, registrado_en').eq('cliente_id', id).order('vence', { ascending: false }).returns<Membership[]>(),
@@ -37,8 +45,9 @@ async function loadClient(id: string): Promise<ClientData> {
     supabase.from('perfiles').select('id, nombre, rol, activo').in('rol', ['admin', 'trainer']).returns<StaffMember[]>(),
     supabase.from('evaluaciones').select('*').eq('cliente_id', id).order('fecha', { ascending: false }).order('id', { ascending: false }).returns<Evaluation[]>(),
     supabase.from('planes').select('lugar, actualizado_en, rutinas(id)').eq('cliente_id', id).returns<PlanSummary[]>(),
+    supabase.from('avisos_zona').select('id, zona, creado_en').eq('cliente_id', id).eq('estado', 'pendiente').order('creado_en').returns<ZoneNotice[]>(),
   ]);
-  const failed = [profile, detail, memberships, assignments, companionships, staff, evaluations, plans].find((result) => result.error);
+  const failed = [profile, detail, memberships, assignments, companionships, staff, evaluations, plans, zoneNotices].find((result) => result.error);
   if (failed?.error) throw failed.error;
   return {
     nombre: profile.data!.nombre,
@@ -49,6 +58,7 @@ async function loadClient(id: string): Promise<ClientData> {
     staff: staff.data ?? [],
     evaluations: evaluations.data ?? [],
     plans: plans.data ?? [],
+    zoneNotices: zoneNotices.data ?? [],
   };
 }
 
@@ -75,6 +85,12 @@ export function ClientPage() {
     }
   };
 
+  const resolveNotice = async (noticeId: number, approve: boolean) => {
+    const { error: resolveError } = await supabase.rpc('resolver_aviso_zona', { p_aviso: noticeId, p_aprobar: approve });
+    if (resolveError) setError(errorMessage(resolveError));
+    else reload();
+  };
+
   if (error && !data) return <p className="error">{error}</p>;
   if (!data) return <p className="muted">Cargando…</p>;
 
@@ -98,6 +114,23 @@ export function ClientPage() {
         </button>
       </header>
       {error && <p className="error">{error}</p>}
+
+      {data.zoneNotices.map((notice) => (
+        <div key={notice.id} className="notice notice-actions">
+          <span>
+            El cliente avisó desde la app que <strong>{ZONE_LABELS[notice.zona].toLowerCase()}</strong> ya no le molesta (
+            {new Date(notice.creado_en).toLocaleDateString('es-CL')}). Si lo apruebas, deja de ser zona a cuidar.
+          </span>
+          <div className="actions">
+            <button type="button" className="button secondary" onClick={() => void resolveNotice(notice.id, false)}>
+              Mantener
+            </button>
+            <button type="button" className="button" onClick={() => void resolveNotice(notice.id, true)}>
+              Quitar zona
+            </button>
+          </div>
+        </div>
+      ))}
 
       <div className="grid-2">
         <article className="card">

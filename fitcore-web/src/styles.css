@@ -556,6 +556,18 @@ textarea:focus {
   font-size: 0.9rem;
 }
 
+/* Aviso que pide una decisión: texto y botones en la misma banda. */
+.notice-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.notice-actions .actions {
+  flex-shrink: 0;
+}
+
 .routine {
   margin-bottom: 16px;
 }

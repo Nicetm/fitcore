@@ -1,6 +1,8 @@
 import { formatLongDate } from '@fitcore/shared/membership';
-import type { ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
+import { AccountError } from '../account/account';
 import { useAccount } from '../account/AccountGate';
+import { loadPendingZoneNotices, notifyZoneRelief } from '../account/careZones';
 import type { Preferences, WeightUnit, Zone } from '../domain/types';
 import { Icon } from './Icons';
 import { ZONE_LABELS } from './labels';
@@ -18,6 +20,26 @@ interface ProfileScreenProps {
 /** Cuenta y preferencias del cliente. El plan, el equipo y las lesiones los define el trainer. */
 export function ProfileScreen({ careZones, preferences, unit, onChange, onUnitChange }: ProfileScreenProps) {
   const { account, signOut } = useAccount();
+  const [pending, setPending] = useState<Zone[]>([]);
+  const [sending, setSending] = useState<Zone>();
+  const [noticeError, setNoticeError] = useState<string>();
+
+  useEffect(() => {
+    loadPendingZoneNotices(account.id).then(setPending, (error: unknown) => setNoticeError(errorText(error)));
+  }, [account.id]);
+
+  const notify = async (zone: Zone) => {
+    setSending(zone);
+    setNoticeError(undefined);
+    try {
+      await notifyZoneRelief(zone);
+      setPending((current) => [...current, zone]);
+    } catch (error) {
+      setNoticeError(errorText(error));
+    } finally {
+      setSending(undefined);
+    }
+  };
 
   return (
     <div className="screen profile">
@@ -43,14 +65,40 @@ export function ProfileScreen({ careZones, preferences, unit, onChange, onUnitCh
 
       <Field
         title="Zonas a cuidar"
-        hint="Las registró tu trainer en la evaluación: la app nunca te propone ejercicios que las exijan. Si cambian, coméntalo con tu trainer."
+        hint={
+          careZones.length === 0
+            ? 'Tu trainer las registra en la evaluación si tienes una lesión o molestia.'
+            : 'Las registró tu trainer en la evaluación: la app no te propone ejercicios que las exijan. Si una ya no te molesta, avísale y él la quita.'
+        }
       >
-        <div className="row-card">
-          <span className="thumb" aria-hidden="true">
-            <Icon name="heart" size="md" />
-          </span>
-          <span className="item-text row-main">{careZones.length === 0 ? 'Ninguna' : careZones.map((zone) => ZONE_LABELS[zone]).join(', ')}</span>
-        </div>
+        {careZones.length === 0 ? (
+          <div className="row-card">
+            <span className="thumb" aria-hidden="true">
+              <Icon name="heart" size="md" />
+            </span>
+            <span className="item-text row-main">Ninguna</span>
+          </div>
+        ) : (
+          <ul className="row-list">
+            {careZones.map((zone) => (
+              <li key={zone} className="row-card">
+                <span className="thumb" aria-hidden="true">
+                  <Icon name="heart" size="md" />
+                </span>
+                <span className="row-main row-stack">
+                  <span className="item-text">{ZONE_LABELS[zone]}</span>
+                  {pending.includes(zone) && <span className="muted small">Aviso enviado a tu trainer</span>}
+                </span>
+                {!pending.includes(zone) && (
+                  <button type="button" className="text-button" disabled={sending === zone} onClick={() => void notify(zone)}>
+                    Ya no me molesta
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+        {noticeError && <p className="account-error">{noticeError}</p>}
       </Field>
 
       <Field title="Antes de entrenar">
@@ -69,6 +117,10 @@ export function ProfileScreen({ careZones, preferences, unit, onChange, onUnitCh
       </Field>
     </div>
   );
+}
+
+function errorText(error: unknown): string {
+  return error instanceof AccountError ? error.message : 'Ocurrió un error. Intenta de nuevo.';
 }
 
 function Field({ title, hint, children }: { title: string; hint?: string; children: ReactNode }) {

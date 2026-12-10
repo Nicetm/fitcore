@@ -19,3 +19,6 @@ fitcore-app/android/app/google-services.json
 # Supabase local
 supabase/.branches/
 supabase/.temp/
+
+# Capturas del emulador durante el desarrollo (se borran al terminar)
+.capturas/

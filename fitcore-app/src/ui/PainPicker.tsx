@@ -7,28 +7,26 @@ interface PainPickerProps {
   severity: Severity;
   /** Zonas que carga el ejercicio: se listan primero. */
   suggested?: Zone[];
+  /** La molestia es opcional: se ofrece «Nada», marcada mientras no se elija una zona. */
+  allowNone?: boolean;
   onChange: (zone: Zone | undefined, severity: Severity) => void;
 }
 
 /** ¿Dónde? y ¿cuánto? de una molestia. */
-export function PainPicker({ zone, severity, suggested = [], onChange }: PainPickerProps) {
+export function PainPicker({ zone, severity, suggested = [], allowNone = false, onChange }: PainPickerProps) {
   const ordered = [...suggested, ...ZONES.filter((candidate) => !suggested.includes(candidate))];
+  const pill = (key: string, label: string, selected: boolean, select: () => void) => (
+    <button key={key} type="button" className={selected ? 'pill is-on' : 'pill'} aria-pressed={selected} onClick={select}>
+      {label}
+    </button>
+  );
 
   return (
     <>
       <p className="eyebrow sheet-label">¿Dónde?</p>
       <div className="pills">
-        {ordered.map((candidate) => (
-          <button
-            key={candidate}
-            type="button"
-            className={zone === candidate ? 'pill is-on' : 'pill'}
-            aria-pressed={zone === candidate}
-            onClick={() => onChange(zone === candidate ? undefined : candidate, severity)}
-          >
-            {ZONE_LABELS[candidate]}
-          </button>
-        ))}
+        {allowNone && pill('none', 'Nada', zone === undefined, () => onChange(undefined, severity))}
+        {ordered.map((candidate) => pill(candidate, ZONE_LABELS[candidate], zone === candidate, () => onChange(candidate, severity)))}
       </div>
       {zone && (
         <>

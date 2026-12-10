@@ -232,13 +232,14 @@ strong {
   flex: 1;
 }
 
+/* Controles pequeños (píldoras, botones chicos, opciones): seminegrita. Solo los botones grandes van en negrita. */
 .mini-button {
   height: var(--control-sm);
   padding: 0 var(--space-3);
   border-radius: var(--radius-sm);
   background: var(--surface-3);
   font-size: var(--text-sm);
-  font-weight: var(--weight-bold);
+  font-weight: var(--weight-semibold);
 }
 
 .mini-button.mini-primary {
@@ -246,9 +247,20 @@ strong {
   color: var(--on-accent);
 }
 
-.mini-button.is-selected {
+/*
+ * Selección: un solo estilo en toda la app (píldoras, opciones, menús y valoraciones).
+ * El control conserva su fondo y se marca con borde y texto naranjos.
+ */
+.mini-button.is-selected,
+.pill.is-on,
+.option.is-on,
+.menu-item.is-on {
   box-shadow: inset 0 0 0 2px var(--accent);
   color: var(--accent);
+}
+
+.option.is-on .muted {
+  color: var(--muted);
 }
 
 .text-button,
@@ -289,7 +301,7 @@ strong {
   border-radius: var(--radius-sm);
   color: var(--muted);
   font-size: var(--text-sm);
-  font-weight: var(--weight-bold);
+  font-weight: var(--weight-semibold);
 }
 
 .segmented-option.is-selected {
@@ -309,13 +321,7 @@ strong {
   border-radius: var(--radius-sm);
   background: var(--surface-3);
   font-size: var(--text-sm);
-  font-weight: var(--weight-bold);
-}
-
-.pill.is-on {
-  box-shadow: inset 0 0 0 2px var(--accent);
-  background: transparent;
-  color: var(--accent);
+  font-weight: var(--weight-semibold);
 }
 
 .option-grid {
@@ -337,10 +343,6 @@ strong {
   background: var(--surface-3);
   font-size: var(--text-md);
   text-align: left;
-}
-
-.option.is-on {
-  box-shadow: inset 0 0 0 2px var(--accent);
 }
 
 .switch {
@@ -654,7 +656,7 @@ strong {
   border-radius: var(--radius-full);
   background: var(--surface-3);
   font-size: var(--text-xs);
-  font-weight: var(--weight-bold);
+  font-weight: var(--weight-semibold);
 }
 
 /* Con un solo lugar no se puede cambiar: se ve como etiqueta. */
@@ -1266,10 +1268,6 @@ strong {
   text-align: left;
 }
 
-.menu-item.is-on {
-  box-shadow: inset 0 0 0 2px var(--accent);
-}
-
 .sheet .row-card {
   border: none;
   background: var(--surface-3);
@@ -1285,23 +1283,22 @@ strong {
   margin-top: var(--space-2);
 }
 
+/* Ficha: filas rótulo · valor separadas por líneas, como las series. */
 .info-list {
-  display: flex;
-  flex-direction: column;
+  margin-top: var(--space-3);
+}
+
+.info-row {
+  display: grid;
+  grid-template-columns: 88px 1fr;
   gap: var(--space-3);
-  margin: var(--space-4) 0;
+  align-items: baseline;
+  padding: var(--space-3) 0;
+  border-bottom: 1px solid var(--line);
 }
 
-.info-list dd {
-  margin-top: 2px;
-  font-size: var(--text-md);
-  font-weight: var(--weight-semibold);
-}
-
-.info-note {
-  display: block;
-  margin-top: 2px;
-  font-weight: var(--weight-regular);
+.info-row:last-child {
+  border-bottom: none;
 }
 
 .news-item {
