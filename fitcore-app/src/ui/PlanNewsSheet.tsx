@@ -13,9 +13,8 @@ interface PlanNewsSheetProps {
 export function PlanNewsSheet({ news, sessionKept, onClose }: PlanNewsSheetProps) {
   return (
     <Sheet
-      eyebrow="Tu trainer actualizó tu plan"
       title="Novedades en tu plan"
-      subtitle={sessionKept ? 'Tu sesión de hoy sigue igual. Los cambios rigen desde la próxima.' : undefined}
+      subtitle={`Tu trainer actualizó tu plan.${sessionKept ? ' Tu sesión de hoy sigue igual; los cambios rigen desde la próxima.' : ''}`}
       onClose={onClose}
     >
       {news.map(({ place, changes }) => (

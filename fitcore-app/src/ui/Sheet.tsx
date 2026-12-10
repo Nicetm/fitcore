@@ -20,7 +20,7 @@ export function Sheet({ title, eyebrow, subtitle, onClose, children }: SheetProp
         <div className="grabber" />
         {eyebrow && <p className="eyebrow accent">{eyebrow}</p>}
         <h2 className="sheet-title">{title}</h2>
-        {subtitle && <p className="muted small">{subtitle}</p>}
+        {subtitle && <p className="muted small sheet-subtitle">{subtitle}</p>}
         {children}
       </section>
     </>
