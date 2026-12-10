@@ -75,8 +75,22 @@ button {
   font-weight: 600;
 }
 
-.accent,
-.eyebrow.accent {
+/*
+ * Roles de texto (los mismos en toda la app):
+ * título de pantalla .title (xl) · título de hoja o tarjeta (lg) · rótulo de sección .eyebrow (sm, gris)
+ * · texto de un elemento .item-text, opciones y filas (md, blanco) · explicación .muted.small (sm, gris).
+ * El naranjo se reserva para acciones y estados (botones, enlaces, selección, tiempo), nunca para títulos.
+ */
+strong {
+  font-weight: 600;
+}
+
+.item-text {
+  font-size: var(--text-md);
+  font-weight: 600;
+}
+
+.accent {
   color: var(--accent);
 }
 
@@ -328,7 +342,7 @@ button {
   gap: 12px;
   width: 100%;
   padding: 10px 0;
-  font-size: var(--text-sm);
+  font-size: var(--text-md);
   font-weight: 600;
   text-align: left;
 }
@@ -775,8 +789,8 @@ button {
 }
 
 .done-title {
-  font-size: var(--text-sm);
-  font-weight: 700;
+  font-size: var(--text-md);
+  font-weight: 600;
 }
 
 .done-title .muted {
@@ -861,7 +875,8 @@ button {
   gap: 12px;
   padding: 12px 0;
   border-bottom: 1px solid var(--surface-3);
-  font-size: var(--text-sm);
+  font-size: var(--text-md);
+  font-weight: 600;
 }
 
 .adjustment:last-child {
@@ -870,7 +885,6 @@ button {
 
 .adjustment strong {
   white-space: nowrap;
-  font-size: var(--text-sm);
 }
 
 .summary-done {
@@ -947,7 +961,7 @@ button {
   border-radius: 14px;
   background: var(--surface-2);
   text-align: left;
-  font-size: var(--text-sm);
+  font-size: var(--text-md);
 }
 
 .option.is-on {
@@ -991,7 +1005,12 @@ button {
   border: 1px solid var(--border);
   border-radius: 14px;
   background: var(--surface);
-  font-size: var(--text-sm);
+  font-size: var(--text-md);
+}
+
+.place-card .text-button {
+  flex-shrink: 0;
+  white-space: nowrap;
 }
 
 .place-card.is-on {
@@ -1016,7 +1035,7 @@ button {
   border: 1px solid var(--border);
   border-radius: 14px;
   background: var(--surface);
-  font-size: var(--text-sm);
+  font-size: var(--text-md);
   font-weight: 600;
   text-align: left;
 }
@@ -1172,6 +1191,7 @@ button {
 
 .info-list dd {
   margin-top: 2px;
+  font-size: var(--text-md);
   font-weight: 600;
 }
 
@@ -1247,7 +1267,8 @@ button {
 .news-item {
   padding: 10px 0;
   border-bottom: 1px solid var(--surface-3);
-  font-size: var(--text-sm);
+  font-size: var(--text-md);
+  font-weight: 600;
 }
 
 .news-item:last-child {

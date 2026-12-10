@@ -69,7 +69,7 @@ export function HomeScreen(props: HomeScreenProps) {
 
       <div className="stats">
         <div className="stat">
-          <strong className="stat-value accent">{weekStreak(history, now)}</strong>
+          <strong className="stat-value">{weekStreak(history, now)}</strong>
           <span className="stat-label">semanas de racha</span>
         </div>
         <div className="stat">
@@ -137,7 +137,7 @@ function TodayCard(props: HomeScreenProps & { sessionNumber: number }) {
     <section className="hero">
       <CoverImage src={HOME_HERO_IMAGE} className="cover" />
       <div className="hero-content">
-        <p className="eyebrow accent">{activeSession ? 'En curso' : label}</p>
+        <p className="eyebrow">{activeSession ? 'En curso' : label}</p>
         <h2 className="hero-title">{activeSession?.name ?? plan.routine.name}</h2>
         <div className="hero-meta">
           <span className="muted small">

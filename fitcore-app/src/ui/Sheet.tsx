@@ -18,7 +18,7 @@ export function Sheet({ title, eyebrow, subtitle, onClose, children }: SheetProp
       <div className="backdrop" onClick={onClose} />
       <section className="sheet" role="dialog" aria-modal="true" aria-label={title}>
         <div className="grabber" />
-        {eyebrow && <p className="eyebrow accent">{eyebrow}</p>}
+        {eyebrow && <p className="eyebrow">{eyebrow}</p>}
         <h2 className="sheet-title">{title}</h2>
         {subtitle && <p className="muted small sheet-subtitle">{subtitle}</p>}
         {children}

@@ -41,7 +41,9 @@ export function ProfileScreen({ careZones, preferences, unit, onChange, onUnitCh
         title="Zonas a cuidar"
         hint="Las registró tu trainer en la evaluación: la app nunca te propone ejercicios que las exijan. Si cambian, coméntalo con tu trainer."
       >
-        <p>{careZones.length === 0 ? 'Ninguna' : careZones.map((zone) => ZONE_LABELS[zone]).join(', ')}</p>
+        <div className="place-card">
+          <span className="item-text">{careZones.length === 0 ? 'Ninguna' : careZones.map((zone) => ZONE_LABELS[zone]).join(', ')}</span>
+        </div>
       </Field>
 
       <Field title="Antes de entrenar">

@@ -34,7 +34,7 @@ export function SummaryScreen({ session, finishedAt, history, weeklyTarget, unit
   return (
     <div className="screen summary">
       <header className="summary-header">
-        <p className="eyebrow accent">
+        <p className="eyebrow">
           {formatShortDate(session.startedAt)} · {session.name}
         </p>
         <h1 className="title">Sesión completada</h1>
@@ -72,8 +72,8 @@ export function SummaryScreen({ session, finishedAt, history, weeklyTarget, unit
             </svg>
           </span>
           <div>
-            <p className="eyebrow accent">Nuevo récord personal</p>
-            <strong>
+            <p className="eyebrow">Nuevo récord personal</p>
+            <strong className="item-text">
               {record.name} · {formatWeight(record.set.weightKg, unit)} × {record.set.value}
             </strong>
           </div>
