@@ -4,18 +4,18 @@ import { Sheet } from './Sheet';
 
 interface PlanNewsSheetProps {
   news: PlanNews[];
-  /** Con una sesión en curso, los cambios rigen desde la siguiente. */
-  sessionInProgress: boolean;
+  /** La sesión en curso ya tiene series hechas: no se toca y los cambios rigen desde la siguiente. */
+  sessionKept: boolean;
   onClose: () => void;
 }
 
 /** Cambios que hizo el trainer en el plan desde la última vez que se descargó. */
-export function PlanNewsSheet({ news, sessionInProgress, onClose }: PlanNewsSheetProps) {
+export function PlanNewsSheet({ news, sessionKept, onClose }: PlanNewsSheetProps) {
   return (
     <Sheet
       eyebrow="Tu trainer actualizó tu plan"
       title="Novedades en tu plan"
-      subtitle={sessionInProgress ? 'Tu sesión de hoy sigue igual. Los cambios rigen desde la próxima.' : undefined}
+      subtitle={sessionKept ? 'Tu sesión de hoy sigue igual. Los cambios rigen desde la próxima.' : undefined}
       onClose={onClose}
     >
       {news.map(({ place, changes }) => (

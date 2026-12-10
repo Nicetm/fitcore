@@ -218,6 +218,28 @@ export function buildReplacement(
   return toSessionExercise(planExercise({ slotId, exercise, sets: setCount, loadKg: null, since: 0 }, history, { lowEnergy: false, pains }), createId);
 }
 
+/**
+ * Si el trainer cambia el plan con una sesión abierta pero sin series hechas, la sesión se vuelve
+ * a armar con lo nuevo (mismo inicio, energía, molestias y ejercicios saltados). Con series hechas queda igual.
+ */
+export function refreshUnstartedSession(session: Session, setup: TrainingSetup, history: Session[], createId: () => string): Session {
+  if (session.exercises.some((item) => item.sets.some((set) => set.done))) return session;
+  const routine = findRoutine(setup, session.placeId, session.workoutId);
+  if (!routine) return session;
+
+  const dayCheck: DayCheck = { energy: session.lowEnergy ? 'low' : 'normal', pains: session.pains };
+  const plan = planRoutine(routine, session.placeId, setup, history, dayCheck);
+  const skipped = new Set(session.skippedSlots ?? []);
+  const exercises = plan.exercises.filter((planned) => !skipped.has(planned.slotId));
+  if (exercises.length === 0) return session;
+
+  return {
+    ...createSession({ ...plan, exercises }, dayCheck, session.startedAt, createId),
+    id: session.id,
+    skippedSlots: session.skippedSlots,
+  };
+}
+
 export function createSession(plan: Plan, dayCheck: DayCheck | undefined, now: number, createId: () => string): Session {
   return {
     id: createId(),

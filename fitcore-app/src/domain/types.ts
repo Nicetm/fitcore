@@ -121,6 +121,8 @@ export interface Session {
   lowEnergy?: boolean;
   /** Ejercicios quitados hoy por una molestia sin alternativa posible; se informan al usuario. */
   removedForPain?: { name: string; zone: Zone }[];
+  /** Ejercicios del plan (`slotId`) quitados hoy con «Saltar hoy» antes de hacer series. */
+  skippedSlots?: string[];
   rest?: RestState;
   /** Serie de repeticiones iniciada con ▶ y aún sin terminar; el descanso parte al terminarla. */
   startedSet?: { exerciseIndex: number; setIndex: number; startedAt: number };

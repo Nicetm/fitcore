@@ -5,7 +5,7 @@ import { enablePush } from './account/notifications';
 import { loadSetup, type LoadedSetup, type PlanNews } from './account/setup';
 import { constraintsFor, findAlternatives } from './domain/adaptation';
 import { applyPain, mergePain, skipExercise } from './domain/pain';
-import { buildReplacement, createSession, findRoutine, nextRoutine, planFor, planRoutine, strongPainZones } from './domain/routine';
+import { buildReplacement, createSession, findRoutine, nextRoutine, planFor, planRoutine, refreshUnstartedSession, strongPainZones } from './domain/routine';
 import { countSets, sessionReducer, type SessionAction } from './domain/session';
 import type { DayCheck, PainReport, Preferences, Session, SessionExercise, TrainingSetup, WeightUnit } from './domain/types';
 import {
@@ -132,6 +132,10 @@ export function App() {
   }, [now, session?.setTimer, dispatch]);
 
   const setup = loadedSetup?.setup;
+
+  useEffect(() => {
+    if (setup) setSession((current) => current && refreshUnstartedSession(current, setup, history, createId));
+  }, [setup, history]);
   /** Lugar de hoy: el de la sesión en curso o el elegido, si el trainer armó plan para ese lugar. */
   const trainingPlan = setup && (planFor(setup, session?.placeId ?? preferences.place) ?? setup.plans[0]);
 
@@ -239,7 +243,7 @@ export function App() {
             }}
           />
         )}
-        {planNews.length > 0 && <PlanNewsSheet news={planNews} sessionInProgress={session !== undefined} onClose={() => setPlanNews([])} />}
+        {planNews.length > 0 && <PlanNewsSheet news={planNews} sessionKept={session !== undefined && countSets(session).done > 0} onClose={() => setPlanNews([])} />}
       </>
     );
   };

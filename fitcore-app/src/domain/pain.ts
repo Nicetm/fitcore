@@ -54,7 +54,10 @@ export function applyPain(session: Session, exerciseIndex: number, report: PainR
 /** «Saltar hoy»: quita el ejercicio o lo cierra con las series ya hechas. */
 export function skipExercise(session: Session, exerciseIndex: number): Session {
   const updated = session.exercises.map((item, index) => (index === exerciseIndex ? closeOrRemove(item) : item));
-  return rebuild(session, updated, exerciseIndex);
+  const result = rebuild(session, updated, exerciseIndex);
+  const skipped = session.exercises[exerciseIndex];
+  if (result === session || isStarted(skipped)) return result;
+  return { ...result, skippedSlots: [...(session.skippedSlots ?? []), skipped.slotId] };
 }
 
 /** Reemplaza un ejercicio no empezado (o lo quita si no hay alternativa). */
