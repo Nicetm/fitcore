@@ -32,7 +32,7 @@ export function ExerciseMenu({ exercise, started, onClose, onPain, onSkip }: Exe
   return (
     <Sheet title={exercise.name} onClose={onClose}>
       <div className="menu-list">
-        <MenuItem title="Me molesta" detail="Bajamos la carga o lo cambiamos" onClick={() => setReportingPain(true)} />
+        <MenuItem title="Indicar una molestia" detail="Bajamos la carga o lo cambiamos" onClick={() => setReportingPain(true)} />
         <MenuItem title="Saltar hoy" detail={started ? 'Termina con las series que ya hiciste' : 'Lo omitimos solo en esta sesión'} onClick={onSkip} />
       </div>
     </Sheet>
