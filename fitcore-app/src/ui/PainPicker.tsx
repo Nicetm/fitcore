@@ -53,6 +53,7 @@ export function PainPicker({ pains, suggested = [], allowNone = false, onChange 
                     </button>
                   ))}
                 </div>
+                <p className="muted small">{SEVERITY_OPTIONS.find((option) => option.value === severity)?.effect}</p>
               </li>
             ))}
           </ul>

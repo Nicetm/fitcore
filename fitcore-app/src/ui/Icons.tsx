@@ -1,8 +1,9 @@
 import type { ReactNode } from 'react';
 
 /**
- * Íconos de línea de la app: lienzo 24 × 24 y cada dibujo ocupa el mismo cuadro (de 3,5 a 20,5)
- * para que todos se vean del mismo tamaño. El trazo toma el color del texto.
+ * Íconos de la app, todos de línea (sin relleno) y con el mismo trazo: lienzo 24 × 24 y cada dibujo
+ * ocupa el mismo cuadro (de 3,5 a 20,5) para que se vean del mismo tamaño. Toman el color del texto.
+ * Única excepción: los puntos del menú ⋮, que con línea no se verían.
  */
 const PATHS = {
   dumbbell: <path d="M7 6v12M17 6v12M3.5 9v6M20.5 9v6M7 12h10" />,
@@ -34,7 +35,7 @@ const PATHS = {
       <path d="M3.5 20.5c1.3-4.4 4.5-6.4 8.5-6.4s7.2 2 8.5 6.4" />
     </>
   ),
-  play: <path className="icon-fill" d="M7 3.5v17L20.5 12z" />,
+  play: <path d="M7 4.5v15L19.5 12z" />,
   check: <path d="M3.5 12.5l5.5 5.5L20.5 6.5" />,
   'arrow-up': <path d="M12 20.5v-17M5 10.5l7-7 7 7" />,
   'arrow-down': <path d="M12 3.5v17M5 13.5l7 7 7-7" />,
@@ -48,7 +49,7 @@ const PATHS = {
       <path d="M3.5 8l8.5 6 8.5-6" />
     </>
   ),
-  star: <path className="icon-fill" d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9L12 16.9l-5.2 2.8 1-5.9-4.3-4.1 5.9-.8z" />,
+  star: <path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9L12 16.9l-5.2 2.8 1-5.9-4.3-4.1 5.9-.8z" />,
   home: <path d="M3.5 10.5L12 3.5l8.5 7v10h-5.5v-6h-6v6H3.5z" />,
   more: (
     <>

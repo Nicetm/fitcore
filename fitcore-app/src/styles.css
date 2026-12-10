@@ -184,6 +184,11 @@ strong {
   stroke: none;
 }
 
+/* En los botones el ícono acompaña a texto en negrita: trazo más grueso para que pese lo mismo. */
+.button .icon {
+  stroke-width: 2.4;
+}
+
 .with-icon {
   display: inline-flex;
   align-items: center;
