@@ -40,12 +40,17 @@ export function formatClock(milliseconds: number): string {
   return `${minutes}:${seconds.toString().padStart(2, '0')}`;
 }
 
+/** Las fechas se muestran como rótulo al inicio de línea: «Miércoles, 9 de diciembre». */
+function capitalize(text: string): string {
+  return text.charAt(0).toLocaleUpperCase('es-CL') + text.slice(1);
+}
+
 export function formatLongDate(timestamp: number): string {
-  return longDateFormat.format(timestamp);
+  return capitalize(longDateFormat.format(timestamp));
 }
 
 export function formatShortDate(timestamp: number): string {
-  return shortDateFormat.format(timestamp);
+  return capitalize(shortDateFormat.format(timestamp));
 }
 
 export function greeting(timestamp: number): string {
