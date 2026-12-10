@@ -4,6 +4,7 @@ import { countSets, sessionVolumeKg } from '../domain/session';
 import { findPersonalRecords } from '../domain/strength';
 import type { Session, WeightUnit } from '../domain/types';
 import { formatPrescription, formatShortDate, formatVolume, formatWeight } from './format';
+import { Icon } from './Icons';
 import { PROGRESSION_TEXT } from './labels';
 import { ProgressRing } from './ProgressRing';
 import { TrendMark } from './TrendMark';
@@ -67,9 +68,7 @@ export function SummaryScreen({ session, finishedAt, history, weeklyTarget, unit
       {records.map((record) => (
         <section key={record.exerciseId} className="record">
           <span className="medal" aria-hidden="true">
-            <svg width="22" height="22" viewBox="0 0 22 22">
-              <path d="M11 2 L13.6 7.6 L19.6 8.3 L15.1 12.4 L16.3 18.4 L11 15.4 L5.7 18.4 L6.9 12.4 L2.4 8.3 L8.4 7.6 Z" />
-            </svg>
+            <Icon name="star" size="md" />
           </span>
           <div>
             <p className="eyebrow">Nuevo récord personal</p>

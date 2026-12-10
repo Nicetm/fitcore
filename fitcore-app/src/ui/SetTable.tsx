@@ -3,6 +3,7 @@ import { canToggleSet, MIN_SET_VALUE, nextPendingSetIndex, valueStep } from '../
 import type { SessionExercise, WeightUnit, WorkSet } from '../domain/types';
 import { displayWeightStep, fromDisplayWeight, toDisplayWeight } from '../domain/units';
 import { formatNumber } from './format';
+import { Icon } from './Icons';
 import { NumberInput } from './NumberInput';
 import { Stepper } from './Stepper';
 
@@ -28,8 +29,6 @@ interface SetTableProps {
   onStartTimer: (setIndex: number) => void;
 }
 
-const CHECK_ICON = <path d="M3 8.5 L6.5 12 L13 4.5" />;
-const PLAY_ICON = <path className="play" d="M5 3.5 L12.5 8 L5 12.5 Z" />;
 
 /**
  * Tabla de series (serie · anterior · carga · reps · ✓). Solo la serie en curso es editable,
@@ -81,9 +80,7 @@ export function SetTable({ item, previous, unit, running, startedSetIndex, onUpd
         {isRunning ? (
           <span className="check-countdown">{running.remainingSeconds}</span>
         ) : (
-          <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
-            {showPlay ? PLAY_ICON : CHECK_ICON}
-          </svg>
+          <Icon name={showPlay ? 'play' : 'check'} />
         )}
       </button>
     );

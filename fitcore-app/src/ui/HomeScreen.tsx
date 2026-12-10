@@ -83,7 +83,7 @@ function Stat({ icon, value, label }: { icon: IconName; value: string | number; 
     <div className="stat">
       <div className="stat-top">
         <strong className="stat-value">{value}</strong>
-        <Icon name={icon} size={18} />
+        <Icon name={icon} />
       </div>
       <span className="stat-label">{label}</span>
     </div>
@@ -151,17 +151,17 @@ function TodayPlan(props: HomeScreenProps & { sessionNumber: number }) {
             <h2 className="hero-title">{activeSession?.name ?? plan.routine.name}</h2>
           </div>
           <span className="hero-icon">
-            <Icon name="dumbbell" size={44} />
+            <Icon name="dumbbell" size="lg" />
           </span>
         </div>
         <div className="hero-meta">
           <span className="muted small with-icon">
-            <Icon name="clock" size={16} />
+            <Icon name="clock" />
             {estimateMinutes(loads)} min · {loads.length} ejercicios
           </span>
           <button type="button" className="place-button" disabled={!canChoosePlace} onClick={() => setChoosingPlace(true)}>
             {PLACE_LABELS[activeSession?.placeId ?? plan.place]}
-            {canChoosePlace && <Icon name="chevron" size={14} />}
+            {canChoosePlace && <Icon name="chevron" />}
           </button>
         </div>
         <div className="chips">
@@ -221,7 +221,7 @@ function TodayPlan(props: HomeScreenProps & { sessionNumber: number }) {
           </button>
         )}
         <button type="button" className="button button-primary button-grow with-icon" onClick={activeSession ? onContinue : onStart}>
-          <Icon name="play" size={18} />
+          <Icon name="play" />
           {activeSession ? 'Continuar entrenamiento' : 'Empezar entrenamiento'}
         </button>
       </div>
@@ -267,7 +267,7 @@ function ExerciseRow({ name, muscle, detail, onClick }: { name: string; muscle: 
       <MuscleIcon muscle={muscle} />
       <span className="item-text row-main">{name}</span>
       <span className="muted small row-detail">{detail}</span>
-      <Icon name="chevron" size={18} />
+      <Icon name="chevron" />
     </button>
   );
 }

@@ -29,7 +29,7 @@ export function ProfileScreen({ careZones, preferences, unit, onChange, onUnitCh
       <Field title="Cuenta">
         <div className="row-card">
           <span className="thumb" aria-hidden="true">
-            <Icon name="user" size={22} />
+            <Icon name="user" size="md" />
           </span>
           <span className="row-main row-stack">
             <span className="item-text">{account.name}</span>
@@ -47,7 +47,7 @@ export function ProfileScreen({ careZones, preferences, unit, onChange, onUnitCh
       >
         <div className="row-card">
           <span className="thumb" aria-hidden="true">
-            <Icon name="heart" size={22} />
+            <Icon name="heart" size="md" />
           </span>
           <span className="item-text row-main">{careZones.length === 0 ? 'Ninguna' : careZones.map((zone) => ZONE_LABELS[zone]).join(', ')}</span>
         </div>
@@ -61,7 +61,7 @@ export function ProfileScreen({ careZones, preferences, unit, onChange, onUnitCh
           onClick={() => onChange({ ...preferences, askDayCheck: !preferences.askDayCheck })}
         >
           <span className="thumb" aria-hidden="true">
-            <Icon name="help" size={22} />
+            <Icon name="help" size="md" />
           </span>
           <span className="item-text row-main">Preguntar «¿Cómo llegas hoy?»</span>
           <span className="switch" aria-hidden="true" />
@@ -78,7 +78,7 @@ function Field({ title, hint, children }: { title: string; hint?: string; childr
       {children}
       {hint && (
         <p className="muted small with-icon hint">
-          <Icon name="info" size={16} />
+          <Icon name="info" />
           <span>{hint}</span>
         </p>
       )}

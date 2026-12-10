@@ -54,7 +54,7 @@ export function WorkoutScreen(props: WorkoutScreenProps) {
     <div className="screen workout">
       <header className="workout-header">
         <button type="button" className="icon-button" aria-label="Volver al inicio" onClick={onBack}>
-          <Icon name="back" size={24} />
+          <Icon name="back" size="md" />
         </button>
         <div className="workout-heading">
           <strong className="item-text">{session.name}</strong>
@@ -84,7 +84,7 @@ export function WorkoutScreen(props: WorkoutScreenProps) {
 
       <section className="exercise-info">
         <div className="exercise-card">
-          <MuscleIcon muscle={exercise.muscle} size={30} />
+          <MuscleIcon muscle={exercise.muscle} size="lg" />
           <div className="row-main row-stack">
             <h2 className="exercise-title">{exercise.name}</h2>
             <span className="muted small">
@@ -93,11 +93,7 @@ export function WorkoutScreen(props: WorkoutScreenProps) {
             </span>
           </div>
           <button type="button" className="icon-button menu-button" aria-label="Opciones del ejercicio" onClick={() => setMenuOpen(true)}>
-            <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true">
-              <circle cx="10" cy="4" r="2" />
-              <circle cx="10" cy="10" r="2" />
-              <circle cx="10" cy="16" r="2" />
-            </svg>
+            <Icon name="more" size="md" />
           </button>
         </div>
         {session.lowEnergy && (

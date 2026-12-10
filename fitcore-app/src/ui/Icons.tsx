@@ -1,8 +1,11 @@
 import type { ReactNode } from 'react';
 
-/** Íconos de línea de la app (24 × 24, trazo del color del texto). */
+/**
+ * Íconos de línea de la app: lienzo 24 × 24 y cada dibujo ocupa el mismo cuadro (de 3,5 a 20,5)
+ * para que todos se vean del mismo tamaño. El trazo toma el color del texto.
+ */
 const PATHS = {
-  dumbbell: <path d="M6.5 7v10M17.5 7v10M3.5 9.5v5M20.5 9.5v5M6.5 12h11" />,
+  dumbbell: <path d="M7 6v12M17 6v12M3.5 9v6M20.5 9v6M7 12h10" />,
   clock: (
     <>
       <circle cx="12" cy="12" r="8.5" />
@@ -11,14 +14,14 @@ const PATHS = {
   ),
   chevron: <path d="M9.5 6l6 6-6 6" />,
   back: <path d="M14.5 6l-6 6 6 6" />,
-  flame: <path d="M12 3.5c.8 3 4.8 5 4.8 9.6a4.8 4.8 0 0 1-9.6 0c0-2.4 1.4-3.9 2.4-4.8.3 1.7 1.1 2.6 2.3 2.9.2-2.8-.8-5.2.1-7.7z" />,
+  flame: <path d="M12 3.5c1.2 3.6 6.5 5.6 6.5 10.5a6.5 6.5 0 0 1-13 0c0-3.2 1.8-5 3.2-6.2.4 2.2 1.5 3.4 3.1 3.8.2-3.4-1-6-.1-8.1z" />,
   calendar: (
     <>
       <rect x="3.5" y="5" width="17" height="15.5" rx="2.5" />
-      <path d="M3.5 10h17M8 3v4M16 3v4" />
+      <path d="M3.5 10h17M8 3.5v3M16 3.5v3" />
     </>
   ),
-  heart: <path d="M12 19.5s-7.5-4.5-7.5-9.8A4.2 4.2 0 0 1 12 7.3a4.2 4.2 0 0 1 7.5 2.4c0 5.3-7.5 9.8-7.5 9.8z" />,
+  heart: <path d="M12 20.5s-8.5-5-8.5-11.2A4.8 4.8 0 0 1 12 6.5a4.8 4.8 0 0 1 8.5 2.8c0 6.2-8.5 11.2-8.5 11.2z" />,
   help: (
     <>
       <circle cx="12" cy="12" r="8.5" />
@@ -33,27 +36,37 @@ const PATHS = {
   ),
   user: (
     <>
-      <circle cx="12" cy="8.5" r="3.8" />
-      <path d="M4.5 20c1.2-4 4-5.8 7.5-5.8s6.3 1.8 7.5 5.8" />
+      <circle cx="12" cy="8" r="4.5" />
+      <path d="M3.5 20.5c1.3-4.4 4.5-6.4 8.5-6.4s7.2 2 8.5 6.4" />
     </>
   ),
-  play: <path className="icon-fill" d="M8 5.5v13l10.5-6.5z" />,
-  barbell: <path d="M2.5 12h19M6 8v8M8.5 9.5v5M18 8v8M15.5 9.5v5" />,
+  play: <path className="icon-fill" d="M7 3.5v17L20.5 12z" />,
+  check: <path d="M3.5 12.5l5.5 5.5L20.5 6.5" />,
+  star: <path className="icon-fill" d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9L12 16.9l-5.2 2.8 1-5.9-4.3-4.1 5.9-.8z" />,
+  home: <path d="M3.5 10.5L12 3.5l8.5 7v10h-5.5v-6h-6v6H3.5z" />,
+  more: (
+    <>
+      <circle className="icon-fill" cx="12" cy="5" r="1.8" />
+      <circle className="icon-fill" cx="12" cy="12" r="1.8" />
+      <circle className="icon-fill" cx="12" cy="19" r="1.8" />
+    </>
+  ),
+  barbell: <path d="M3.5 12h17M6.5 7v10M9 9v6M17.5 7v10M15 9v6" />,
   pullup: (
     <>
-      <path d="M3 4h18M9 4l1.5 5M15 4l-1.5 5M12 13v5M9.5 21l2.5-3 2.5 3" />
-      <circle cx="12" cy="11" r="2" />
+      <path d="M3.5 3.5h17M9 3.5l1.5 4.5M15 3.5L13.5 8M12 12.5v4.5M9 20.5l3-3.5 3 3.5" />
+      <circle cx="12" cy="10.2" r="2.3" />
     </>
   ),
-  press: <path d="M6 5v6M18 5v6M4 7v2M20 7v2M6 8h12M12 12v8.5M9 15l3-3 3 3" />,
-  legs: <path d="M9 3c0 4 1 6 0 9l-2 9h4l1-6.5 1 6.5h4l-2-9c-1-3 0-5 0-9" />,
+  press: <path d="M6.5 3.5v7M17.5 3.5v7M4 5.5v3M20 5.5v3M6.5 7h11M12 12v8.5M8.5 15.5L12 12l3.5 3.5" />,
+  legs: <path d="M8.5 3.5c0 4 1 6 0 8.5l-2 8.5h4.5l1-6 1 6h4.5l-2-8.5c-1-2.5 0-4.5 0-8.5" />,
   kettlebell: (
     <>
-      <path d="M8.5 9.5V8a3.5 3.5 0 0 1 7 0v1.5" />
-      <circle cx="12" cy="15" r="5.5" />
+      <path d="M8 9V7.5a4 4 0 0 1 8 0V9" />
+      <circle cx="12" cy="14.5" r="6" />
     </>
   ),
-  curl: <path d="M6.5 7v10M17.5 7v10M3.5 9.5v5M20.5 9.5v5M6.5 12h11" transform="rotate(-45 12 12)" />,
+  curl: <path d="M7 6v12M17 6v12M3.5 9v6M20.5 9v6M7 12h10" transform="rotate(-45 12 12)" />,
   core: (
     <>
       <circle cx="12" cy="12" r="8.5" />
@@ -65,9 +78,14 @@ const PATHS = {
 
 export type IconName = keyof typeof PATHS;
 
-export function Icon({ name, size = 20 }: { name: IconName; size?: number }) {
+/** Únicos tamaños permitidos: junto a texto, en miniaturas y botones, y destacado. */
+const SIZES = { sm: 18, md: 22, lg: 32 } as const;
+export type IconSize = keyof typeof SIZES;
+
+export function Icon({ name, size = 'sm' }: { name: IconName; size?: IconSize }) {
+  const pixels = SIZES[size];
   return (
-    <svg className="icon" width={size} height={size} viewBox="0 0 24 24" aria-hidden="true">
+    <svg className="icon" width={pixels} height={pixels} viewBox="0 0 24 24" aria-hidden="true">
       {PATHS[name]}
     </svg>
   );
@@ -84,7 +102,7 @@ const MUSCLE_ICONS: Record<string, IconName> = {
   Core: 'core',
 };
 
-export function MuscleIcon({ muscle, size = 22 }: { muscle: string; size?: number }) {
+export function MuscleIcon({ muscle, size = 'md' }: { muscle: string; size?: IconSize }) {
   return (
     <span className="thumb" aria-hidden="true">
       <Icon name={MUSCLE_ICONS[muscle] ?? 'dumbbell'} size={size} />

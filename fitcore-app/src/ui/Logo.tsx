@@ -6,8 +6,8 @@ interface LogoProps {
 export function Logo({ size }: LogoProps) {
   return (
     <svg width={size} height={size} viewBox="0 0 108 108" aria-hidden="true" className="logo">
-      <rect width="108" height="108" rx="26" fill="#0d0d0d" />
-      <g transform="rotate(-35 54 54)" fill="#ff6b00">
+      <rect width="108" height="108" rx="26" fill="var(--bg)" />
+      <g transform="rotate(-35 54 54)" fill="var(--accent)">
         <rect x="34" y="50" width="40" height="8" rx="4" />
         <rect x="24" y="36" width="10" height="36" rx="4" />
         <rect x="16" y="42" width="8" height="24" rx="3" />
