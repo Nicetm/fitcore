@@ -82,7 +82,6 @@ export function App() {
       .then(([storedSession, storedHistory, storedUnit, storedPreferences, setup]) => {
         setSession(storedSession);
         setHistory(storedHistory);
-        setInWorkout(storedSession !== undefined);
         if (storedUnit) setUnit(storedUnit);
         if (storedPreferences) setPreferences(storedPreferences);
         applySetup(setup);
