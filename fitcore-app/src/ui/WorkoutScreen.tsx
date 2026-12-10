@@ -40,7 +40,10 @@ export function WorkoutScreen(props: WorkoutScreenProps) {
   const exerciseDone = session.completedExerciseIndex === exerciseIndex;
 
   useBack(onBack);
-  useEffect(() => window.scrollTo({ top: 0 }), [exerciseIndex]);
+  // Cuerpo con llaves: en Chromium reciente `scrollTo` devuelve una promesa, y React la tomaría como limpieza.
+  useEffect(() => {
+    window.scrollTo({ top: 0 });
+  }, [exerciseIndex]);
 
   const close = (action: () => void) => {
     setMenuOpen(false);
