@@ -224,6 +224,10 @@ export function App() {
             now={now}
             onStart={() => (preferences.askDayCheck ? setCheckingDay(true) : startSession(undefined))}
             onContinue={() => setInWorkout(true)}
+            onContinueAt={(exerciseIndex) => {
+              dispatch({ type: 'select-exercise', exerciseIndex });
+              setInWorkout(true);
+            }}
             onFinish={finishSession}
             onSelectPlace={(place) => changePreferences({ ...preferences, place })}
             onPain={(report) => setTodayPains((current) => mergePain(current, report))}

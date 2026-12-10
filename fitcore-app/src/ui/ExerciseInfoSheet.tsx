@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import type { PlannedExercise } from '../domain/routine';
 import type { PainReport, WeightUnit } from '../domain/types';
-import { CoverImage, exerciseImage } from './CoverImage';
 import { formatPrescription } from './format';
 import { EQUIPMENT_LABELS, ZONE_LABELS } from './labels';
 import { PainSheet } from './PainSheet';
@@ -27,9 +26,6 @@ export function ExerciseInfoSheet({ planned, unit, onClose, onPain }: ExerciseIn
 
   return (
     <Sheet title={exercise.name} eyebrow={exercise.muscle} onClose={onClose}>
-      <div className="info-media">
-        <CoverImage src={exerciseImage(exercise.id)} className="cover" />
-      </div>
       <dl className="info-list">
         <div>
           <dt className="muted small">Hoy</dt>

@@ -18,7 +18,7 @@ export function DayCheckSheet({ onCancel, onStart }: DayCheckSheetProps) {
 
   return (
     <Sheet title="¿Cómo llegas hoy?" subtitle="Solo ajusta la sesión de hoy." onClose={onCancel}>
-      <p className="eyebrow sheet-label">Energía</p>
+      <p className="section-title sheet-label">Energía</p>
       <div className="pills">
         {ENERGY_OPTIONS.map(({ value, label }) => (
           <button key={value} type="button" className={energy === value ? 'pill is-on' : 'pill'} aria-pressed={energy === value} onClick={() => setEnergy(value)}>
@@ -28,7 +28,7 @@ export function DayCheckSheet({ onCancel, onStart }: DayCheckSheetProps) {
       </div>
       {energy === 'low' && <p className="muted small spaced">Haremos una serie menos por ejercicio y un poco menos de carga.</p>}
 
-      <p className="eyebrow sheet-label">¿Algo te molesta hoy? (opcional)</p>
+      <p className="section-title sheet-label">¿Algo te molesta hoy? (opcional)</p>
       <PainPicker
         zone={zone}
         severity={severity}

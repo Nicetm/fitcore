@@ -4,10 +4,10 @@ import { compareTrend, lastPerformed, nextPrescription, progressionReason, type 
 import { hasAdjustableLoad } from '../domain/routine';
 import { countSets, upcomingExercise, type SessionAction } from '../domain/session';
 import type { Exercise, PainReport, Session, SessionExercise, SetTimer, WeightUnit } from '../domain/types';
-import { CoverImage, exerciseImage } from './CoverImage';
 import { formatClock, formatPrescription, formatWeight } from './format';
 import { ExerciseDoneCard } from './ExerciseDoneCard';
 import { ExerciseMenu } from './ExerciseMenu';
+import { Icon, MuscleIcon } from './Icons';
 import { PROGRESSION_TEXT, ZONE_LABELS } from './labels';
 import { RestBar } from './RestBar';
 import { SetTable, type RunningSet } from './SetTable';
@@ -54,10 +54,10 @@ export function WorkoutScreen(props: WorkoutScreenProps) {
     <div className="screen workout">
       <header className="workout-header">
         <button type="button" className="icon-button" aria-label="Volver al inicio" onClick={onBack}>
-          ‹
+          <Icon name="back" size={24} />
         </button>
         <div className="workout-heading">
-          <strong>{session.name}</strong>
+          <strong className="item-text">{session.name}</strong>
           <span className="muted small">
             Ejercicio {exerciseIndex + 1} de {session.exercises.length}
           </span>
@@ -82,14 +82,16 @@ export function WorkoutScreen(props: WorkoutScreenProps) {
         })}
       </div>
 
-      <div className="media">
-        <CoverImage key={exercise.id} src={exerciseImage(exercise.id)} className="cover" />
-      </div>
-
       <section className="exercise-info">
-        <div className="exercise-heading">
-          <h2 className="exercise-title">{exercise.name}</h2>
-          {exercise.maxWeightKg !== undefined && <span className="chip">Tope {formatWeight(exercise.maxWeightKg, unit)}</span>}
+        <div className="exercise-card">
+          <MuscleIcon muscle={exercise.muscle} size={30} />
+          <div className="row-main row-stack">
+            <h2 className="exercise-title">{exercise.name}</h2>
+            <span className="muted small">
+              {exercise.muscle}
+              {exercise.maxWeightKg !== undefined && ` · tope ${formatWeight(exercise.maxWeightKg, unit)}`}
+            </span>
+          </div>
           <button type="button" className="icon-button menu-button" aria-label="Opciones del ejercicio" onClick={() => setMenuOpen(true)}>
             <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true">
               <circle cx="10" cy="4" r="2" />

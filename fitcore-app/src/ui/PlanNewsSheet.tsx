@@ -19,7 +19,7 @@ export function PlanNewsSheet({ news, sessionKept, onClose }: PlanNewsSheetProps
     >
       {news.map(({ place, changes }) => (
         <section key={place}>
-          <p className="eyebrow sheet-label">Plan {PLACE_LABELS[place].toLowerCase()}</p>
+          <p className="section-title sheet-label">Plan {PLACE_LABELS[place].toLowerCase()}</p>
           <ul className="news-list">
             {changes.map((change) => (
               <li key={change} className="news-item">

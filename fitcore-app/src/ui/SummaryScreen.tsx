@@ -82,7 +82,7 @@ export function SummaryScreen({ session, finishedAt, history, weeklyTarget, unit
 
       {adjustments.length > 0 && (
         <section className="card">
-          <p className="eyebrow">Próxima sesión</p>
+          <h2 className="section-title">Próxima sesión</h2>
           <ul className="adjustments">
             {adjustments.map(({ item, next, trend, reason }) => (
               <li key={item.exercise.id} className="adjustment">

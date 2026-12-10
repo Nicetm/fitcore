@@ -3,11 +3,11 @@ import { useState } from 'react';
 import { isSameDay, sessionsInWeekOf, weekDays, weekStreak } from '../domain/history';
 import { repeatedPainZones } from '../domain/pain';
 import { estimateMinutes, muscles, sessionLoads, type Plan, type PlannedExercise } from '../domain/routine';
-import { sessionVolumeKg } from '../domain/session';
+import { countSets, sessionVolumeKg } from '../domain/session';
 import type { PainReport, PlanPlace, Preferences, Session, TrainingSetup, WeightUnit, Zone } from '../domain/types';
-import { CoverImage, HOME_HERO_IMAGE } from './CoverImage';
 import { ExerciseInfoSheet } from './ExerciseInfoSheet';
 import { formatLongDate, formatVolume, formatWeight, greeting } from './format';
+import { Icon, MuscleIcon, type IconName } from './Icons';
 import { ZONE_LABELS } from './labels';
 import { Logo } from './Logo';
 import { Sheet } from './Sheet';
@@ -25,6 +25,8 @@ interface HomeScreenProps {
   now: number;
   onStart: () => void;
   onContinue: () => void;
+  /** Vuelve a la sesión en curso directo en ese ejercicio. */
+  onContinueAt: (exerciseIndex: number) => void;
   onFinish: () => void;
   onSelectPlace: (place: PlanPlace) => void;
   /** Molestia de hoy indicada desde la ficha de un ejercicio, antes de empezar. */
@@ -65,25 +67,25 @@ export function HomeScreen(props: HomeScreenProps) {
         </section>
       ))}
 
-      <TodayCard {...props} sessionNumber={weekSessions.length + 1} />
+      <TodayPlan {...props} sessionNumber={weekSessions.length + 1} />
 
       <div className="stats">
-        <div className="stat">
-          <strong className="stat-value">{weekStreak(history, now)}</strong>
-          <span className="stat-label">semanas de racha</span>
-        </div>
-        <div className="stat">
-          <strong className="stat-value">
-            {weekSessions.length}
-            {setup.daysPerWeek !== null && `/${setup.daysPerWeek}`}
-          </strong>
-          <span className="stat-label">sesiones semana</span>
-        </div>
-        <div className="stat">
-          <strong className="stat-value">{formatVolume(weekVolume, unit)}</strong>
-          <span className="stat-label">{unit} esta semana</span>
-        </div>
+        <Stat icon="flame" value={weekStreak(history, now)} label="racha semanal" />
+        <Stat icon="calendar" value={`${weekSessions.length}${setup.daysPerWeek === null ? '' : `/${setup.daysPerWeek}`}`} label="sesiones" />
+        <Stat icon="dumbbell" value={formatVolume(weekVolume, unit)} label={`${unit} esta semana`} />
       </div>
+    </div>
+  );
+}
+
+function Stat({ icon, value, label }: { icon: IconName; value: string | number; label: string }) {
+  return (
+    <div className="stat">
+      <div className="stat-top">
+        <strong className="stat-value">{value}</strong>
+        <Icon name={icon} size={18} />
+      </div>
+      <span className="stat-label">{label}</span>
     </div>
   );
 }
@@ -111,11 +113,12 @@ function WeekStrip({ history, now }: { history: Session[]; now: number }) {
       {weekDays(now).map((day, index) => {
         const trained = history.some((session) => isSameDay(day, session.startedAt));
         const today = isSameDay(day, now);
-        const className = ['week-day', trained && 'is-done', today && 'is-today'].filter(Boolean).join(' ');
+        const future = !today && day.getTime() > now;
+        const className = ['week-day', trained && 'is-done', today && 'is-today', future && 'is-future'].filter(Boolean).join(' ');
         return (
           <div key={day.getTime()} className={className}>
-            <span className="week-initial">{WEEKDAY_INITIALS[index]}</span>
-            <span className="week-number">{day.getDate()}</span>
+            <span>{WEEKDAY_INITIALS[index]}</span>
+            <strong className="week-number">{day.getDate()}</strong>
           </div>
         );
       })}
@@ -123,8 +126,9 @@ function WeekStrip({ history, now }: { history: Session[]; now: number }) {
   );
 }
 
-function TodayCard(props: HomeScreenProps & { sessionNumber: number }) {
-  const { plan, setup, activeSession, unit, sessionNumber, onStart, onContinue, onFinish, onSelectPlace, onPain } = props;
+/** Rutina de hoy: tarjeta resumen, lista de ejercicios y acción principal. */
+function TodayPlan(props: HomeScreenProps & { sessionNumber: number }) {
+  const { plan, setup, activeSession, unit, sessionNumber, onStart, onContinue, onContinueAt, onFinish, onSelectPlace, onPain } = props;
   const [info, setInfo] = useState<PlannedExercise>();
   const [choosingPlace, setChoosingPlace] = useState(false);
   const target = setup.daysPerWeek;
@@ -132,20 +136,32 @@ function TodayCard(props: HomeScreenProps & { sessionNumber: number }) {
   const places = setup.plans.map(({ place }) => place);
   const canChoosePlace = activeSession === undefined && places.length > 1;
   const loads = activeSession ? sessionLoads(activeSession) : plan.exercises;
+  const progress = activeSession && countSets(activeSession);
+  const percent = progress && progress.total > 0 ? Math.round((progress.done / progress.total) * 100) : 0;
 
   return (
-    <section className="hero">
-      <CoverImage src={HOME_HERO_IMAGE} className="cover" />
-      <div className="hero-content">
-        <p className="eyebrow">{activeSession ? 'En curso' : label}</p>
-        <h2 className="hero-title">{activeSession?.name ?? plan.routine.name}</h2>
+    <>
+      <section className="hero">
+        <div className="hero-top">
+          <div className="hero-text">
+            <p className="eyebrow hero-status">
+              {activeSession && <span className="live-dot" aria-hidden="true" />}
+              {activeSession ? 'En curso' : label}
+            </p>
+            <h2 className="hero-title">{activeSession?.name ?? plan.routine.name}</h2>
+          </div>
+          <span className="hero-icon">
+            <Icon name="dumbbell" size={44} />
+          </span>
+        </div>
         <div className="hero-meta">
-          <span className="muted small">
+          <span className="muted small with-icon">
+            <Icon name="clock" size={16} />
             {estimateMinutes(loads)} min · {loads.length} ejercicios
           </span>
           <button type="button" className="place-button" disabled={!canChoosePlace} onClick={() => setChoosingPlace(true)}>
             {PLACE_LABELS[activeSession?.placeId ?? plan.place]}
-            {canChoosePlace && ' ▾'}
+            {canChoosePlace && <Icon name="chevron" size={14} />}
           </button>
         </div>
         <div className="chips">
@@ -155,22 +171,38 @@ function TodayCard(props: HomeScreenProps & { sessionNumber: number }) {
             </span>
           ))}
         </div>
-        <ul className="hero-exercises">
+        {activeSession && (
+          <div className="progress" aria-label={`Avance ${percent}%`}>
+            <span className="progress-track">
+              <i style={{ width: `${percent}%` }} />
+            </span>
+            <span className="muted small">{percent}%</span>
+          </div>
+        )}
+      </section>
+
+      <section className="exercise-section">
+        <h2 className="section-title">Ejercicios del entrenamiento</h2>
+        <ul className="row-list">
           {activeSession
-            ? activeSession.exercises.map(({ exercise, sets }) => (
-                <li key={exercise.id} className="hero-exercise">
-                  <span>{exercise.name}</span>
-                  <span className="muted">
-                    {sets.filter((set) => set.done).length}/{sets.length} series
-                  </span>
+            ? activeSession.exercises.map(({ exercise, sets }, index) => (
+                <li key={exercise.id}>
+                  <ExerciseRow
+                    name={exercise.name}
+                    muscle={exercise.muscle}
+                    detail={`${sets.filter((set) => set.done).length}/${sets.length} series`}
+                    onClick={() => onContinueAt(index)}
+                  />
                 </li>
               ))
             : plan.exercises.map((planned) => (
                 <li key={planned.slotId}>
-                  <button type="button" className="hero-exercise" onClick={() => setInfo(planned)}>
-                    <span>{planned.exercise.name}</span>
-                    <span className="muted">{describePlanned(planned, unit)} ›</span>
-                  </button>
+                  <ExerciseRow
+                    name={planned.exercise.name}
+                    muscle={planned.exercise.muscle}
+                    detail={describePlanned(planned, unit)}
+                    onClick={() => setInfo(planned)}
+                  />
                 </li>
               ))}
         </ul>
@@ -180,22 +212,18 @@ function TodayCard(props: HomeScreenProps & { sessionNumber: number }) {
               Hoy no incluimos {name}: no hay una alternativa con tu equipo que no exija {ZONE_LABELS[zone].toLowerCase()}.
             </p>
           ))}
-        {activeSession ? (
-          <div className="hero-actions">
-            <button type="button" className="button button-ghost" onClick={onFinish}>
-              Terminar
-            </button>
-            <button type="button" className="button button-primary button-grow" onClick={onContinue}>
-              Continuar entrenamiento
-            </button>
-          </div>
-        ) : (
-          <div className="hero-actions">
-            <button type="button" className="button button-primary button-grow" onClick={onStart}>
-              Empezar entrenamiento
-            </button>
-          </div>
+      </section>
+
+      <div className="hero-actions">
+        {activeSession && (
+          <button type="button" className="button button-ghost" onClick={onFinish}>
+            Terminar
+          </button>
         )}
+        <button type="button" className="button button-primary button-grow with-icon" onClick={activeSession ? onContinue : onStart}>
+          <Icon name="play" size={18} />
+          {activeSession ? 'Continuar entrenamiento' : 'Empezar entrenamiento'}
+        </button>
       </div>
 
       {info && (
@@ -229,7 +257,18 @@ function TodayCard(props: HomeScreenProps & { sessionNumber: number }) {
           </div>
         </Sheet>
       )}
-    </section>
+    </>
+  );
+}
+
+function ExerciseRow({ name, muscle, detail, onClick }: { name: string; muscle: string; detail: string; onClick: () => void }) {
+  return (
+    <button type="button" className="row-card" onClick={onClick}>
+      <MuscleIcon muscle={muscle} />
+      <span className="item-text row-main">{name}</span>
+      <span className="muted small row-detail">{detail}</span>
+      <Icon name="chevron" size={18} />
+    </button>
   );
 }
 
