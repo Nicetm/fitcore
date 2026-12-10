@@ -48,7 +48,7 @@ export function ExerciseInfoSheet({ planned, unit, onClose, onPain }: ExerciseIn
         </p>
       )}
       <div className="sheet-actions">
-        <ActionButton variant="ghost" icon="heart" label="Me molesta algo" onClick={() => setReportingPain(true)} />
+        <ActionButton icon="heart" label="Me molesta algo" onClick={() => setReportingPain(true)} />
       </div>
     </Sheet>
   );

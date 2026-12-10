@@ -3,7 +3,10 @@ import { Icon, type IconName } from './Icons';
 interface ActionButtonProps {
   icon: IconName;
   label: string;
-  /** Principal (naranjo) o secundaria (gris). */
+  /**
+   * Principal (naranjo) o secundaria (gris). La acción de cada pantalla u hoja es siempre principal;
+   * la gris solo se usa junto a una principal, para la alternativa (p. ej. «Terminar» junto a «Continuar»).
+   */
   variant?: 'primary' | 'ghost';
   /** Ancho: toda la fila, el espacio que sobra o el del texto. */
   width?: 'block' | 'grow' | 'auto';
