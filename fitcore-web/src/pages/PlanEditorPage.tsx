@@ -176,6 +176,18 @@ export function PlanEditorPage() {
     setRoutines((current) => [...current, { nombre: `Rutina ${ROUTINE_LETTERS[current.length] ?? current.length + 1}`, ejercicios: [] }]);
   };
 
+  /** El plan ya quedó guardado: si el aviso falla se informa eso, no un error de guardado. */
+  const notifyClient = async (current: PlanRoutineRow[]) => {
+    const resumen = summarizeChanges(comparePlans(comparable(notifiedRoutines), comparable(current)));
+    try {
+      const delivery = await invoke<{ enviados: number; dispositivos: number }>('avisar-plan', { clienteId: id, lugar: place, resumen });
+      setNotifiedRoutines(current);
+      setNotice(deliveryNotice(delivery));
+    } catch (caught) {
+      setError(`Plan guardado, pero no se pudo avisar al cliente: ${errorMessage(caught)}`);
+    }
+  };
+
   /** Con `notify` se avisa al teléfono del cliente; guardar seguido no envía un aviso por cada guardado. */
   const save = async (notify: boolean) => {
     const invalid = routines.find((routine) => routine.nombre.trim() === '' || routine.ejercicios.length === 0);
@@ -198,12 +210,7 @@ export function PlanEditorPage() {
       setContext(reloaded);
       setRoutines(reloaded.routines);
       setSaved(true);
-      if (notify) {
-        const resumen = summarizeChanges(comparePlans(comparable(notifiedRoutines), comparable(reloaded.routines)));
-        const delivery = await invoke<{ enviados: number; dispositivos: number }>('avisar-plan', { clienteId: id, lugar: place, resumen });
-        setNotifiedRoutines(reloaded.routines);
-        setNotice(deliveryNotice(delivery));
-      }
+      if (notify) await notifyClient(reloaded.routines);
     } catch (caught) {
       setError(errorMessage(caught));
     } finally {
