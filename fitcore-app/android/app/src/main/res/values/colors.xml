@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="fitcoreBackground">#080808</color>
+    <color name="fitcoreBackground">#1F1F1F</color>
     <color name="fitcoreAccent">#FF7900</color>
 </resources>

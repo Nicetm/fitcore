@@ -4,7 +4,7 @@ const config: CapacitorConfig = {
   appId: 'com.fitcore.app',
   appName: 'FitCore',
   webDir: 'dist',
-  backgroundColor: '#080808',
+  backgroundColor: '#1f1f1f',
   plugins: {
     SystemBars: {
       insetsHandling: 'native',

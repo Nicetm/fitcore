@@ -1,7 +1,7 @@
 /*
  * Sistema de diseño de FitCore. Toda medida sale de estas variables; no usar valores sueltos.
  *
- * Colores: negro #080808, tarjetas #171717, controles #292929 y acento #FF7900.
+ * Colores (sin negro): fondo gris #1f1f1f, tarjetas #2a2a2a, controles #3a3a3a y acento #FF7900.
  * El naranjo es solo para acciones, progreso, selección y tiempo; nunca para títulos.
  *
  * Texto (rol · tamaño · peso · color):
@@ -17,17 +17,19 @@
  * píldoras con radio completo. No se ponen tarjetas dentro de tarjetas.
  */
 :root {
-  --bg: #080808;
+  --bg: #1f1f1f;
   /* Barras fijas (hora, navegación, botón del entrenamiento): dejan ver la foto de fondo, como la web. */
-  --bar: rgb(8 8 8 / 55%);
-  --surface: #171717;
-  --surface-2: #1f1f1f;
-  --surface-3: #292929;
-  --line: #262626;
+  --bar: rgb(31 31 31 / 80%);
+  /* Capa gris sobre la foto de fondo y detrás de las hojas abiertas. */
+  --veil: rgb(31 31 31 / 75%);
+  --surface: #2a2a2a;
+  --surface-2: #323232;
+  --surface-3: #3a3a3a;
+  --line: #383838;
   --accent: #ff7900;
   --text: #ffffff;
-  --muted: #8c8c8c;
-  --on-accent: #080808;
+  --muted: #9a9a9a;
+  --on-accent: #1f1f1f;
 
   --space-1: 4px;
   --space-2: 8px;
@@ -90,7 +92,7 @@ body::after {
    * se agranda y solo se ve su franja central, más oscura que la foto completa que muestra la web.
    */
   background:
-    linear-gradient(rgb(8 8 8 / 75%), rgb(8 8 8 / 75%)),
+    linear-gradient(var(--veil), var(--veil)),
     url('/fondo-gimnasio.jpg') 25% center / cover no-repeat;
   filter: grayscale(1);
 }
@@ -1327,7 +1329,7 @@ a.button {
   position: fixed;
   inset: 0;
   z-index: 10;
-  background: rgb(0 0 0 / 60%);
+  background: var(--veil);
 }
 
 .sheet {
