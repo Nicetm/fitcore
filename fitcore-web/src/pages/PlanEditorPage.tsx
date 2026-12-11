@@ -12,6 +12,7 @@ import { PLACE_LABELS, type PlanPlace } from '@fitcore/shared/plan';
 import { comparePlans, summarizeChanges, type ComparableRoutine } from '@fitcore/shared/planChanges';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
+import { ExercisePicker } from '../components/ExercisePicker';
 import { errorMessage, invoke, supabase } from '../lib/supabase';
 import { useToast } from '../lib/toast';
 import type { PlanExerciseRow, PlanRoutineRow } from '../lib/types';
@@ -149,11 +150,6 @@ export function PlanEditorPage() {
 
   const equipment = place === 'gimnasio' ? ALL_EQUIPMENT : (context?.equipoCasa ?? []);
   const available = useMemo(() => exercisesForEquipment(equipment), [equipment]);
-  const groups = useMemo(() => {
-    const byMuscle = new Map<string, Exercise[]>();
-    for (const exercise of available) byMuscle.set(exercise.muscle, [...(byMuscle.get(exercise.muscle) ?? []), exercise]);
-    return [...byMuscle];
-  }, [available]);
 
   const updateRoutine = (index: number, change: Partial<PlanRoutineRow>) =>
     setRoutines((current) => current.map((routine, position) => (position === index ? { ...routine, ...change } : routine)));
@@ -274,7 +270,11 @@ export function PlanEditorPage() {
                     <tr key={item.id ?? `nuevo-${exerciseIndex}`}>
                       <td>
                         <div className="exercise-cell">
-                          {media && <img className="exercise-thumb" src={media} alt={`Cómo se hace ${exercise?.name ?? ''}`} />}
+                          {media ? (
+                            <img className="exercise-thumb" src={media} alt={`Cómo se hace ${exercise?.name ?? ''}`} />
+                          ) : (
+                            <span className="exercise-thumb is-empty" aria-hidden="true" />
+                          )}
                           <div>
                             <strong className={conflict.length > 0 ? 'accent' : undefined}>{exercise?.name ?? item.ejercicio_id}</strong>
                             <span className="muted small block">
@@ -349,27 +349,11 @@ export function PlanEditorPage() {
             </table>
           )}
 
-          <select
-            className="add-exercise"
-            value=""
-            onChange={(event) => {
-              const exercise = getExercise(event.target.value);
-              if (exercise) updateRoutine(routineIndex, { ejercicios: [...routine.ejercicios, newExercise(exercise)] });
-            }}
-            aria-label="Agregar ejercicio"
-          >
-            <option value="">+ Agregar ejercicio…</option>
-            {groups.map(([muscle, exercises]) => (
-              <optgroup key={muscle} label={muscle}>
-                {exercises.map((exercise) => (
-                  <option key={exercise.id} value={exercise.id}>
-                    {exercise.name}
-                    {exercise.stresses.some((zone) => context.zonas.includes(zone)) ? ' (exige zona a cuidar)' : ''}
-                  </option>
-                ))}
-              </optgroup>
-            ))}
-          </select>
+          <ExercisePicker
+            exercises={available}
+            careZones={context.zonas}
+            onPick={(exercise) => updateRoutine(routineIndex, { ejercicios: [...routine.ejercicios, newExercise(exercise)] })}
+          />
         </article>
       ))}
 

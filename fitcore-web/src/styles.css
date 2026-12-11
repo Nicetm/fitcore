@@ -653,8 +653,73 @@ textarea:focus {
   margin-top: 2px;
 }
 
-.add-exercise {
+/* Ejercicio sin animación: mismo espacio que la miniatura, para que las filas queden alineadas. */
+.exercise-thumb.is-empty {
+  background: var(--surface-3);
+}
+
+/* Buscador para agregar ejercicios al plan. */
+.exercise-picker {
+  position: relative;
+  max-width: 520px;
   margin-top: 12px;
+}
+
+.exercise-picker input {
+  width: 100%;
+}
+
+.picker-results {
+  position: absolute;
+  z-index: 5;
+  top: calc(100% + 6px);
+  right: 0;
+  left: 0;
+  max-height: 420px;
+  padding: 6px;
+  margin: 0;
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface-2);
+  box-shadow: 0 12px 32px rgb(0 0 0 / 50%);
+  list-style: none;
+}
+
+.picker-empty {
+  padding: 10px;
+}
+
+.picker-option {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 12px;
+  padding: 8px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+}
+
+.picker-option:hover,
+.picker-option:focus-visible {
+  background: var(--surface-3);
+  outline: none;
+}
+
+.picker-thumb {
+  flex-shrink: 0;
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  background: var(--surface-3);
+  object-fit: contain;
+}
+
+img.picker-thumb {
+  background: #ffffff;
 }
 
 /* ---------- Notificaciones ---------- */

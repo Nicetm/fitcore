@@ -25,6 +25,7 @@ export function constraintsFor(place: PlanPlace, setup: TrainingSetup, painZones
 function isAllowed(exercise: Exercise, constraints: Constraints): boolean {
   return (
     !exercise.advanced &&
+    !exercise.estimated &&
     exercise.requires.every((item) => constraints.equipment.has(item)) &&
     !exercise.stresses.some((zone) => constraints.careZones.includes(zone) || constraints.painZones.includes(zone))
   );
