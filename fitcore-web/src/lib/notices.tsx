@@ -3,7 +3,7 @@ import { describeSlots } from '@fitcore/shared/companionship';
 import { PLAN_LABELS, type MembershipPlan } from '@fitcore/shared/membership';
 import { RENEWAL_CHANNEL_LABELS, type RenewalChannel } from '@fitcore/shared/payments';
 import type { Weekday } from '@fitcore/shared/plan';
-import { useCallback, useEffect, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useLocation } from 'react-router';
 import { supabase } from './supabase';
 
@@ -58,8 +58,20 @@ function toNotice(row: NoticeRow): Notice {
   }
 }
 
-/** Avisos pendientes del usuario: se actualizan al navegar, al volver a la pestaña y cada minuto. */
-export function useNotices(): { notices: Notice[]; failed: boolean; reload: () => void } {
+interface NoticesState {
+  notices: Notice[];
+  failed: boolean;
+  /** Vuelve a leer los avisos, p. ej. después de atender uno. */
+  reload: () => void;
+}
+
+const NoticesContext = createContext<NoticesState | null>(null);
+
+/**
+ * Avisos pendientes del usuario, compartidos por la campana y las páginas que los atienden.
+ * Se actualizan al navegar, al volver a la pestaña, cada minuto y cuando una página atiende uno.
+ */
+export function NoticesProvider({ children }: { children: ReactNode }) {
   const [notices, setNotices] = useState<Notice[]>([]);
   const [failed, setFailed] = useState(false);
   const location = useLocation();
@@ -83,5 +95,12 @@ export function useNotices(): { notices: Notice[]; failed: boolean; reload: () =
     };
   }, [reload]);
 
-  return { notices, failed, reload };
+  const value = useMemo(() => ({ notices, failed, reload }), [notices, failed, reload]);
+  return <NoticesContext.Provider value={value}>{children}</NoticesContext.Provider>;
+}
+
+export function useNotices(): NoticesState {
+  const state = useContext(NoticesContext);
+  if (!state) throw new Error('useNotices requiere NoticesProvider');
+  return state;
 }

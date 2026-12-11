@@ -594,39 +594,21 @@ input[aria-invalid='true'] {
   white-space: nowrap;
 }
 
-/* Datos de la membresía vigente en una fila. */
-.details.details-row {
-  display: grid;
-  grid-template-columns: 1.4fr repeat(3, 1fr);
-  gap: 12px;
-}
-
-@media (max-width: 1100px) {
-  .details.details-row {
-    grid-template-columns: 1fr 1fr;
-  }
-}
-
 .history-table tbody tr {
   cursor: default;
 }
 
-/* Plan vigente y, debajo, el registro de pago para renovar. */
+/* Membresía: estado y hasta cuándo puede entrenar, y debajo la tabla de pagos. */
 .membership-current {
   display: flex;
   align-items: center;
-  gap: 8px;
-  margin-bottom: 12px;
+  gap: 10px;
+  margin-bottom: 18px;
 }
 
-.renew-form {
-  margin-top: 18px;
-  padding-top: 16px;
-  border-top: 1px solid var(--border);
-}
-
-.renew-form h3 {
-  margin: 0;
+.table-title {
+  margin: 0 0 4px;
+  font-size: 0.9rem;
 }
 
 .badge {
