@@ -1,4 +1,6 @@
-import type { MembershipPlan } from '@fitcore/shared/membership';
+import type { WeeklySlot } from '@fitcore/shared/companionship';
+import { todayInChile, type MembershipPlan } from '@fitcore/shared/membership';
+import type { Weekday } from '@fitcore/shared/plan';
 import { AccountError, callFunction, supabase } from './account';
 
 export interface MyData {
@@ -45,6 +47,28 @@ export async function loadMyMembership(clientId: string): Promise<MyMembership |
     .maybeSingle<{ plan: MembershipPlan; vence: string }>();
   if (error) throw new AccountError('No se pudo cargar tu plan. Revisa tu conexión.');
   return data ? { plan: data.plan, lastDay: data.vence } : undefined;
+}
+
+/** Acompañamiento personal vigente o por empezar, con sus horarios semanales en el gimnasio. */
+export interface MyCompanionship {
+  start: string;
+  lastDay: string;
+  slots: WeeklySlot[];
+}
+
+export async function loadMyCompanionship(clientId: string): Promise<MyCompanionship | undefined> {
+  const { data, error } = await supabase
+    .from('acompanamientos')
+    .select('inicio, termino, bloques_acompanamiento(dia, hora)')
+    .eq('cliente_id', clientId)
+    .gte('termino', todayInChile())
+    .order('inicio')
+    .limit(1)
+    .maybeSingle<{ inicio: string; termino: string; bloques_acompanamiento: { dia: Weekday; hora: number }[] }>();
+  if (error) throw new AccountError('No se pudo cargar tu acompañamiento. Revisa tu conexión.');
+  return data
+    ? { start: data.inicio, lastDay: data.termino, slots: data.bloques_acompanamiento.map((block) => ({ day: block.dia, hour: block.hora })) }
+    : undefined;
 }
 
 /**

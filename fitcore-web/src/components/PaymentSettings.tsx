@@ -2,7 +2,7 @@ import { PLAN_LABELS, type MembershipPlan } from '@fitcore/shared/membership';
 import { money } from '@fitcore/shared/payments';
 import { formatRut, formatRutInput } from '@fitcore/shared/rut';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import { loadPlanPrices, type PlanPrices } from '../lib/prices';
+import { loadCompanionPrice, loadPlanPrices, type PlanPrices } from '../lib/prices';
 import { errorMessage, supabase } from '../lib/supabase';
 import { useToast } from '../lib/toast';
 
@@ -19,19 +19,25 @@ interface TransferData {
 
 const EMPTY_TRANSFER: TransferData = { banco: '', tipo_cuenta: '', numero_cuenta: '', titular: '', rut_titular: '', correo: '' };
 
-async function loadSettings(): Promise<{ prices: PlanPrices; transfer: TransferData }> {
-  const [prices, transfer] = await Promise.all([
+interface Prices {
+  plans: PlanPrices;
+  companion?: number;
+}
+
+async function loadSettings(): Promise<{ prices: Prices; transfer: TransferData }> {
+  const [plans, companion, transfer] = await Promise.all([
     loadPlanPrices(),
+    loadCompanionPrice(),
     supabase.from('datos_transferencia').select('banco, tipo_cuenta, numero_cuenta, titular, rut_titular, correo').maybeSingle<TransferData>(),
   ]);
   if (transfer.error) throw transfer.error;
-  return { prices, transfer: transfer.data ? { ...transfer.data, rut_titular: formatRut(transfer.data.rut_titular) } : EMPTY_TRANSFER };
+  return { prices: { plans, companion }, transfer: transfer.data ? { ...transfer.data, rut_titular: formatRut(transfer.data.rut_titular) } : EMPTY_TRANSFER };
 }
 
 /** Lo que el cliente ve en la app al renovar: el precio de cada plan y la cuenta para transferir. */
 export function PaymentSettings() {
   const toast = useToast();
-  const [prices, setPrices] = useState<PlanPrices>();
+  const [prices, setPrices] = useState<Prices>();
   const [transfer, setTransfer] = useState<TransferData>();
 
   const reload = useCallback(() => {
@@ -56,19 +62,23 @@ export function PaymentSettings() {
   );
 }
 
-function PricesCard({ prices, onSaved }: { prices: PlanPrices; onSaved: () => void }) {
+function PricesCard({ prices, onSaved }: { prices: Prices; onSaved: () => void }) {
   const toast = useToast();
   const [values, setValues] = useState<Record<MembershipPlan, string>>(() => ({
-    mensual: prices.mensual?.toString() ?? '',
-    semestral: prices.semestral?.toString() ?? '',
-    anual: prices.anual?.toString() ?? '',
+    mensual: prices.plans.mensual?.toString() ?? '',
+    semestral: prices.plans.semestral?.toString() ?? '',
+    anual: prices.plans.anual?.toString() ?? '',
   }));
+  const [companion, setCompanion] = useState(prices.companion?.toString() ?? '');
   const [saving, setSaving] = useState(false);
 
   const save = async (event: FormEvent) => {
     event.preventDefault();
     setSaving(true);
-    const results = await Promise.all(PLANS.map((plan) => supabase.rpc('guardar_precio_plan', { p_plan: plan, p_monto: Number(values[plan]) })));
+    const results = await Promise.all([
+      ...PLANS.map((plan) => supabase.rpc('guardar_precio_plan', { p_plan: plan, p_monto: Number(values[plan]) })),
+      supabase.rpc('guardar_precio_acompanamiento', { p_monto: Number(companion) }),
+    ]);
     setSaving(false);
     const failed = results.find((result) => result.error);
     if (failed?.error) {
@@ -81,13 +91,13 @@ function PricesCard({ prices, onSaved }: { prices: PlanPrices; onSaved: () => vo
 
   return (
     <form className="card form-card" onSubmit={(event) => void save(event)}>
-      <h2>Precios de los planes</h2>
+      <h2>Precios</h2>
       <p className="muted small">Se muestran en la app al renovar y completan el monto al registrar un pago.</p>
       {PLANS.map((plan) => (
         <label key={plan} className="field">
           <span>
             {PLAN_LABELS[plan]}
-            {prices[plan] !== undefined && <span className="muted"> · actual {money.format(prices[plan])}</span>}
+            {prices.plans[plan] !== undefined && <span className="muted"> · actual {money.format(prices.plans[plan])}</span>}
           </span>
           <input
             type="number"
@@ -99,6 +109,14 @@ function PricesCard({ prices, onSaved }: { prices: PlanPrices; onSaved: () => vo
           />
         </label>
       ))}
+      <label className="field">
+        <span>
+          Acompañamiento personal (mes)
+          {prices.companion !== undefined && <span className="muted"> · actual {money.format(prices.companion)}</span>}
+        </span>
+        <input type="number" min={1} step={1} value={companion} onChange={(event) => setCompanion(event.target.value)} required />
+        <small className="muted">Se suma al plan cuando el cliente lo contrata al renovar desde la app.</small>
+      </label>
       <div className="actions">
         <button type="submit" className="button" disabled={saving}>
           {saving ? 'Guardando…' : 'Guardar precios'}

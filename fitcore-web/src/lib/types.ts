@@ -52,6 +52,20 @@ export interface RenewalRequest {
   plan: MembershipPlan;
   medio: RenewalChannel;
   creada_en: string;
+  /** Trainer elegido si pidió acompañamiento personal; sus horarios quedan en `bloques_acompanamiento`. */
+  acompanamiento_trainer: string | null;
+}
+
+/** Bloque semanal de acompañamiento: de un acompañamiento pagado o reservado por una solicitud. */
+export interface CompanionBlock {
+  cliente_id: string;
+  trainer_id: string;
+  dia: Weekday;
+  hora: number;
+  inicio: string;
+  termino: string;
+  acompanamiento_id: number | null;
+  solicitud_id: number | null;
 }
 
 export interface Assignment {
@@ -63,6 +77,7 @@ export interface Assignment {
 
 export interface Companionship {
   id: number;
+  trainer_id: string;
   tipo: 'incluido' | 'pagado';
   inicio: string;
   termino: string;

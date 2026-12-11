@@ -1077,6 +1077,64 @@ textarea:focus {
   color: var(--accent);
 }
 
+/* Disponibilidad del trainer: grilla semanal de bloques de 1 hora. */
+.availability-card {
+  grid-column: 1 / -1;
+}
+
+.availability-scroll {
+  overflow-x: auto;
+}
+
+.availability-grid {
+  border-collapse: separate;
+  border-spacing: 6px 4px;
+}
+
+.availability-grid th {
+  font-weight: 700;
+  text-align: center;
+}
+
+.availability-grid th[scope='row'] {
+  padding-right: 8px;
+  text-align: right;
+  font-weight: 400;
+}
+
+.slot {
+  display: inline-block;
+  width: 44px;
+  height: 22px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface-2);
+  cursor: pointer;
+  vertical-align: middle;
+}
+
+.slot.is-on {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 35%, transparent);
+}
+
+.slot.is-taken {
+  background: var(--accent);
+  cursor: not-allowed;
+}
+
+.availability-legend {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.availability-legend .slot {
+  width: 22px;
+  height: 14px;
+  cursor: default;
+}
+
 .routine-name {
   width: 320px;
   font-weight: 700;

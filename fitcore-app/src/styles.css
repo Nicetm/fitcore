@@ -1444,6 +1444,31 @@ a.button {
   background: var(--surface-3);
 }
 
+/* Opciones no disponibles (trainer sin horarios libres, horario tomado). */
+.menu-item:disabled,
+.mini-button:disabled {
+  opacity: 0.4;
+}
+
+/* Horarios del acompañamiento: un renglón por día con sus horas. */
+.slot-days {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+}
+
+.slot-day {
+  display: grid;
+  grid-template-columns: 88px 1fr;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.slot-day-name::first-letter {
+  text-transform: uppercase;
+}
+
 /* Sobre un control gris el interruptor apagado necesita un riel más oscuro para verse. */
 .sheet .switch {
   background: var(--surface);

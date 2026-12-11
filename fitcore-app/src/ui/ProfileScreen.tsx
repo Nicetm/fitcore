@@ -1,11 +1,12 @@
-import { formatLongDate, PLAN_LABELS } from '@fitcore/shared/membership';
+import { describeSlots } from '@fitcore/shared/companionship';
+import { formatLongDate, PLAN_LABELS, todayInChile } from '@fitcore/shared/membership';
 import { formatPhone, normalizePhone } from '@fitcore/shared/phone';
 import { formatRut } from '@fitcore/shared/rut';
 import { useEffect, useState, type ReactNode } from 'react';
 import { AccountError } from '../account/account';
 import { useAccount } from '../account/AccountGate';
 import { loadPendingZoneNotices, notifyZoneRelief } from '../account/careZones';
-import { loadMyData, loadMyMembership, type MyData, type MyMembership } from '../account/myData';
+import { loadMyCompanionship, loadMyData, loadMyMembership, type MyCompanionship, type MyData, type MyMembership } from '../account/myData';
 import { loadMyTrainer, type MyTrainer } from '../account/trainer';
 import type { Preferences, WeightUnit, Zone } from '../domain/types';
 import { ActionButton } from './ActionButton';
@@ -37,6 +38,7 @@ export function ProfileScreen({ careZones, preferences, unit, onChange, onUnitCh
   const [writing, setWriting] = useState(false);
   const [myData, setMyData] = useState<MyData>();
   const [membership, setMembership] = useState<MyMembership>();
+  const [companionship, setCompanionship] = useState<MyCompanionship>();
   const [myDataError, setMyDataError] = useState<string>();
   const [editing, setEditing] = useState<'datos' | 'clave'>();
   const [passwordChanged, setPasswordChanged] = useState(false);
@@ -46,6 +48,7 @@ export function ProfileScreen({ careZones, preferences, unit, onChange, onUnitCh
     loadMyMembership(account.id).then(setMembership, (error: unknown) => setMyDataError(errorText(error)));
     loadPendingZoneNotices(account.id).then(setPending, (error: unknown) => setNoticeError(errorText(error)));
     loadMyTrainer().then(setTrainer, (error: unknown) => setTrainerError(errorText(error)));
+    loadMyCompanionship(account.id).then(setCompanionship, (error: unknown) => setTrainerError(errorText(error)));
   }, [account.id]);
 
   const notify = async (zone: Zone) => {
@@ -125,6 +128,17 @@ export function ProfileScreen({ careZones, preferences, unit, onChange, onUnitCh
             <span className="row-main row-stack">
               <span className="item-text">{trainer?.name ?? 'Sin trainer asignado'}</span>
               {trainer && !trainer.phone && <span className="muted small">Aún no tiene WhatsApp registrado en el gimnasio</span>}
+              {companionship && (
+                <span className="row-section">
+                  <span className="item-text">Acompañamiento en el gimnasio</span>
+                  {companionship.slots.length > 0 && <span className="muted small">{describeSlots(companionship.slots)}</span>}
+                  <span className="muted small">
+                    {companionship.start > todayInChile()
+                      ? `Desde el ${formatLongDate(companionship.start)} hasta el ${formatLongDate(companionship.lastDay)}`
+                      : `Hasta el ${formatLongDate(companionship.lastDay)}`}
+                  </span>
+                </span>
+              )}
             </span>
             {trainer?.phone && (
               <button type="button" className="text-button" onClick={() => setWriting(true)}>

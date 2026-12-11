@@ -52,6 +52,12 @@ async function parse<T>(response: Response): Promise<T> {
   return body;
 }
 
+/**
+ * Flow cierra la orden si no se paga en este plazo. Los horarios de acompañamiento quedan reservados el
+ * doble (ver `duracion_reserva` en la base de datos) para que alcance a llegar la confirmación.
+ */
+const ORDER_TIMEOUT_SECONDS = 3600;
+
 export interface CreatedPayment {
   /** Página de pago de Flow a la que se envía al cliente. */
   redirectUrl: string;
@@ -72,6 +78,7 @@ export async function createPayment(
     email: order.email,
     urlConfirmation: notifyUrl,
     urlReturn: `${notifyUrl}?retorno=1`,
+    timeout: String(ORDER_TIMEOUT_SECONDS),
   });
   const created = await parse<{ url: string; token: string; flowOrder: number }>(
     await fetch(`${config.apiUrl}/payment/create`, { method: 'POST', body }),

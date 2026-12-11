@@ -1,6 +1,7 @@
 import { passwordProblem } from '@fitcore/shared/password';
 import { formatPhoneInput, INVALID_PHONE_MESSAGE, normalizePhone, PHONE_INPUT_MAX_LENGTH } from '@fitcore/shared/phone';
 import { useEffect, useState, type FormEvent } from 'react';
+import { AvailabilityCard } from '../components/AvailabilityCard';
 import { PageHeader } from '../components/PageHeader';
 import { useProfile, useSession } from '../lib/session';
 import { errorMessage, supabase } from '../lib/supabase';
@@ -8,7 +9,7 @@ import { useToast } from '../lib/toast';
 
 const ROLE_LABELS = { admin: 'Administrador', trainer: 'Personal trainer', cliente: 'Cliente' } as const;
 
-/** Datos propios de la persona del personal: nombre, WhatsApp y clave. */
+/** Datos propios de la persona del personal: nombre, WhatsApp, clave y, el trainer, su disponibilidad. */
 export function ProfilePage() {
   const profile = useProfile();
   const { session, reloadProfile, signOut } = useSession();
@@ -128,6 +129,8 @@ export function ProfilePage() {
             </button>
           </div>
         </form>
+
+        {profile.rol === 'trainer' && <AvailabilityCard trainerId={profile.id} />}
       </div>
     </section>
   );

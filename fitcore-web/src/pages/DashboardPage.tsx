@@ -1,5 +1,5 @@
 import { ZONE_LABELS, type Zone } from '@fitcore/shared/catalog';
-import { membershipStatus, PLAN_LABELS, todayInChile } from '@fitcore/shared/membership';
+import { formatLongDate, membershipStatus, PLAN_LABELS, todayInChile } from '@fitcore/shared/membership';
 import { money, RENEWAL_CHANNEL_LABELS } from '@fitcore/shared/payments';
 import { whatsappUrl } from '@fitcore/shared/phone';
 import { useEffect, useState, type ReactNode } from 'react';
@@ -7,10 +7,11 @@ import { Link } from 'react-router';
 import { IconLink } from '../components/IconButton';
 import { MembershipBadge } from '../components/MembershipBadge';
 import { PageHeader } from '../components/PageHeader';
+import { describeBlocks } from '../lib/companion';
 import { useProfile } from '../lib/session';
 import { errorMessage, supabase } from '../lib/supabase';
 import { useToast } from '../lib/toast';
-import type { Activity, ClientRow, RenewalRequest } from '../lib/types';
+import type { Activity, ClientRow, CompanionBlock, RenewalRequest } from '../lib/types';
 
 /** Días sin entrenar desde los que un alumno aparece como «sin venir». */
 const INACTIVE_DAYS = 7;
@@ -28,7 +29,8 @@ interface PanelProps {
   /** Qué hacer con los clientes de la lista. */
   hint: string;
   empty: string;
-  rows: { id: string; nombre: string; detail: ReactNode }[];
+  /** `key` si un mismo cliente puede aparecer más de una vez. */
+  rows: { id: string; key?: string; nombre: string; detail: ReactNode }[];
 }
 
 function Panel({ title, hint, empty, rows }: PanelProps) {
@@ -45,7 +47,7 @@ function Panel({ title, hint, empty, rows }: PanelProps) {
           <p className="muted small hint-below">{hint}</p>
           <ul className="panel-list">
             {rows.map((row) => (
-              <li key={row.id}>
+              <li key={row.key ?? row.id}>
                 <Link to={`/clientes/${row.id}`} className="panel-row">
                   <strong>{row.nombre}</strong>
                   <span className="muted small">{row.detail}</span>
@@ -86,30 +88,36 @@ interface AdminData {
   clients: ClientRow[];
   contacts: Map<string, Contact>;
   requests: RenewalRequest[];
-  /** Membresías registradas este mes (monto y cuándo se registraron). */
+  /** Membresías y acompañamientos pagados registrados este mes (monto y cuándo se registraron). */
   payments: { monto: number; registrado_en: string }[];
 }
 
 async function loadAdmin(): Promise<AdminData> {
   const monthStart = `${todayInChile().slice(0, 8)}01`;
-  const [clients, contacts, requests, payments] = await Promise.all([
+  const [clients, contacts, requests, payments, companionships] = await Promise.all([
     supabase.from('vista_clientes').select('*').eq('activo', true).order('nombre').returns<ClientRow[]>(),
     supabase.from('clientes').select('id, telefono, correo').returns<Contact[]>(),
     supabase
       .from('solicitudes_renovacion')
-      .select('id, cliente_id, plan, medio, creada_en')
+      .select('id, cliente_id, plan, medio, creada_en, acompanamiento_trainer')
       .is('atendida_en', null)
       .order('creada_en')
       .returns<RenewalRequest[]>(),
     supabase.from('membresias').select('monto, registrado_en').gte('registrado_en', monthStart).returns<AdminData['payments']>(),
+    supabase
+      .from('acompanamientos')
+      .select('monto, registrado_en')
+      .eq('tipo', 'pagado')
+      .gte('registrado_en', monthStart)
+      .returns<AdminData['payments']>(),
   ]);
-  const failed = [clients, contacts, requests, payments].find((result) => result.error);
+  const failed = [clients, contacts, requests, payments, companionships].find((result) => result.error);
   if (failed?.error) throw failed.error;
   return {
     clients: clients.data ?? [],
     contacts: new Map((contacts.data ?? []).map((row) => [row.id, row])),
     requests: requests.data ?? [],
-    payments: payments.data ?? [],
+    payments: [...(payments.data ?? []), ...(companionships.data ?? [])],
   };
 }
 
@@ -154,7 +162,7 @@ function AdminDashboard() {
           rows={data.requests.map((request) => ({
             id: request.cliente_id,
             nombre: name(request.cliente_id),
-            detail: `${PLAN_LABELS[request.plan]} · ${RENEWAL_CHANNEL_LABELS[request.medio]} · ${new Date(request.creada_en).toLocaleDateString('es-CL')}`,
+            detail: `${PLAN_LABELS[request.plan]}${request.acompanamiento_trainer ? ' + acompañamiento' : ''} · ${RENEWAL_CHANNEL_LABELS[request.medio]} · ${new Date(request.creada_en).toLocaleDateString('es-CL')}`,
           }))}
         />
         <Panel
@@ -225,23 +233,49 @@ interface TrainerData {
   activity: Map<string, Activity>;
   withPlan: Set<string>;
   notices: { id: number; cliente_id: string; zona: Zone; creado_en: string }[];
+  /** Bloques de acompañamiento pagados, vigentes o por empezar. */
+  agenda: CompanionBlock[];
 }
 
-async function loadTrainer(): Promise<TrainerData> {
-  const [clients, activity, plans, notices] = await Promise.all([
+async function loadTrainer(trainerId: string): Promise<TrainerData> {
+  const [clients, activity, plans, notices, agenda] = await Promise.all([
     supabase.from('vista_clientes').select('*').eq('activo', true).order('nombre').returns<ClientRow[]>(),
     supabase.from('vista_actividad').select('*').returns<Activity[]>(),
     supabase.from('planes').select('cliente_id').returns<{ cliente_id: string }[]>(),
     supabase.from('avisos_zona').select('id, cliente_id, zona, creado_en').eq('estado', 'pendiente').order('creado_en').returns<TrainerData['notices']>(),
+    supabase
+      .from('bloques_acompanamiento')
+      .select('cliente_id, trainer_id, dia, hora, inicio, termino, acompanamiento_id, solicitud_id')
+      .eq('trainer_id', trainerId)
+      .not('acompanamiento_id', 'is', null)
+      .gte('termino', todayInChile())
+      .order('inicio')
+      .returns<CompanionBlock[]>(),
   ]);
-  const failed = [clients, activity, plans, notices].find((result) => result.error);
+  const failed = [clients, activity, plans, notices, agenda].find((result) => result.error);
   if (failed?.error) throw failed.error;
   return {
     clients: clients.data ?? [],
     activity: new Map((activity.data ?? []).map((row) => [row.cliente_id, row])),
     withPlan: new Set((plans.data ?? []).map((row) => row.cliente_id)),
     notices: notices.data ?? [],
+    agenda: agenda.data ?? [],
   };
+}
+
+/** Un renglón por alumno y período: sus bloques semanales y desde/hasta cuándo. */
+function agendaRows(agenda: CompanionBlock[], name: (id: string) => string): PanelProps['rows'] {
+  const groups = new Map<string, CompanionBlock[]>();
+  for (const block of agenda) {
+    const key = `${block.cliente_id}:${block.acompanamiento_id}`;
+    groups.set(key, [...(groups.get(key) ?? []), block]);
+  }
+  const today = todayInChile();
+  return [...groups.entries()].map(([key, blocks]) => {
+    const [{ cliente_id, inicio, termino }] = blocks;
+    const period = inicio > today ? `desde el ${formatLongDate(inicio)}` : `hasta el ${formatLongDate(termino)}`;
+    return { id: cliente_id, key, nombre: name(cliente_id), detail: `${describeBlocks(blocks)} · ${period}` };
+  });
 }
 
 function TrainerDashboard() {
@@ -250,8 +284,8 @@ function TrainerDashboard() {
   const [data, setData] = useState<TrainerData>();
 
   useEffect(() => {
-    loadTrainer().then(setData, (caught: unknown) => toast.error(errorMessage(caught)));
-  }, [toast]);
+    loadTrainer(profile.id).then(setData, (caught: unknown) => toast.error(errorMessage(caught)));
+  }, [profile.id, toast]);
 
   if (!data) return <p className="muted">Cargando…</p>;
 
@@ -283,6 +317,12 @@ function TrainerDashboard() {
       </div>
 
       <div className="dashboard-grid">
+        <Panel
+          title="Acompañamiento en el gimnasio"
+          hint="Tus alumnos con acompañamiento pagado y sus horarios de cada semana."
+          empty="Nadie tiene acompañamiento pagado. Publica tus horarios en Mi perfil para que te elijan desde la app."
+          rows={agendaRows(data.agenda, name)}
+        />
         <Panel
           title="Avisos de zonas"
           hint="Avisaron desde la app que una zona a cuidar ya no les molesta. Revísalo en su ficha."

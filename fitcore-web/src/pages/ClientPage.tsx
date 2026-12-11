@@ -13,7 +13,8 @@ import { MembershipBadge } from '../components/MembershipBadge';
 import { PageHeader } from '../components/PageHeader';
 import { TemporaryPassword } from '../components/TemporaryPassword';
 import { TrainingHistory } from '../components/TrainingHistory';
-import { usePlanPrices } from '../lib/prices';
+import { describeBlocks } from '../lib/companion';
+import { useCompanionPrice, usePlanPrices } from '../lib/prices';
 import { useProfile } from '../lib/session';
 import { errorMessage, invoke, supabase } from '../lib/supabase';
 import { useToast } from '../lib/toast';
@@ -21,6 +22,7 @@ import type {
   Activity,
   Assignment,
   ClientDetail,
+  CompanionBlock,
   Companionship,
   Evaluation,
   Membership,
@@ -46,6 +48,8 @@ interface ClientData {
   staff: StaffMember[];
   /** Solicitud de renovación abierta desde la app. */
   request?: RenewalRequest;
+  /** Horarios de acompañamiento: los pagados y los reservados por la solicitud abierta. */
+  blocks: CompanionBlock[];
   /** Salud y entrenamiento: solo los carga el trainer (el admin lleva la parte comercial). */
   health?: HealthData;
 }
@@ -91,7 +95,7 @@ async function loadHealth(id: string): Promise<HealthData> {
 }
 
 async function loadClient(id: string, withHealth: boolean): Promise<ClientData> {
-  const [profile, detail, memberships, assignments, companionships, staff, request, health] = await Promise.all([
+  const [profile, detail, memberships, assignments, companionships, staff, request, blocks, health] = await Promise.all([
     supabase.from('perfiles').select('nombre, activo').eq('id', id).single<{ nombre: string; activo: boolean }>(),
     supabase.from('clientes').select('id, rut, fecha_nacimiento, telefono, correo, consentimiento_en').eq('id', id).single<ClientDetail>(),
     supabase
@@ -101,17 +105,27 @@ async function loadClient(id: string, withHealth: boolean): Promise<ClientData> 
       .order('vence', { ascending: false })
       .returns<Membership[]>(),
     supabase.from('asignaciones').select('id, trainer_id, desde, hasta').eq('cliente_id', id).order('desde', { ascending: false }).returns<Assignment[]>(),
-    supabase.from('acompanamientos').select('id, tipo, inicio, termino, monto').eq('cliente_id', id).order('termino', { ascending: false }).returns<Companionship[]>(),
+    supabase
+      .from('acompanamientos')
+      .select('id, trainer_id, tipo, inicio, termino, monto')
+      .eq('cliente_id', id)
+      .order('termino', { ascending: false })
+      .returns<Companionship[]>(),
     supabase.from('perfiles').select('id, nombre, rol, activo').in('rol', ['admin', 'trainer']).returns<StaffMember[]>(),
     supabase
       .from('solicitudes_renovacion')
-      .select('id, cliente_id, plan, medio, creada_en')
+      .select('id, cliente_id, plan, medio, creada_en, acompanamiento_trainer')
       .eq('cliente_id', id)
       .is('atendida_en', null)
       .maybeSingle<RenewalRequest>(),
+    supabase
+      .from('bloques_acompanamiento')
+      .select('cliente_id, trainer_id, dia, hora, inicio, termino, acompanamiento_id, solicitud_id')
+      .eq('cliente_id', id)
+      .returns<CompanionBlock[]>(),
     withHealth ? loadHealth(id) : undefined,
   ]);
-  const failed = [profile, detail, memberships, assignments, companionships, staff, request].find((result) => result.error);
+  const failed = [profile, detail, memberships, assignments, companionships, staff, request, blocks].find((result) => result.error);
   if (failed?.error) throw failed.error;
   return {
     nombre: profile.data!.nombre,
@@ -122,6 +136,7 @@ async function loadClient(id: string, withHealth: boolean): Promise<ClientData> 
     companionships: companionships.data ?? [],
     staff: staff.data ?? [],
     request: request.data ?? undefined,
+    blocks: blocks.data ?? [],
     health,
   };
 }
@@ -185,6 +200,8 @@ export function ClientPage() {
   const isAdmin = profile.rol === 'admin';
   /** El acompañamiento más reciente (la lista viene ordenada por término descendente). */
   const companionship = data.companionships[0];
+  const companionBlocks = (companionshipId: number) => data.blocks.filter((block) => block.acompanamiento_id === companionshipId);
+  const requestBlocks = data.request ? data.blocks.filter((block) => block.solicitud_id === data.request?.id) : [];
 
   return (
     <section>
@@ -278,14 +295,31 @@ export function ClientPage() {
             </>
           ) : (
             <>
-              <MembershipCard clientId={id} memberships={data.memberships} request={data.request} editable onChanged={reload} />
+              <MembershipCard
+                clientId={id}
+                memberships={data.memberships}
+                request={data.request}
+                requestBlocks={requestBlocks}
+                staffName={staffName}
+                editable
+                onChanged={reload}
+              />
               <ClientDataCard name={data.nombre} detail={data.detail} onSaved={reload} />
             </>
           )}
         </div>
 
         <aside className="client-column">
-          {data.health && <MembershipCard clientId={id} memberships={data.memberships} request={data.request} onChanged={reload} />}
+          {data.health && (
+            <MembershipCard
+              clientId={id}
+              memberships={data.memberships}
+              request={data.request}
+              requestBlocks={requestBlocks}
+              staffName={staffName}
+              onChanged={reload}
+            />
+          )}
 
           <article className="card">
             <h2>Personal trainer</h2>
@@ -308,15 +342,20 @@ export function ClientPage() {
             <h3>Acompañamiento personal</h3>
             {companionship ? (
               <p>
-                {companionship.tipo === 'incluido' ? 'Incluido (1er mes)' : 'Pagado'} · hasta el {formatLongDate(companionship.termino)}
+                {companionship.tipo === 'incluido' ? 'Incluido (1er mes)' : 'Pagado'} · {staffName(companionship.trainer_id)} · hasta el{' '}
+                {formatLongDate(companionship.termino)}
               </p>
             ) : (
               <p className="muted">Sin acompañamiento.</p>
+            )}
+            {companionship && companionBlocks(companionship.id).length > 0 && (
+              <p className="muted small">En el gimnasio: {describeBlocks(companionBlocks(companionship.id))}</p>
             )}
             <History
               rows={data.companionships.map((item) => [
                 item.tipo === 'incluido' ? 'Incluido (1er mes)' : 'Pagado',
                 `${formatLongDate(item.inicio)} – ${formatLongDate(item.termino)}`,
+                describeBlocks(companionBlocks(item.id)),
                 item.monto === null ? '' : money.format(item.monto),
               ])}
             />
@@ -574,12 +613,15 @@ interface MembershipCardProps {
   /** Ordenadas por vencimiento, la más reciente primero. */
   memberships: Membership[];
   request?: RenewalRequest;
+  /** Horarios que reservó la solicitud si pidió acompañamiento. */
+  requestBlocks: CompanionBlock[];
+  staffName: (id: string) => string;
   /** Admin: registra renovaciones y corrige la última membresía. */
   editable?: boolean;
   onChanged: () => void;
 }
 
-function MembershipCard({ clientId, memberships, request, editable = false, onChanged }: MembershipCardProps) {
+function MembershipCard({ clientId, memberships, request, requestBlocks, staffName, editable = false, onChanged }: MembershipCardProps) {
   const [correcting, setCorrecting] = useState(false);
   const [current, previous] = memberships;
   const canCorrect = editable && current !== undefined && current.forma_pago !== 'en_linea';
@@ -597,7 +639,12 @@ function MembershipCard({ clientId, memberships, request, editable = false, onCh
       {request && (
         <p className="notice">
           Pidió renovar desde la app: plan {PLAN_LABELS[request.plan].toLowerCase()}, pago {request.medio === 'transferencia' ? 'por transferencia' : 'en el gimnasio'} (
-          {new Date(request.creada_en).toLocaleDateString('es-CL')}). Se cierra al registrar la renovación.
+          {new Date(request.creada_en).toLocaleDateString('es-CL')})
+          {request.acompanamiento_trainer &&
+            `, con acompañamiento de ${staffName(request.acompanamiento_trainer)}${
+              requestBlocks.length > 0 ? ` (${describeBlocks(requestBlocks)})` : ' (la reserva de horarios venció)'
+            }`}
+          . Se cierra al registrar la renovación.
         </p>
       )}
       {current ? (
@@ -630,7 +677,9 @@ function MembershipCard({ clientId, memberships, request, editable = false, onCh
           }}
         />
       )}
-      {editable && !correcting && <RenewForm key={request?.id ?? 'sin-solicitud'} clientId={clientId} request={request} onDone={onChanged} />}
+      {editable && !correcting && (
+        <RenewForm key={request?.id ?? 'sin-solicitud'} clientId={clientId} request={request} withCompanion={requestBlocks.length > 0} onDone={onChanged} />
+      )}
     </article>
   );
 }
@@ -725,24 +774,36 @@ function CorrectMembershipForm({
 }
 
 /** Renovación pagada en el gimnasio o por transferencia. Parte con la solicitud de la app, si hay una. */
-function RenewForm({ clientId, request, onDone }: ActionProps & { request?: RenewalRequest }) {
+function RenewForm({ clientId, request, withCompanion, onDone }: ActionProps & { request?: RenewalRequest; withCompanion: boolean }) {
   const [plan, setPlan] = useState<MembershipPlan>(request?.plan ?? 'mensual');
   const [formaPago, setFormaPago] = useState<PaymentMethod>(request?.medio === 'transferencia' ? 'transferencia' : 'efectivo');
   const [monto, setMonto] = useState('');
+  const [includeCompanion, setIncludeCompanion] = useState(withCompanion);
+  const [companionAmount, setCompanionAmount] = useState('');
   const [sending, setSending] = useState(false);
   const prices = usePlanPrices();
   const price = prices[plan];
+  const companionPrice = useCompanionPrice();
   const toast = useToast();
 
-  // El monto parte con el precio vigente del plan elegido; se puede ajustar (p. ej. un descuento).
+  // Los montos parten con los precios vigentes; se pueden ajustar (p. ej. un descuento).
   useEffect(() => {
     if (price !== undefined) setMonto(String(price));
   }, [price]);
+  useEffect(() => {
+    if (companionPrice !== undefined) setCompanionAmount(String(companionPrice));
+  }, [companionPrice]);
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     setSending(true);
-    const { error } = await supabase.rpc('renovar_membresia', { p_cliente: clientId, p_plan: plan, p_monto: Number(monto), p_forma_pago: formaPago });
+    const { error } = await supabase.rpc('renovar_membresia', {
+      p_cliente: clientId,
+      p_plan: plan,
+      p_monto: Number(monto),
+      p_forma_pago: formaPago,
+      p_monto_acompanamiento: includeCompanion ? Number(companionAmount) : null,
+    });
     setSending(false);
     if (error) {
       toast.error(errorMessage(error));
@@ -770,6 +831,24 @@ function RenewForm({ clientId, request, onDone }: ActionProps & { request?: Rene
           </option>
         ))}
       </select>
+      {withCompanion && (
+        <label className="checkbox">
+          <input type="checkbox" checked={includeCompanion} onChange={(event) => setIncludeCompanion(event.target.checked)} />
+          <span>Incluir el acompañamiento que pidió</span>
+        </label>
+      )}
+      {withCompanion && includeCompanion && (
+        <input
+          type="number"
+          min={0}
+          step={1}
+          placeholder="Monto acompañamiento (CLP)"
+          value={companionAmount}
+          onChange={(event) => setCompanionAmount(event.target.value)}
+          required
+          aria-label="Monto del acompañamiento"
+        />
+      )}
       <button type="submit" className="button" disabled={sending}>
         Renovar
       </button>
