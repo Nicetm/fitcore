@@ -83,10 +83,12 @@ body::after {
   position: fixed;
   inset: 0;
   z-index: -1;
-  background:
-    linear-gradient(rgb(8 8 8 / 80%), rgb(8 8 8 / 80%)),
-    url('/fondo-gimnasio.jpg') 25% center / cover no-repeat;
-  filter: grayscale(1);
+  background: url('/fondo-gimnasio.jpg') 25% center / cover no-repeat;
+  /*
+   * Gris parejo y oscuro como en la web: se baja el contraste antes de oscurecer, para que el techo
+   * negro y las ventanas claras de la foto no queden como manchas (tonos entre #0c0c0c y #282828).
+   */
+  filter: grayscale(1) contrast(0.54) brightness(0.2);
 }
 
 /* Franja fija bajo la barra de estado: al desplazar, el contenido no pasa por detrás de la hora. */
