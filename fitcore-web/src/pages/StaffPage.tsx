@@ -1,5 +1,6 @@
 import { formatPhone, normalizePhone } from '@fitcore/shared/phone';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { PageHeader } from '../components/PageHeader';
 import { TemporaryPassword } from '../components/TemporaryPassword';
 import { errorMessage, invoke, supabase } from '../lib/supabase';
 import { useToast } from '../lib/toast';
@@ -57,9 +58,7 @@ export function StaffPage() {
 
   return (
     <section>
-      <header className="page-header">
-        <h1>Personal</h1>
-      </header>
+      <PageHeader title="Personal" subtitle="Administradores y personal trainers con acceso a esta web." />
 
       <form className="card inline-form" onSubmit={(event) => void submit(event)}>
         <h2>Agregar persona</h2>

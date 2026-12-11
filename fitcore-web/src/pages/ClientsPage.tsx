@@ -2,7 +2,9 @@ import { membershipStatus, PLAN_LABELS } from '@fitcore/shared/membership';
 import { formatRut, normalizeRut } from '@fitcore/shared/rut';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
+import { Icon } from '../components/Icon';
 import { MembershipBadge } from '../components/MembershipBadge';
+import { PageHeader } from '../components/PageHeader';
 import { useProfile } from '../lib/session';
 import { errorMessage, supabase } from '../lib/supabase';
 import { useToast } from '../lib/toast';
@@ -66,19 +68,16 @@ export function ClientsPage() {
 
   return (
     <section>
-      <header className="page-header">
-        <div>
-          <h1>{profile.rol === 'trainer' ? 'Mis alumnos' : 'Clientes'}</h1>
-          {clients && (
-            <p className="muted small">
-              {clients.length} en total · {counts.porVencer} por vencer · {counts.vencidos} vencidos
-            </p>
-          )}
-        </div>
-        <Link to="/clientes/nuevo" className="button">
-          Nuevo cliente
-        </Link>
-      </header>
+      <PageHeader
+        title={profile.rol === 'trainer' ? 'Mis alumnos' : 'Clientes'}
+        subtitle={clients && `${clients.length} en total · ${counts.porVencer} por vencer · ${counts.vencidos} vencidos`}
+        actions={
+          <Link to="/clientes/nuevo" className="button with-icon">
+            <Icon name="plus" />
+            Nuevo cliente
+          </Link>
+        }
+      />
 
       <div className="toolbar">
         <input className="search" placeholder="Buscar por nombre o RUT" value={query} onChange={(event) => setQuery(event.target.value)} />

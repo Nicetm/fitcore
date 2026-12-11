@@ -1,0 +1,120 @@
+import { passwordProblem } from '@fitcore/shared/password';
+import { formatPhone, normalizePhone } from '@fitcore/shared/phone';
+import { useEffect, useState, type FormEvent } from 'react';
+import { PageHeader } from '../components/PageHeader';
+import { useProfile, useSession } from '../lib/session';
+import { errorMessage, supabase } from '../lib/supabase';
+import { useToast } from '../lib/toast';
+
+const ROLE_LABELS = { admin: 'Administrador', trainer: 'Personal trainer', cliente: 'Cliente' } as const;
+
+/** Datos propios de la persona del personal: nombre, WhatsApp y clave. */
+export function ProfilePage() {
+  const profile = useProfile();
+  const { session, reloadProfile } = useSession();
+  const toast = useToast();
+  const [nombre, setNombre] = useState(profile.nombre);
+  const [telefono, setTelefono] = useState('');
+  const [savingData, setSavingData] = useState(false);
+  const [password, setPassword] = useState('');
+  const [confirmation, setConfirmation] = useState('');
+  const [savingPassword, setSavingPassword] = useState(false);
+
+  useEffect(() => {
+    supabase
+      .from('perfiles')
+      .select('telefono')
+      .eq('id', profile.id)
+      .single<{ telefono: string | null }>()
+      .then(({ data, error }) => {
+        if (error) toast.error(errorMessage(error));
+        else setTelefono(data.telefono ? formatPhone(data.telefono) : '');
+      });
+  }, [profile.id, toast]);
+
+  const saveData = async (event: FormEvent) => {
+    event.preventDefault();
+    const phone = telefono.trim() === '' ? null : normalizePhone(telefono);
+    if (phone === undefined) {
+      toast.error('Teléfono inválido. Usa un celular chileno (9 1234 5678) o un número con código de país (+…).');
+      return;
+    }
+    setSavingData(true);
+    const { error } = await supabase.rpc('actualizar_mi_perfil', { p_nombre: nombre, p_telefono: phone });
+    setSavingData(false);
+    if (error) {
+      toast.error(errorMessage(error));
+      return;
+    }
+    await reloadProfile();
+    toast.success('Tus datos quedaron guardados.');
+  };
+
+  const savePassword = async (event: FormEvent) => {
+    event.preventDefault();
+    const problem = passwordProblem(password) ?? (password !== confirmation ? 'Las claves no coinciden.' : null);
+    if (problem) {
+      toast.error(problem);
+      return;
+    }
+    setSavingPassword(true);
+    const { error } = await supabase.auth.updateUser({ password });
+    setSavingPassword(false);
+    if (error) {
+      toast.error(error.code === 'same_password' ? 'La clave nueva debe ser distinta de la actual.' : errorMessage(error));
+      return;
+    }
+    setPassword('');
+    setConfirmation('');
+    toast.success('Clave cambiada. Úsala la próxima vez que entres.');
+  };
+
+  return (
+    <section>
+      <PageHeader title="Mi perfil" subtitle={`${ROLE_LABELS[profile.rol]} · ${session?.user.email ?? ''}`} />
+
+      <div className="grid-2">
+        <form className="card form-card" onSubmit={(event) => void saveData(event)}>
+          <h2>Mis datos</h2>
+          <label className="field">
+            <span>Nombre completo</span>
+            <input value={nombre} onChange={(event) => setNombre(event.target.value)} required />
+          </label>
+          <label className="field">
+            <span>WhatsApp</span>
+            <input type="tel" value={telefono} onChange={(event) => setTelefono(event.target.value)} placeholder="+56 9 1234 5678" />
+            {profile.rol === 'trainer' && <small className="muted">Tus alumnos te escriben a este número desde la app.</small>}
+          </label>
+          <label className="field">
+            <span>Correo de ingreso</span>
+            <input value={session?.user.email ?? ''} disabled />
+            <small className="muted">Para cambiarlo, pídeselo al administrador.</small>
+          </label>
+          <div className="actions">
+            <button type="submit" className="button" disabled={savingData}>
+              {savingData ? 'Guardando…' : 'Guardar datos'}
+            </button>
+          </div>
+        </form>
+
+        <form className="card form-card" onSubmit={(event) => void savePassword(event)}>
+          <h2>Cambiar clave</h2>
+          <label className="field">
+            <span>Clave nueva</span>
+            <input type="password" autoComplete="new-password" value={password} onChange={(event) => setPassword(event.target.value)} required />
+            <small className="muted">Al menos 8 caracteres, con letras y números.</small>
+          </label>
+          <label className="field">
+            <span>Repite la clave</span>
+            <input type="password" autoComplete="new-password" value={confirmation} onChange={(event) => setConfirmation(event.target.value)} required />
+          </label>
+          <div className="actions">
+            <button type="submit" className="button" disabled={savingPassword}>
+              {savingPassword ? 'Guardando…' : 'Cambiar clave'}
+            </button>
+          </div>
+        </form>
+      </div>
+    </section>
+  );
+}

@@ -2,7 +2,8 @@ import { EQUIPMENT_LABELS, HOME_EQUIPMENT, ZONE_LABELS, ZONES, type Equipment, t
 import { todayInChile } from '@fitcore/shared/membership';
 import { DEFAULT_REEVALUATION_HOURS, GOAL_LABELS, type Goal } from '@fitcore/shared/plan';
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
-import { Link, useNavigate, useParams } from 'react-router';
+import { useNavigate, useParams } from 'react-router';
+import { PageHeader } from '../components/PageHeader';
 import { useProfile } from '../lib/session';
 import { errorMessage, supabase } from '../lib/supabase';
 import { useToast } from '../lib/toast';
@@ -100,14 +101,7 @@ export function EvaluationPage() {
 
   return (
     <section>
-      <header className="page-header">
-        <div>
-          <Link to={`/clientes/${id}`} className="muted small">
-            ‹ {nombre || 'Cliente'}
-          </Link>
-          <h1>Nueva evaluación</h1>
-        </div>
-      </header>
+      <PageHeader title="Nueva evaluación" back={{ to: `/clientes/${id}`, label: nombre || 'Cliente' }} />
 
       <form className="card form" onSubmit={(event) => void submit(event)}>
         <fieldset>

@@ -5,7 +5,9 @@ import { GOAL_LABELS, PLACE_LABELS, type PlanPlace } from '@fitcore/shared/plan'
 import { formatRut } from '@fitcore/shared/rut';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router';
+import { ConfirmDialog } from '../components/Dialog';
 import { MembershipBadge } from '../components/MembershipBadge';
+import { PageHeader } from '../components/PageHeader';
 import { TemporaryPassword } from '../components/TemporaryPassword';
 import { useProfile } from '../lib/session';
 import { errorMessage, invoke, supabase } from '../lib/supabase';
@@ -69,6 +71,7 @@ export function ClientPage() {
   const [data, setData] = useState<ClientData>();
   const [loadFailed, setLoadFailed] = useState(false);
   const [temporaryPassword, setTemporaryPassword] = useState<string>();
+  const [confirmingReset, setConfirmingReset] = useState(false);
   const toast = useToast();
 
   const reload = useCallback(() => {
@@ -81,7 +84,7 @@ export function ClientPage() {
   useEffect(reload, [reload]);
 
   const resetPassword = async () => {
-    if (!window.confirm('¿Generar una clave temporal nueva? La clave actual del cliente deja de funcionar.')) return;
+    setConfirmingReset(false);
     try {
       const result = await invoke<{ claveTemporal: string }>('restablecer-clave', { clienteId: id });
       setTemporaryPassword(result.claveTemporal);
@@ -109,18 +112,26 @@ export function ClientPage() {
 
   return (
     <section>
-      <header className="page-header">
-        <div>
-          <Link to="/clientes" className="muted small">
-            ‹ Clientes
-          </Link>
-          <h1>{data.nombre}</h1>
-          <p className="muted small">RUT {formatRut(data.detail.rut)}</p>
-        </div>
-        <button type="button" className="button secondary" onClick={() => void resetPassword()}>
-          Restablecer clave
-        </button>
-      </header>
+      <PageHeader
+        title={data.nombre}
+        back={{ to: '/clientes', label: profile.rol === 'trainer' ? 'Mis alumnos' : 'Clientes' }}
+        subtitle={`RUT ${formatRut(data.detail.rut)}`}
+        actions={
+          <button type="button" className="button secondary" onClick={() => setConfirmingReset(true)}>
+            Restablecer clave
+          </button>
+        }
+      />
+
+      {confirmingReset && (
+        <ConfirmDialog
+          title="Restablecer clave"
+          message={`Se genera una clave temporal nueva para ${data.nombre}. La clave actual deja de funcionar y deberá crear una propia al entrar a la app.`}
+          confirmLabel="Generar clave temporal"
+          onCancel={() => setConfirmingReset(false)}
+          onConfirm={() => void resetPassword()}
+        />
+      )}
 
       {data.zoneNotices.map((notice) => (
         <div key={notice.id} className="notice notice-actions">
@@ -332,7 +343,7 @@ function EvaluationSummary({ evaluations, staffName }: { evaluations: Evaluation
 
   return (
     <>
-      <p className="muted small">
+      <p className="muted small hint-below">
         {formatLongDate(latest.fecha)} · por {staffName(latest.evaluado_por)}
       </p>
       <dl className="details">

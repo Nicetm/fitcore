@@ -11,8 +11,12 @@ import { exerciseMediaUrl } from '@fitcore/shared/exerciseMedia';
 import { PLACE_LABELS, WEEKDAY_LABELS, WEEKDAY_SHORT, WEEKDAYS, type PlanPlace, type Weekday } from '@fitcore/shared/plan';
 import { comparePlans, summarizeChanges, type ComparableRoutine } from '@fitcore/shared/planChanges';
 import { useEffect, useMemo, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router';
+import { useParams } from 'react-router';
+import { ConfirmDialog } from '../components/Dialog';
 import { ExercisePicker } from '../components/ExercisePicker';
+import { Icon } from '../components/Icon';
+import { IconButton } from '../components/IconButton';
+import { PageHeader } from '../components/PageHeader';
 import { errorMessage, invoke, supabase } from '../lib/supabase';
 import { useToast } from '../lib/toast';
 import type { PlanExerciseRow, PlanRoutineRow } from '../lib/types';
@@ -131,11 +135,12 @@ async function loadContext(clientId: string, place: PlanPlace): Promise<Context>
 export function PlanEditorPage() {
   const { id = '', lugar } = useParams();
   const place = PLACES.includes(lugar as PlanPlace) ? (lugar as PlanPlace) : 'gimnasio';
-  const navigate = useNavigate();
   const [context, setContext] = useState<Context>();
   const [routines, setRoutines] = useState<PlanRoutineRow[]>([]);
   const [loadFailed, setLoadFailed] = useState(false);
   const [saving, setSaving] = useState(false);
+  /** Rutina que se pide quitar, a la espera de confirmación. */
+  const [removing, setRemoving] = useState<number>();
   /** Plan que el cliente conoce: el de al abrir la página o el del último aviso. El aviso describe lo cambiado desde ahí. */
   const [notifiedRoutines, setNotifiedRoutines] = useState<PlanRoutineRow[]>([]);
   const toast = useToast();
@@ -224,26 +229,21 @@ export function PlanEditorPage() {
 
   return (
     <section>
-      <header className="page-header">
-        <div>
-          <Link to={`/clientes/${id}`} className="muted small">
-            ‹ {context.nombre}
-          </Link>
-          <h1>Plan {PLACE_LABELS[place].toLowerCase()}</h1>
-          <p className="muted small">
+      <PageHeader
+        title={`Plan ${PLACE_LABELS[place].toLowerCase()}`}
+        back={{ to: `/clientes/${id}`, label: context.nombre }}
+        subtitle={
+          <>
             Asigna a cada rutina los días que entrena el cliente. Si un día tiene varias rutinas, se hacen en este orden.
             {place === 'casa' && ` Solo aparecen ejercicios posibles con su equipo de casa${context.equipoCasa.length === 0 ? ' (sin equipo registrado: peso corporal)' : ''}.`}
-          </p>
-        </div>
-        <div className="actions">
-          <button type="button" className="button secondary" onClick={() => navigate(`/clientes/${id}`)}>
-            Volver
-          </button>
+          </>
+        }
+        actions={
           <button type="button" className="button" disabled={saving} onClick={() => void save()}>
             {saving ? 'Guardando…' : 'Guardar plan'}
           </button>
-        </div>
-      </header>
+        }
+      />
 
       {context.zonas.length > 0 && (
         <p className="notice">Zonas a cuidar: {context.zonas.map((zone) => ZONE_LABELS[zone]).join(', ')}. Los ejercicios que las exigen se marcan en naranjo.</p>
@@ -271,15 +271,14 @@ export function PlanEditorPage() {
               </div>
             </div>
             <div className="row-actions">
-              <button type="button" className="icon" disabled={routineIndex === 0} onClick={() => setRoutines(move(routines, routineIndex, routineIndex - 1))} aria-label="Subir rutina">
-                ↑
-              </button>
-              <button type="button" className="icon" disabled={routineIndex === routines.length - 1} onClick={() => setRoutines(move(routines, routineIndex, routineIndex + 1))} aria-label="Bajar rutina">
-                ↓
-              </button>
-              <button type="button" className="link danger" onClick={() => setRoutines(routines.filter((_, position) => position !== routineIndex))}>
-                Quitar rutina
-              </button>
+              <IconButton icon="arrow-up" label="Subir rutina (se hace antes ese día)" disabled={routineIndex === 0} onClick={() => setRoutines(move(routines, routineIndex, routineIndex - 1))} />
+              <IconButton
+                icon="arrow-down"
+                label="Bajar rutina (se hace después ese día)"
+                disabled={routineIndex === routines.length - 1}
+                onClick={() => setRoutines(move(routines, routineIndex, routineIndex + 1))}
+              />
+              <IconButton icon="trash" label="Quitar rutina" danger onClick={() => setRemoving(routineIndex)} />
             </div>
           </div>
 
@@ -349,32 +348,24 @@ export function PlanEditorPage() {
                       </td>
                       <td>
                         <div className="row-actions">
-                          <button
-                            type="button"
-                            className="icon"
+                          <IconButton
+                            icon="arrow-up"
+                            label="Subir ejercicio"
                             disabled={exerciseIndex === 0}
                             onClick={() => updateRoutine(routineIndex, { ejercicios: move(routine.ejercicios, exerciseIndex, exerciseIndex - 1) })}
-                            aria-label="Subir"
-                          >
-                            ↑
-                          </button>
-                          <button
-                            type="button"
-                            className="icon"
+                          />
+                          <IconButton
+                            icon="arrow-down"
+                            label="Bajar ejercicio"
                             disabled={exerciseIndex === routine.ejercicios.length - 1}
                             onClick={() => updateRoutine(routineIndex, { ejercicios: move(routine.ejercicios, exerciseIndex, exerciseIndex + 1) })}
-                            aria-label="Bajar"
-                          >
-                            ↓
-                          </button>
-                          <button
-                            type="button"
-                            className="icon"
+                          />
+                          <IconButton
+                            icon="close"
+                            label="Quitar ejercicio de la rutina"
+                            danger
                             onClick={() => updateRoutine(routineIndex, { ejercicios: routine.ejercicios.filter((_, position) => position !== exerciseIndex) })}
-                            aria-label="Quitar"
-                          >
-                            ×
-                          </button>
+                          />
                         </div>
                       </td>
                     </tr>
@@ -392,10 +383,29 @@ export function PlanEditorPage() {
         </article>
       ))}
 
-      <button type="button" className="button secondary" onClick={addRoutine}>
-        + Agregar rutina
+      <button type="button" className="button secondary with-icon" onClick={addRoutine}>
+        <Icon name="plus" />
+        Agregar rutina
       </button>
       {routines.length === 0 && <p className="muted small hint">Sin rutinas el cliente no tiene plan {PLACE_LABELS[place].toLowerCase()}. Guardar sin rutinas elimina el plan.</p>}
+
+      {removing !== undefined && routines[removing] && (
+        <ConfirmDialog
+          title="Quitar rutina"
+          message={
+            <>
+              Se quita <strong>{routines[removing].nombre}</strong> con sus {routines[removing].ejercicios.length} ejercicios. El cambio se aplica al guardar el plan.
+            </>
+          }
+          confirmLabel="Quitar rutina"
+          danger
+          onCancel={() => setRemoving(undefined)}
+          onConfirm={() => {
+            setRoutines(routines.filter((_, position) => position !== removing));
+            setRemoving(undefined);
+          }}
+        />
+      )}
     </section>
   );
 }

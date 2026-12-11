@@ -1,7 +1,8 @@
 import { PLAN_LABELS, todayInChile, type MembershipPlan } from '@fitcore/shared/membership';
 import { formatRut, formatRutInput, normalizeRut } from '@fitcore/shared/rut';
 import { useEffect, useState, type FormEvent } from 'react';
-import { Link, useNavigate } from 'react-router';
+import { useNavigate } from 'react-router';
+import { PageHeader } from '../components/PageHeader';
 import { TemporaryPassword } from '../components/TemporaryPassword';
 import { useProfile } from '../lib/session';
 import { errorMessage, invoke, supabase } from '../lib/supabase';
@@ -83,14 +84,7 @@ export function NewClientPage() {
 
   return (
     <section>
-      <header className="page-header">
-        <div>
-          <Link to="/clientes" className="muted small">
-            ‹ Clientes
-          </Link>
-          <h1>Nuevo cliente</h1>
-        </div>
-      </header>
+      <PageHeader title="Nuevo cliente" back={{ to: '/clientes', label: profile.rol === 'trainer' ? 'Mis alumnos' : 'Clientes' }} />
 
       <form className="card form" onSubmit={(event) => void submit(event)}>
         <fieldset>

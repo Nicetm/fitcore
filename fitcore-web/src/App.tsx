@@ -6,6 +6,7 @@ import { ClientPage } from './pages/ClientPage';
 import { ClientsPage } from './pages/ClientsPage';
 import { EvaluationPage } from './pages/EvaluationPage';
 import { PlanEditorPage } from './pages/PlanEditorPage';
+import { ProfilePage } from './pages/ProfilePage';
 import { LoginPage } from './pages/LoginPage';
 import { NewClientPage } from './pages/NewClientPage';
 import { StaffPage } from './pages/StaffPage';
@@ -26,6 +27,7 @@ export function App() {
         <Route path="clientes/:id" element={<ClientPage />} />
         <Route path="clientes/:id/evaluacion" element={<EvaluationPage />} />
         <Route path="clientes/:id/plan/:lugar" element={<PlanEditorPage />} />
+        <Route path="perfil" element={<ProfilePage />} />
         {profile.rol === 'admin' && <Route path="personal" element={<StaffPage />} />}
         <Route path="*" element={<Navigate to="/clientes" replace />} />
       </Route>
