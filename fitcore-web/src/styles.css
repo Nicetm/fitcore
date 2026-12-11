@@ -597,15 +597,18 @@ textarea:focus {
 }
 
 /* Días de la semana de la rutina: seleccionado con borde y texto naranjos. */
+/* Nombre de la rutina y sus días en la misma línea. */
+.routine-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px;
+}
+
 .routine-days {
   display: flex;
   align-items: center;
   gap: 8px;
-  margin-bottom: 12px;
-}
-
-.routine-days > .muted {
-  margin-right: 4px;
 }
 
 .day-chip {

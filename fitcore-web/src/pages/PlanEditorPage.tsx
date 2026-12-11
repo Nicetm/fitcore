@@ -252,7 +252,24 @@ export function PlanEditorPage() {
       {routines.map((routine, routineIndex) => (
         <article key={routine.id ?? `nueva-${routineIndex}`} className="card routine">
           <div className="routine-header">
-            <input className="routine-name" value={routine.nombre} onChange={(event) => updateRoutine(routineIndex, { nombre: event.target.value })} aria-label="Nombre de la rutina" />
+            <div className="routine-title">
+              <input className="routine-name" value={routine.nombre} onChange={(event) => updateRoutine(routineIndex, { nombre: event.target.value })} aria-label="Nombre de la rutina" />
+              <div className="routine-days" role="group" aria-label={`Días de ${routine.nombre}`}>
+                {WEEKDAYS.map((day) => (
+                  <button
+                    key={day}
+                    type="button"
+                    className={routine.dias.includes(day) ? 'day-chip is-on' : 'day-chip'}
+                    aria-pressed={routine.dias.includes(day)}
+                    aria-label={WEEKDAY_LABELS[day]}
+                    onClick={() => toggleDay(routineIndex, day)}
+                  >
+                    {WEEKDAY_SHORT[day]}
+                  </button>
+                ))}
+                {routine.dias.length === 0 && <span className="small accent">Sin días: el cliente no la verá</span>}
+              </div>
+            </div>
             <div className="row-actions">
               <button type="button" className="icon" disabled={routineIndex === 0} onClick={() => setRoutines(move(routines, routineIndex, routineIndex - 1))} aria-label="Subir rutina">
                 ↑
@@ -264,23 +281,6 @@ export function PlanEditorPage() {
                 Quitar rutina
               </button>
             </div>
-          </div>
-
-          <div className="routine-days" role="group" aria-label={`Días de ${routine.nombre}`}>
-            <span className="muted small">Días</span>
-            {WEEKDAYS.map((day) => (
-              <button
-                key={day}
-                type="button"
-                className={routine.dias.includes(day) ? 'day-chip is-on' : 'day-chip'}
-                aria-pressed={routine.dias.includes(day)}
-                aria-label={WEEKDAY_LABELS[day]}
-                onClick={() => toggleDay(routineIndex, day)}
-              >
-                {WEEKDAY_SHORT[day]}
-              </button>
-            ))}
-            {routine.dias.length === 0 && <span className="small accent">Sin días: el cliente no la verá</span>}
           </div>
 
           {routine.ejercicios.length > 0 && (
