@@ -37,6 +37,38 @@ export function membershipStatus(lastDay: string | null, today: string = todayIn
   return daysLeft <= RENEWAL_NOTICE_DAYS ? { kind: 'por-vencer', daysLeft } : { kind: 'vigente', daysLeft };
 }
 
+const PLAN_MONTHS: Record<MembershipPlan, number> = { mensual: 1, semestral: 6, anual: 12 };
+
+function isoDate(date: Date): string {
+  return date.toISOString().slice(0, 10);
+}
+
+/**
+ * Último día vigente de un plan que parte en `start` («AAAA-MM-DD»). Igual que `ultimo_dia` en la base
+ * de datos: se suman los meses (si el día no existe en ese mes, queda el último del mes) y se resta un día.
+ */
+export function planLastDay(plan: MembershipPlan, start: string): string {
+  const [year, month, day] = start.split('-').map(Number);
+  const target = new Date(Date.UTC(year, month - 1 + PLAN_MONTHS[plan], 1));
+  const daysInTarget = new Date(Date.UTC(target.getUTCFullYear(), target.getUTCMonth() + 1, 0)).getUTCDate();
+  target.setUTCDate(Math.min(day, daysInTarget));
+  return isoDate(new Date(target.getTime() - DAY_MS));
+}
+
+/** Inicio de una renovación, como `inicio_renovacion` en la base de datos: el día siguiente al vencimiento vigente o, si ya venció, hoy. */
+export function renewalStart(lastDay: string | null, today: string = todayInChile()): string {
+  if (!lastDay) return today;
+  const next = isoDate(new Date(Date.parse(`${lastDay}T00:00:00Z`) + DAY_MS));
+  return next > today ? next : today;
+}
+
+/** «9 ene 2027», para tablas. */
+export function formatShortDate(isoDate: string): string {
+  return new Intl.DateTimeFormat('es-CL', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })
+    .format(new Date(`${isoDate}T00:00:00Z`))
+    .replaceAll('.', '');
+}
+
 /** «9 de enero de 2027». */
 export function formatLongDate(isoDate: string): string {
   return new Intl.DateTimeFormat('es-CL', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(

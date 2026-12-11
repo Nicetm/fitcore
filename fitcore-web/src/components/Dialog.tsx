@@ -1,4 +1,5 @@
 import { useEffect, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { Icon } from './Icon';
 
 interface DialogProps {
@@ -17,7 +18,8 @@ export function Dialog({ title, children, actions, onClose }: DialogProps) {
     return () => window.removeEventListener('keydown', close);
   }, [onClose]);
 
-  return (
+  // Se monta en <body> para no heredar estilos de donde se abre (p. ej. los enlaces de la barra lateral).
+  return createPortal(
     <div className="dialog-backdrop" onClick={onClose}>
       <div className="dialog" role="dialog" aria-modal="true" aria-label={title} onClick={(event) => event.stopPropagation()}>
         <header className="dialog-header">
@@ -29,7 +31,8 @@ export function Dialog({ title, children, actions, onClose }: DialogProps) {
         <div className="dialog-body">{children}</div>
         <footer className="actions">{actions}</footer>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 

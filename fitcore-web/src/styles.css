@@ -222,6 +222,39 @@ h3 {
   color: var(--text);
 }
 
+/* Avisos: se ve como un enlace más de la navegación, con el número de pendientes. */
+.nav-button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.nav-button:hover {
+  background: var(--surface-3);
+  color: var(--text);
+}
+
+.nav-count {
+  min-width: 22px;
+  margin-left: auto;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: 0.75rem;
+  font-weight: 800;
+  text-align: center;
+}
+
 .sidebar-user {
   display: flex;
   flex-direction: column;
@@ -539,6 +572,61 @@ input[aria-invalid='true'] {
 
 .history summary {
   cursor: pointer;
+}
+
+.history-table {
+  margin-top: 6px;
+}
+
+.history-table th {
+  padding: 6px 12px 6px 0;
+  font-size: 0.75rem;
+}
+
+.history-table td {
+  padding: 6px 12px 6px 0;
+  vertical-align: top;
+}
+
+/* Fechas y montos en una sola línea; el nombre del trainer es lo que se ajusta. */
+.history-table td:first-child,
+.history-table td:last-child {
+  white-space: nowrap;
+}
+
+/* Datos de la membresía vigente en una fila. */
+.details.details-row {
+  display: grid;
+  grid-template-columns: 1.4fr repeat(3, 1fr);
+  gap: 12px;
+}
+
+@media (max-width: 1100px) {
+  .details.details-row {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.history-table tbody tr {
+  cursor: default;
+}
+
+/* Plan vigente y, debajo, el registro de pago para renovar. */
+.membership-current {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.renew-form {
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+}
+
+.renew-form h3 {
+  margin: 0;
 }
 
 .badge {
@@ -887,6 +975,23 @@ textarea:focus {
 
 .panel-row:hover strong {
   color: var(--accent);
+}
+
+/* Avisos: la fecha queda arriba a la derecha aunque el detalle ocupe dos líneas. */
+.notice-row {
+  align-items: flex-start;
+}
+
+.notice-row > .muted {
+  flex-shrink: 0;
+}
+
+span.notice-row:hover {
+  background: none;
+}
+
+span.notice-row:hover strong {
+  color: inherit;
 }
 
 /* Ingresos: meses sin pagos en gris. */
@@ -1412,7 +1517,8 @@ img.picker-thumb {
     overflow-x: auto;
   }
 
-  .nav a {
+  .nav a,
+  .nav-button {
     white-space: nowrap;
   }
 
@@ -1494,7 +1600,8 @@ img.picker-thumb {
 
 @media (max-width: 600px) {
   /* En el teléfono la navegación muestra solo los íconos; el nombre aparece al pasar el dedo o el mouse. */
-  .nav a span {
+  .nav a span,
+  .nav-button span:not(.nav-count) {
     display: none;
   }
 

@@ -2,6 +2,7 @@ import { NavLink, Outlet } from 'react-router';
 import { useProfile, useSession } from '../lib/session';
 import { Brand } from './Brand';
 import { Icon, type IconName } from './Icon';
+import { NoticesButton } from './NoticesButton';
 
 const ROLE_LABELS = { admin: 'Administrador', trainer: 'Personal trainer', cliente: 'Cliente' } as const;
 
@@ -30,6 +31,7 @@ export function Layout() {
               <span>{label}</span>
             </NavLink>
           ))}
+          <NoticesButton />
         </nav>
         <div className="sidebar-user">
           <NavLink to="/perfil" className="sidebar-profile" title="Mi perfil: editar mis datos y mi clave">

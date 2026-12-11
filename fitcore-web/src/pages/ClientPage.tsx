@@ -1,6 +1,14 @@
 import { EQUIPMENT_LABELS, ZONE_LABELS, type Zone } from '@fitcore/shared/catalog';
 import { normalizeEmail } from '@fitcore/shared/email';
-import { formatLongDate, membershipStatus, PLAN_LABELS, type MembershipPlan } from '@fitcore/shared/membership';
+import {
+  formatLongDate,
+  formatShortDate,
+  PLAN_LABELS,
+  planLastDay,
+  renewalStart,
+  todayInChile,
+  type MembershipPlan,
+} from '@fitcore/shared/membership';
 import { MANUAL_PAYMENT_METHODS, money, PAYMENT_METHOD_LABELS, type PaymentMethod } from '@fitcore/shared/payments';
 import { formatPhone, formatPhoneInput, INVALID_PHONE_MESSAGE, normalizePhone, PHONE_INPUT_MAX_LENGTH } from '@fitcore/shared/phone';
 import { GOAL_LABELS, PLACE_LABELS, type PlanPlace } from '@fitcore/shared/plan';
@@ -325,9 +333,11 @@ export function ClientPage() {
             <h2>Personal trainer</h2>
             <p>{currentAssignment ? <strong>{staffName(currentAssignment.trainer_id)}</strong> : <span className="muted">Sin trainer asignado</span>}</p>
             <History
+              headers={['Trainer', 'Desde', 'Hasta']}
               rows={data.assignments.map((assignment) => [
                 staffName(assignment.trainer_id),
-                `${formatLongDate(assignment.desde)} – ${assignment.hasta ? formatLongDate(assignment.hasta) : 'hoy'}`,
+                formatShortDate(assignment.desde),
+                assignment.hasta ? formatShortDate(assignment.hasta) : 'Actual',
               ])}
             />
             {isAdmin && (
@@ -338,25 +348,27 @@ export function ClientPage() {
                 onDone={reload}
               />
             )}
+          </article>
 
-            <h3>Acompañamiento personal</h3>
+          <article className="card">
+            <h2>Acompañamiento personal</h2>
             {companionship ? (
-              <p>
-                {companionship.tipo === 'incluido' ? 'Incluido (1er mes)' : 'Pagado'} · {staffName(companionship.trainer_id)} · hasta el{' '}
-                {formatLongDate(companionship.termino)}
-              </p>
+              <dl className="details">
+                <Detail
+                  label={companionship.tipo === 'incluido' ? 'Incluido con el alta (1er mes)' : 'Pagado'}
+                  value={`${staffName(companionship.trainer_id)} · ${formatShortDate(companionship.inicio)} al ${formatShortDate(companionship.termino)}`}
+                />
+                {companionBlocks(companionship.id).length > 0 && <Detail label="Horarios en el gimnasio" value={describeBlocks(companionBlocks(companionship.id))} />}
+              </dl>
             ) : (
               <p className="muted">Sin acompañamiento.</p>
             )}
-            {companionship && companionBlocks(companionship.id).length > 0 && (
-              <p className="muted small">En el gimnasio: {describeBlocks(companionBlocks(companionship.id))}</p>
-            )}
             <History
+              headers={['Período', 'Trainer', 'Pago']}
               rows={data.companionships.map((item) => [
-                item.tipo === 'incluido' ? 'Incluido (1er mes)' : 'Pagado',
-                `${formatLongDate(item.inicio)} – ${formatLongDate(item.termino)}`,
-                describeBlocks(companionBlocks(item.id)),
-                item.monto === null ? '' : money.format(item.monto),
+                `${formatShortDate(item.inicio)} – ${formatShortDate(item.termino)}`,
+                staffName(item.trainer_id),
+                item.monto === null ? 'Incluido' : money.format(item.monto),
               ])}
             />
           </article>
@@ -563,10 +575,12 @@ function EvaluationSummary({ evaluations, staffName }: { evaluations: Evaluation
         {latest.notas && <Detail label="Notas" value={latest.notas} wide />}
       </dl>
       <History
+        headers={['Fecha', 'Peso', 'Grasa corporal', 'Evaluó']}
         rows={evaluations.map((evaluation) => [
-          formatLongDate(evaluation.fecha),
+          formatShortDate(evaluation.fecha),
           measure(evaluation.peso_kg, 'kg') ?? '—',
-          measure(evaluation.grasa_pct, '% grasa') ?? '—',
+          measure(evaluation.grasa_pct, '%') ?? '—',
+          staffName(evaluation.evaluado_por),
         ])}
       />
     </>
@@ -583,12 +597,20 @@ function Detail({ label, value, wide }: { label: string; value: string | null; w
   );
 }
 
-function History({ rows }: { rows: string[][] }) {
+/** Historial plegable: una tabla con encabezado, la fila más reciente primero. */
+function History({ headers, rows }: { headers: string[]; rows: string[][] }) {
   if (rows.length < 2) return null;
   return (
     <details className="history">
       <summary className="muted small">Historial ({rows.length})</summary>
-      <table className="table compact">
+      <table className="table compact history-table">
+        <thead>
+          <tr>
+            {headers.map((header) => (
+              <th key={header}>{header}</th>
+            ))}
+          </tr>
+        </thead>
         <tbody>
           {rows.map((cells, index) => (
             <tr key={index}>
@@ -637,29 +659,35 @@ function MembershipCard({ clientId, memberships, request, requestBlocks, staffNa
         )}
       </div>
       {request && (
-        <p className="notice">
-          Pidió renovar desde la app: plan {PLAN_LABELS[request.plan].toLowerCase()}, pago {request.medio === 'transferencia' ? 'por transferencia' : 'en el gimnasio'} (
-          {new Date(request.creada_en).toLocaleDateString('es-CL')})
+        <div className="notice">
+          <strong className="block">Aviso desde la app · {formatShortDate(todayInChile(new Date(request.creada_en)))}</strong>
+          Quiere renovar el plan {PLAN_LABELS[request.plan].toLowerCase()} y pagará {request.medio === 'transferencia' ? 'por transferencia' : 'en el gimnasio'}
           {request.acompanamiento_trainer &&
             `, con acompañamiento de ${staffName(request.acompanamiento_trainer)}${
               requestBlocks.length > 0 ? ` (${describeBlocks(requestBlocks)})` : ' (la reserva de horarios venció)'
             }`}
-          . Se cierra al registrar la renovación.
-        </p>
+          . {editable ? 'Cuando recibas el pago, regístralo abajo.' : 'El administrador registra el pago.'}
+        </div>
       )}
       {current ? (
         <>
-          <p>
-            <MembershipBadge lastDay={current.vence} /> {PLAN_LABELS[current.plan]} · {membershipStatus(current.vence).kind === 'vencida' ? 'venció el' : 'vigente hasta el'}{' '}
-            {formatLongDate(current.vence)}
-            {current.forma_pago && ` · ${PAYMENT_METHOD_LABELS[current.forma_pago].toLowerCase()}`}
+          <p className="membership-current">
+            <MembershipBadge lastDay={current.vence} /> <strong>{PLAN_LABELS[current.plan]}</strong>
           </p>
+          <dl className="details details-row">
+            <Detail label="Período" value={`${formatShortDate(current.inicio)} al ${formatShortDate(current.vence)}`} />
+            <Detail label="Monto" value={money.format(current.monto)} />
+            <Detail label="Forma de pago" value={current.forma_pago ? PAYMENT_METHOD_LABELS[current.forma_pago] : '—'} />
+            <Detail label="Pagado el" value={formatShortDate(todayInChile(new Date(current.registrado_en)))} />
+          </dl>
           <History
+            headers={['Plan', 'Período', 'Forma de pago', 'Monto', 'Pagado el']}
             rows={memberships.map((membership) => [
               PLAN_LABELS[membership.plan],
-              `${formatLongDate(membership.inicio)} – ${formatLongDate(membership.vence)}`,
+              `${formatShortDate(membership.inicio)} – ${formatShortDate(membership.vence)}`,
               membership.forma_pago ? PAYMENT_METHOD_LABELS[membership.forma_pago] : '—',
               money.format(membership.monto),
+              formatShortDate(todayInChile(new Date(membership.registrado_en))),
             ])}
           />
         </>
@@ -678,7 +706,14 @@ function MembershipCard({ clientId, memberships, request, requestBlocks, staffNa
         />
       )}
       {editable && !correcting && (
-        <RenewForm key={request?.id ?? 'sin-solicitud'} clientId={clientId} request={request} withCompanion={requestBlocks.length > 0} onDone={onChanged} />
+        <RenewForm
+          key={request?.id ?? 'sin-solicitud'}
+          clientId={clientId}
+          lastDay={current?.vence ?? null}
+          request={request}
+          withCompanion={requestBlocks.length > 0}
+          onDone={onChanged}
+        />
       )}
     </article>
   );
@@ -773,8 +808,18 @@ function CorrectMembershipForm({
   );
 }
 
-/** Renovación pagada en el gimnasio o por transferencia. Parte con la solicitud de la app, si hay una. */
-function RenewForm({ clientId, request, withCompanion, onDone }: ActionProps & { request?: RenewalRequest; withCompanion: boolean }) {
+interface RenewFormProps extends ActionProps {
+  /** Último día vigente de la membresía actual; define desde cuándo corre la renovación. */
+  lastDay: string | null;
+  request?: RenewalRequest;
+  withCompanion: boolean;
+}
+
+/**
+ * El admin registra el pago de una renovación recibido en el gimnasio o por transferencia. Si el cliente
+ * avisó desde la app, el formulario parte con lo que pidió.
+ */
+function RenewForm({ clientId, lastDay, request, withCompanion, onDone }: RenewFormProps) {
   const [plan, setPlan] = useState<MembershipPlan>(request?.plan ?? 'mensual');
   const [formaPago, setFormaPago] = useState<PaymentMethod>(request?.medio === 'transferencia' ? 'transferencia' : 'efectivo');
   const [monto, setMonto] = useState('');
@@ -809,50 +854,65 @@ function RenewForm({ clientId, request, withCompanion, onDone }: ActionProps & {
       toast.error(errorMessage(error));
       return;
     }
-    toast.success('Renovación registrada.');
+    toast.success('Pago registrado: la membresía quedó renovada.');
     onDone();
   };
 
+  const start = renewalStart(lastDay);
+  const startsLater = start !== todayInChile();
+
   return (
-    <form className="inline-form" onSubmit={(event) => void submit(event)}>
-      <h3>Registrar renovación</h3>
-      <select value={plan} onChange={(event) => setPlan(event.target.value as MembershipPlan)} aria-label="Plan">
-        {PLANS.map((value) => (
-          <option key={value} value={value}>
-            {PLAN_LABELS[value]}
-          </option>
-        ))}
-      </select>
-      <input type="number" min={0} step={1} placeholder="Monto (CLP)" value={monto} onChange={(event) => setMonto(event.target.value)} required aria-label="Monto" />
-      <select value={formaPago} onChange={(event) => setFormaPago(event.target.value as PaymentMethod)} aria-label="Forma de pago">
-        {MANUAL_PAYMENT_METHODS.map((method) => (
-          <option key={method} value={method}>
-            {PAYMENT_METHOD_LABELS[method]}
-          </option>
-        ))}
-      </select>
-      {withCompanion && (
-        <label className="checkbox">
-          <input type="checkbox" checked={includeCompanion} onChange={(event) => setIncludeCompanion(event.target.checked)} />
-          <span>Incluir el acompañamiento que pidió</span>
+    <form className="form-card renew-form" onSubmit={(event) => void submit(event)}>
+      <h3>{request ? 'Registrar el pago de lo que pidió' : 'Registrar pago de renovación'}</h3>
+      <div className="grid-3">
+        <label className="field">
+          <span>Plan</span>
+          <select value={plan} onChange={(event) => setPlan(event.target.value as MembershipPlan)}>
+            {PLANS.map((value) => (
+              <option key={value} value={value}>
+                {PLAN_LABELS[value]}
+              </option>
+            ))}
+          </select>
         </label>
+        <label className="field">
+          <span>Monto (CLP)</span>
+          <input type="number" min={0} step={1} value={monto} onChange={(event) => setMonto(event.target.value)} required />
+        </label>
+        <label className="field">
+          <span>Forma de pago</span>
+          <select value={formaPago} onChange={(event) => setFormaPago(event.target.value as PaymentMethod)}>
+            {MANUAL_PAYMENT_METHODS.map((method) => (
+              <option key={method} value={method}>
+                {PAYMENT_METHOD_LABELS[method]}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+      <p className="muted small">
+        Nuevo período: <strong>{formatShortDate(start)} al {formatShortDate(planLastDay(plan, start))}</strong>
+        {startsLater ? ' · parte al terminar la membresía actual, sin perder días.' : ' · parte hoy.'}
+      </p>
+      {withCompanion && (
+        <div className="grid-3">
+          <label className="checkbox span-2">
+            <input type="checkbox" checked={includeCompanion} onChange={(event) => setIncludeCompanion(event.target.checked)} />
+            <span>Incluir el acompañamiento personal que pidió</span>
+          </label>
+          {includeCompanion && (
+            <label className="field">
+              <span>Monto acompañamiento (CLP)</span>
+              <input type="number" min={0} step={1} value={companionAmount} onChange={(event) => setCompanionAmount(event.target.value)} required />
+            </label>
+          )}
+        </div>
       )}
-      {withCompanion && includeCompanion && (
-        <input
-          type="number"
-          min={0}
-          step={1}
-          placeholder="Monto acompañamiento (CLP)"
-          value={companionAmount}
-          onChange={(event) => setCompanionAmount(event.target.value)}
-          required
-          aria-label="Monto del acompañamiento"
-        />
-      )}
-      <button type="submit" className="button" disabled={sending}>
-        Renovar
-      </button>
-      <p className="muted small">Si aún está vigente, la renovación parte el día siguiente al vencimiento actual.</p>
+      <div className="actions">
+        <button type="submit" className="button" disabled={sending}>
+          {sending ? 'Registrando…' : 'Registrar pago'}
+        </button>
+      </div>
     </form>
   );
 }
