@@ -559,6 +559,11 @@ a.button {
   border-top: 1px solid var(--line);
 }
 
+.row-section .text-button {
+  align-self: flex-start;
+  margin-top: var(--space-2);
+}
+
 .row-detail {
   flex-shrink: 0;
   font-variant-numeric: tabular-nums;
@@ -1398,6 +1403,12 @@ a.button {
 
 .sheet-form .sheet-actions {
   margin-top: var(--space-1);
+}
+
+/* Sobre la hoja, el aviso usa el gris de los controles para no perderse en el fondo. */
+.sheet-banner {
+  margin-top: var(--space-3);
+  background: var(--surface-3);
 }
 
 .sheet-actions {

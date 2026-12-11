@@ -772,7 +772,8 @@ textarea:focus {
 }
 
 @media (max-width: 1100px) {
-  .client-layout {
+  .client-layout,
+  .settings-grid {
     grid-template-columns: 1fr;
   }
 }
@@ -797,6 +798,20 @@ textarea:focus {
 .stat-value {
   font-size: 1.4rem;
   font-weight: 800;
+}
+
+/* Ingresos: subtítulo de cada bloque bajo la tabla principal. */
+.section-heading {
+  margin: 28px 0 12px;
+  font-size: 1.05rem;
+}
+
+/* Ingresos: precios y datos de transferencia, lado a lado. */
+.settings-grid {
+  display: grid;
+  grid-template-columns: minmax(260px, 1fr) minmax(0, 2fr);
+  align-items: start;
+  gap: 16px;
 }
 
 /* Inicio: paneles de pendientes. */

@@ -1,9 +1,11 @@
 import { PLAN_LABELS, todayInChile, type MembershipPlan } from '@fitcore/shared/membership';
+import { MANUAL_PAYMENT_METHODS, PAYMENT_METHOD_LABELS, type PaymentMethod } from '@fitcore/shared/payments';
 import { formatRut, formatRutInput, normalizeRut } from '@fitcore/shared/rut';
 import { useEffect, useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router';
 import { PageHeader } from '../components/PageHeader';
 import { TemporaryPassword } from '../components/TemporaryPassword';
+import { usePlanPrices } from '../lib/prices';
 import { useProfile } from '../lib/session';
 import { errorMessage, invoke, supabase } from '../lib/supabase';
 import { useToast } from '../lib/toast';
@@ -33,6 +35,9 @@ export function NewClientPage() {
   const [plan, setPlan] = useState<MembershipPlan>('mensual');
   const [inicio, setInicio] = useState(todayInChile());
   const [monto, setMonto] = useState('');
+  const [formaPago, setFormaPago] = useState<PaymentMethod>('efectivo');
+  const prices = usePlanPrices();
+  const price = prices[plan];
   const [trainerId, setTrainerId] = useState(profile.rol === 'trainer' ? profile.id : '');
   const [consentimiento, setConsentimiento] = useState(false);
   const [sending, setSending] = useState(false);
@@ -50,6 +55,11 @@ export function NewClientPage() {
       .returns<StaffMember[]>()
       .then(({ data }) => setTrainers(data ?? []));
   }, [profile.rol]);
+
+  // El monto parte con el precio vigente del plan elegido; se puede ajustar (p. ej. un descuento).
+  useEffect(() => {
+    if (price !== undefined) setMonto(String(price));
+  }, [price]);
 
   const normalizedRut = normalizeRut(rut);
   const rutInvalid = rut.trim() !== '' && !normalizedRut;
@@ -71,6 +81,7 @@ export function NewClientPage() {
         plan,
         inicio,
         monto: Number(monto),
+        formaPago,
         trainerId,
         consentimiento,
       });
@@ -124,7 +135,7 @@ export function NewClientPage() {
 
         <fieldset>
           <legend>Membresía</legend>
-          <div className="grid-3">
+          <div className="grid-2">
             <label className="field">
               <span>Plan</span>
               <select value={plan} onChange={(event) => setPlan(event.target.value as MembershipPlan)}>
@@ -142,6 +153,16 @@ export function NewClientPage() {
             <label className="field">
               <span>Monto pagado (CLP)</span>
               <input type="number" min={0} step={1} value={monto} onChange={(event) => setMonto(event.target.value)} required />
+            </label>
+            <label className="field">
+              <span>Forma de pago</span>
+              <select value={formaPago} onChange={(event) => setFormaPago(event.target.value as PaymentMethod)}>
+                {MANUAL_PAYMENT_METHODS.map((method) => (
+                  <option key={method} value={method}>
+                    {PAYMENT_METHOD_LABELS[method]}
+                  </option>
+                ))}
+              </select>
             </label>
           </div>
         </fieldset>

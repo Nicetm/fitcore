@@ -1,5 +1,6 @@
 import type { Equipment, Zone } from '@fitcore/shared/catalog';
 import type { MembershipPlan } from '@fitcore/shared/membership';
+import type { PaymentMethod, RenewalChannel } from '@fitcore/shared/payments';
 import type { Goal, PlanPlace, Weekday } from '@fitcore/shared/plan';
 
 export type Role = 'admin' | 'trainer' | 'cliente';
@@ -39,7 +40,18 @@ export interface Membership {
   inicio: string;
   vence: string;
   monto: number;
+  /** `null` en las membresías registradas antes de guardar la forma de pago. */
+  forma_pago: PaymentMethod | null;
   registrado_en: string;
+}
+
+/** Aviso del cliente desde la app de que renovará pagando fuera de línea. */
+export interface RenewalRequest {
+  id: number;
+  cliente_id: string;
+  plan: MembershipPlan;
+  medio: RenewalChannel;
+  creada_en: string;
 }
 
 export interface Assignment {

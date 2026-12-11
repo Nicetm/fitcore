@@ -27,7 +27,7 @@ interface ProfileScreenProps {
 
 /** Cuenta y preferencias del cliente. El plan, el equipo y las lesiones los define el trainer. */
 export function ProfileScreen({ careZones, preferences, unit, onChange, onUnitChange }: ProfileScreenProps) {
-  const { account, signOut, rename } = useAccount();
+  const { account, signOut, rename, openRenewal } = useAccount();
   const [pending, setPending] = useState<Zone[]>([]);
   const [sending, setSending] = useState<Zone>();
   const [noticeError, setNoticeError] = useState<string>();
@@ -88,6 +88,9 @@ export function ProfileScreen({ careZones, preferences, unit, onChange, onUnitCh
                 <span className="row-section">
                   <span className="item-text">Plan {PLAN_LABELS[membership.plan].toLowerCase()}</span>
                   <span className="muted small">Vigente hasta el {formatLongDate(membership.lastDay)}</span>
+                  <button type="button" className="text-button" onClick={openRenewal}>
+                    Renovar plan
+                  </button>
                 </span>
               )}
             </span>

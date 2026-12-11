@@ -1,5 +1,6 @@
 import { ZONE_LABELS, type Zone } from '@fitcore/shared/catalog';
-import { membershipStatus } from '@fitcore/shared/membership';
+import { membershipStatus, PLAN_LABELS } from '@fitcore/shared/membership';
+import { RENEWAL_CHANNEL_LABELS } from '@fitcore/shared/payments';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { MembershipBadge } from '../components/MembershipBadge';
@@ -7,7 +8,7 @@ import { PageHeader } from '../components/PageHeader';
 import { useProfile } from '../lib/session';
 import { errorMessage, supabase } from '../lib/supabase';
 import { useToast } from '../lib/toast';
-import type { Activity, ClientRow } from '../lib/types';
+import type { Activity, ClientRow, RenewalRequest } from '../lib/types';
 
 /** Días sin entrenar desde los que un alumno aparece como «sin venir». */
 const INACTIVE_DAYS = 7;
@@ -19,22 +20,30 @@ interface Dashboard {
   activity: Map<string, Activity>;
   withPlan: Set<string>;
   notices: { id: number; cliente_id: string; zona: Zone; creado_en: string }[];
+  requests: RenewalRequest[];
 }
 
 async function loadDashboard(): Promise<Dashboard> {
-  const [clients, activity, plans, notices] = await Promise.all([
+  const [clients, activity, plans, notices, requests] = await Promise.all([
     supabase.from('vista_clientes').select('*').eq('activo', true).order('nombre').returns<ClientRow[]>(),
     supabase.from('vista_actividad').select('*').returns<Activity[]>(),
     supabase.from('planes').select('cliente_id').returns<{ cliente_id: string }[]>(),
     supabase.from('avisos_zona').select('id, cliente_id, zona, creado_en').eq('estado', 'pendiente').order('creado_en').returns<Dashboard['notices']>(),
+    supabase
+      .from('solicitudes_renovacion')
+      .select('id, cliente_id, plan, medio, creada_en')
+      .is('atendida_en', null)
+      .order('creada_en')
+      .returns<RenewalRequest[]>(),
   ]);
-  const failed = [clients, activity, plans, notices].find((result) => result.error);
+  const failed = [clients, activity, plans, notices, requests].find((result) => result.error);
   if (failed?.error) throw failed.error;
   return {
     clients: clients.data ?? [],
     activity: new Map((activity.data ?? []).map((row) => [row.cliente_id, row])),
     withPlan: new Set((plans.data ?? []).map((row) => row.cliente_id)),
     notices: notices.data ?? [],
+    requests: requests.data ?? [],
   };
 }
 
@@ -130,6 +139,16 @@ export function DashboardPage() {
       </div>
 
       <div className="dashboard-grid">
+        <Panel
+          title="Solicitudes de renovación"
+          hint="Pidieron renovar desde la app. Al recibir el pago, regístralo en su ficha."
+          empty="No hay solicitudes pendientes."
+          rows={data.requests.map((request) => ({
+            id: request.cliente_id,
+            nombre: name(request.cliente_id),
+            detail: `${PLAN_LABELS[request.plan]} · ${RENEWAL_CHANNEL_LABELS[request.medio]} · ${new Date(request.creada_en).toLocaleDateString('es-CL')}`,
+          }))}
+        />
         <Panel
           title="Membresías"
           hint="Por vencer, vencidas en el último mes o sin membresía: coordina la renovación."

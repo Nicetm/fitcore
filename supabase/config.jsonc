@@ -470,6 +470,10 @@
   "functions": {
     "recuperar-clave": {
       "verify_jwt": false
+    },
+    // Flow avisa el resultado de los pagos sin sesión; el estado se verifica con una consulta firmada a Flow.
+    "flow-notificacion": {
+      "verify_jwt": false
     }
   },
 

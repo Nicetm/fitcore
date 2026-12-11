@@ -1,6 +1,7 @@
 import { EQUIPMENT_LABELS, ZONE_LABELS, type Zone } from '@fitcore/shared/catalog';
 import { normalizeEmail } from '@fitcore/shared/email';
 import { formatLongDate, PLAN_LABELS, type MembershipPlan } from '@fitcore/shared/membership';
+import { MANUAL_PAYMENT_METHODS, money, PAYMENT_METHOD_LABELS, type PaymentMethod } from '@fitcore/shared/payments';
 import { GOAL_LABELS, PLACE_LABELS, type PlanPlace } from '@fitcore/shared/plan';
 import { formatRut, formatRutInput, normalizeRut } from '@fitcore/shared/rut';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
@@ -11,13 +12,24 @@ import { MembershipBadge } from '../components/MembershipBadge';
 import { PageHeader } from '../components/PageHeader';
 import { TemporaryPassword } from '../components/TemporaryPassword';
 import { TrainingHistory } from '../components/TrainingHistory';
+import { usePlanPrices } from '../lib/prices';
 import { useProfile } from '../lib/session';
 import { errorMessage, invoke, supabase } from '../lib/supabase';
 import { useToast } from '../lib/toast';
-import type { Activity, Assignment, ClientDetail, Companionship, Evaluation, Membership, PlanSummary, StaffMember, TrainingSession } from '../lib/types';
+import type {
+  Activity,
+  Assignment,
+  ClientDetail,
+  Companionship,
+  Evaluation,
+  Membership,
+  PlanSummary,
+  RenewalRequest,
+  StaffMember,
+  TrainingSession,
+} from '../lib/types';
 
 const PLANS = Object.keys(PLAN_LABELS) as MembershipPlan[];
-const money = new Intl.NumberFormat('es-CL', { style: 'currency', currency: 'CLP', maximumFractionDigits: 0 });
 
 const PLACES: PlanPlace[] = ['gimnasio', 'casa'];
 /** Sesiones de la app que se muestran en la ficha, las más recientes primero. */
@@ -36,6 +48,8 @@ interface ClientData {
   evaluations: Evaluation[];
   plans: PlanSummary[];
   zoneNotices: ZoneNotice[];
+  /** Solicitud de renovación abierta desde la app. */
+  request?: RenewalRequest;
 }
 
 /** Aviso del cliente desde la app: una zona a cuidar ya no le molesta. */
@@ -46,10 +60,15 @@ interface ZoneNotice {
 }
 
 async function loadClient(id: string): Promise<ClientData> {
-  const [profile, detail, memberships, assignments, companionships, staff, evaluations, plans, zoneNotices, sessions, activity] = await Promise.all([
+  const [profile, detail, memberships, assignments, companionships, staff, evaluations, plans, zoneNotices, sessions, activity, request] = await Promise.all([
     supabase.from('perfiles').select('nombre, activo').eq('id', id).single<{ nombre: string; activo: boolean }>(),
     supabase.from('clientes').select('id, rut, fecha_nacimiento, telefono, correo, consentimiento_en').eq('id', id).single<ClientDetail>(),
-    supabase.from('membresias').select('id, plan, inicio, vence, monto, registrado_en').eq('cliente_id', id).order('vence', { ascending: false }).returns<Membership[]>(),
+    supabase
+      .from('membresias')
+      .select('id, plan, inicio, vence, monto, forma_pago, registrado_en')
+      .eq('cliente_id', id)
+      .order('vence', { ascending: false })
+      .returns<Membership[]>(),
     supabase.from('asignaciones').select('id, trainer_id, desde, hasta').eq('cliente_id', id).order('desde', { ascending: false }).returns<Assignment[]>(),
     supabase.from('acompanamientos').select('id, tipo, inicio, termino, monto').eq('cliente_id', id).order('termino', { ascending: false }).returns<Companionship[]>(),
     supabase.from('perfiles').select('id, nombre, rol, activo').in('rol', ['admin', 'trainer']).returns<StaffMember[]>(),
@@ -64,8 +83,16 @@ async function loadClient(id: string): Promise<ClientData> {
       .limit(RECENT_SESSIONS)
       .returns<TrainingSession[]>(),
     supabase.from('vista_actividad').select('*').eq('cliente_id', id).maybeSingle<Activity>(),
+    supabase
+      .from('solicitudes_renovacion')
+      .select('id, cliente_id, plan, medio, creada_en')
+      .eq('cliente_id', id)
+      .is('atendida_en', null)
+      .maybeSingle<RenewalRequest>(),
   ]);
-  const failed = [profile, detail, memberships, assignments, companionships, staff, evaluations, plans, zoneNotices, sessions, activity].find((result) => result.error);
+  const failed = [profile, detail, memberships, assignments, companionships, staff, evaluations, plans, zoneNotices, sessions, activity, request].find(
+    (result) => result.error,
+  );
   if (failed?.error) throw failed.error;
   return {
     nombre: profile.data!.nombre,
@@ -80,6 +107,7 @@ async function loadClient(id: string): Promise<ClientData> {
     evaluations: evaluations.data ?? [],
     plans: plans.data ?? [],
     zoneNotices: zoneNotices.data ?? [],
+    request: request.data ?? undefined,
   };
 }
 
@@ -231,15 +259,24 @@ export function ClientPage() {
         <aside className="client-column">
           <article className="card">
             <h2>Membresía</h2>
+            {data.request && (
+              <p className="notice">
+                Pidió renovar desde la app: plan {PLAN_LABELS[data.request.plan].toLowerCase()}, pago{' '}
+                {data.request.medio === 'transferencia' ? 'por transferencia' : 'en el gimnasio'} (
+                {new Date(data.request.creada_en).toLocaleDateString('es-CL')}). Se cierra al registrar la renovación.
+              </p>
+            )}
             {current ? (
               <>
                 <p>
                   <MembershipBadge lastDay={current.vence} /> {PLAN_LABELS[current.plan]} · vigente hasta el {formatLongDate(current.vence)}
+                  {current.forma_pago && ` · ${PAYMENT_METHOD_LABELS[current.forma_pago].toLowerCase()}`}
                 </p>
                 <History
                   rows={data.memberships.map((membership) => [
                     PLAN_LABELS[membership.plan],
                     `${formatLongDate(membership.inicio)} – ${formatLongDate(membership.vence)}`,
+                    membership.forma_pago ? PAYMENT_METHOD_LABELS[membership.forma_pago] : '—',
                     money.format(membership.monto),
                   ])}
                 />
@@ -247,7 +284,7 @@ export function ClientPage() {
             ) : (
               <p className="muted">Sin membresía registrada.</p>
             )}
-            {isAdmin && <RenewForm clientId={id} onDone={reload} />}
+            {isAdmin && <RenewForm key={data.request?.id ?? 'sin-solicitud'} clientId={id} request={data.request} onDone={reload} />}
           </article>
 
           <article className="card">
@@ -521,23 +558,31 @@ interface ActionProps {
   onDone: () => void;
 }
 
-function RenewForm({ clientId, onDone }: ActionProps) {
-  const [plan, setPlan] = useState<MembershipPlan>('mensual');
+/** Renovación pagada en el gimnasio o por transferencia. Parte con la solicitud de la app, si hay una. */
+function RenewForm({ clientId, request, onDone }: ActionProps & { request?: RenewalRequest }) {
+  const [plan, setPlan] = useState<MembershipPlan>(request?.plan ?? 'mensual');
+  const [formaPago, setFormaPago] = useState<PaymentMethod>(request?.medio === 'transferencia' ? 'transferencia' : 'efectivo');
   const [monto, setMonto] = useState('');
   const [sending, setSending] = useState(false);
+  const prices = usePlanPrices();
+  const price = prices[plan];
   const toast = useToast();
+
+  // El monto parte con el precio vigente del plan elegido; se puede ajustar (p. ej. un descuento).
+  useEffect(() => {
+    if (price !== undefined) setMonto(String(price));
+  }, [price]);
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     setSending(true);
-    const { error } = await supabase.rpc('renovar_membresia', { p_cliente: clientId, p_plan: plan, p_monto: Number(monto) });
+    const { error } = await supabase.rpc('renovar_membresia', { p_cliente: clientId, p_plan: plan, p_monto: Number(monto), p_forma_pago: formaPago });
     setSending(false);
     if (error) {
       toast.error(errorMessage(error));
       return;
     }
     toast.success('Renovación registrada.');
-    setMonto('');
     onDone();
   };
 
@@ -552,6 +597,13 @@ function RenewForm({ clientId, onDone }: ActionProps) {
         ))}
       </select>
       <input type="number" min={0} step={1} placeholder="Monto (CLP)" value={monto} onChange={(event) => setMonto(event.target.value)} required aria-label="Monto" />
+      <select value={formaPago} onChange={(event) => setFormaPago(event.target.value as PaymentMethod)} aria-label="Forma de pago">
+        {MANUAL_PAYMENT_METHODS.map((method) => (
+          <option key={method} value={method}>
+            {PAYMENT_METHOD_LABELS[method]}
+          </option>
+        ))}
+      </select>
       <button type="submit" className="button" disabled={sending}>
         Renovar
       </button>

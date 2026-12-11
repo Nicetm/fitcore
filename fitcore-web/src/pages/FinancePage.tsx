@@ -1,10 +1,12 @@
 import { PLAN_LABELS, type MembershipPlan } from '@fitcore/shared/membership';
+import { money, PAYMENT_METHOD_LABELS, type PaymentMethod } from '@fitcore/shared/payments';
 import { useEffect, useMemo, useState } from 'react';
 import { PageHeader } from '../components/PageHeader';
+import { PaymentSettings } from '../components/PaymentSettings';
 import { errorMessage, supabase } from '../lib/supabase';
 import { useToast } from '../lib/toast';
 
-const money = new Intl.NumberFormat('es-CL', { style: 'currency', currency: 'CLP', maximumFractionDigits: 0 });
+const PAYMENT_METHODS = Object.keys(PAYMENT_METHOD_LABELS) as PaymentMethod[];
 const monthName = new Intl.DateTimeFormat('es-CL', { month: 'long', timeZone: 'UTC' });
 const PLANS = Object.keys(PLAN_LABELS) as MembershipPlan[];
 
@@ -13,6 +15,8 @@ interface Payment {
   monto: number;
   /** «AAAA-MM-DD» del inicio del período pagado. */
   fecha: string;
+  /** Solo membresías; `null` si se registró antes de guardar la forma de pago. */
+  formaPago: PaymentMethod | null;
 }
 
 interface MonthRow {
@@ -38,7 +42,10 @@ export function FinancePage() {
 
   useEffect(() => {
     Promise.all([
-      supabase.from('membresias').select('plan, monto, inicio').returns<{ plan: MembershipPlan; monto: number; inicio: string }[]>(),
+      supabase
+        .from('membresias')
+        .select('plan, monto, inicio, forma_pago')
+        .returns<{ plan: MembershipPlan; monto: number; inicio: string; forma_pago: PaymentMethod | null }[]>(),
       supabase.from('acompanamientos').select('monto, inicio').eq('tipo', 'pagado').returns<{ monto: number | null; inicio: string }[]>(),
     ]).then(([memberships, companionships]) => {
       const failed = memberships.error ?? companionships.error;
@@ -47,8 +54,8 @@ export function FinancePage() {
         return;
       }
       setPayments([
-        ...(memberships.data ?? []).map((row) => ({ plan: row.plan, monto: row.monto, fecha: row.inicio })),
-        ...(companionships.data ?? []).map((row) => ({ plan: 'acompanamiento' as const, monto: row.monto ?? 0, fecha: row.inicio })),
+        ...(memberships.data ?? []).map((row) => ({ plan: row.plan, monto: row.monto, fecha: row.inicio, formaPago: row.forma_pago })),
+        ...(companionships.data ?? []).map((row) => ({ plan: 'acompanamiento' as const, monto: row.monto ?? 0, fecha: row.inicio, formaPago: null })),
       ]);
     });
   }, [toast]);
@@ -70,6 +77,16 @@ export function FinancePage() {
       row.total += payment.monto;
     }
     return rows;
+  }, [payments, year]);
+
+  /** Membresías del año por forma de pago (los acompañamientos no la registran). */
+  const byMethod = useMemo(() => {
+    const totals = new Map<PaymentMethod, number>();
+    for (const payment of payments ?? []) {
+      if (payment.formaPago === null || Number(payment.fecha.slice(0, 4)) !== year) continue;
+      totals.set(payment.formaPago, (totals.get(payment.formaPago) ?? 0) + payment.monto);
+    }
+    return totals;
   }, [payments, year]);
 
   if (!payments) return <p className="muted">Cargando…</p>;
@@ -139,6 +156,19 @@ export function FinancePage() {
           </tbody>
         </table>
       </div>
+
+      <h2 className="section-heading">Membresías por forma de pago · {year}</h2>
+      <div className="stat-row">
+        {PAYMENT_METHODS.map((method) => (
+          <div key={method} className="stat">
+            <span className="muted small">{PAYMENT_METHOD_LABELS[method]}</span>
+            <strong className="stat-value">{money.format(byMethod.get(method) ?? 0)}</strong>
+          </div>
+        ))}
+      </div>
+
+      <h2 className="section-heading">Precios y datos de pago</h2>
+      <PaymentSettings />
     </section>
   );
 }
