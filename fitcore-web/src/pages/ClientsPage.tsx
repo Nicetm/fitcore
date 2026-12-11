@@ -95,30 +95,32 @@ export function ClientsPage() {
       {clients && visible.length === 0 && <p className="muted">{clients.length === 0 ? 'Aún no hay clientes. Crea el primero.' : 'Ningún cliente coincide.'}</p>}
 
       {visible.length > 0 && (
-        <table className="table">
-          <thead>
-            <tr>
-              <th>Nombre</th>
-              <th>RUT</th>
-              {profile.rol === 'admin' && <th>Trainer</th>}
-              <th>Plan</th>
-              <th>Membresía</th>
-            </tr>
-          </thead>
-          <tbody>
-            {visible.map((client) => (
-              <tr key={client.id} onClick={() => navigate(`/clientes/${client.id}`)}>
-                <td>{client.nombre}</td>
-                <td>{formatRut(client.rut)}</td>
-                {profile.rol === 'admin' && <td>{client.trainer_nombre ?? '—'}</td>}
-                <td>{client.plan ? PLAN_LABELS[client.plan] : '—'}</td>
-                <td>
-                  <MembershipBadge lastDay={client.vence} />
-                </td>
+        <div className="card table-card">
+          <table className="table">
+            <thead>
+              <tr>
+                <th>Nombre</th>
+                <th>RUT</th>
+                {profile.rol === 'admin' && <th>Trainer</th>}
+                <th>Plan</th>
+                <th>Membresía</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {visible.map((client) => (
+                <tr key={client.id} onClick={() => navigate(`/clientes/${client.id}`)}>
+                  <td>{client.nombre}</td>
+                  <td>{formatRut(client.rut)}</td>
+                  {profile.rol === 'admin' && <td>{client.trainer_nombre ?? '—'}</td>}
+                  <td>{client.plan ? PLAN_LABELS[client.plan] : '—'}</td>
+                  <td>
+                    <MembershipBadge lastDay={client.vence} />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
     </section>
   );

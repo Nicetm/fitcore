@@ -391,6 +391,19 @@ input[aria-invalid='true'] {
   background: var(--surface);
 }
 
+/* Listados en tarjeta, como las tablas del editor de planes; la última fila no lleva línea. */
+.table-card {
+  padding: 8px 20px;
+}
+
+.table-card .table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.table-card .table tbody tr:hover {
+  background: var(--surface-2);
+}
+
 .table.compact td {
   padding: 6px 0;
   font-size: 0.85rem;

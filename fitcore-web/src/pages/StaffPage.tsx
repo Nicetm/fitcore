@@ -78,28 +78,30 @@ export function StaffPage() {
       </form>
 
       {staff && (
-        <table className="table">
-          <thead>
-            <tr>
-              <th>Nombre</th>
-              <th>Rol</th>
-              <th>WhatsApp</th>
-              <th>Estado</th>
-            </tr>
-          </thead>
-          <tbody>
-            {staff.map((member) => (
-              <tr key={member.id}>
-                <td>{member.nombre}</td>
-                <td>{ROLE_LABELS[member.rol as StaffRole]}</td>
-                <td>
-                  <PhoneCell member={member} onSaved={reload} />
-                </td>
-                <td>{member.activo ? 'Activo' : 'Inactivo'}</td>
+        <div className="card table-card">
+          <table className="table">
+            <thead>
+              <tr>
+                <th>Nombre</th>
+                <th>Rol</th>
+                <th>WhatsApp</th>
+                <th>Estado</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {staff.map((member) => (
+                <tr key={member.id}>
+                  <td>{member.nombre}</td>
+                  <td>{ROLE_LABELS[member.rol as StaffRole]}</td>
+                  <td>
+                    <PhoneCell member={member} onSaved={reload} />
+                  </td>
+                  <td>{member.activo ? 'Activo' : 'Inactivo'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
 
       {created && (
