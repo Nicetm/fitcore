@@ -36,6 +36,12 @@ const PATHS = {
       <path d="M3.5 20.5c1.3-4.4 4.5-6.4 8.5-6.4s7.2 2 8.5 6.4" />
     </>
   ),
+  lock: (
+    <>
+      <rect x="4.5" y="10.5" width="15" height="10" rx="2.5" />
+      <path d="M8 10.5V7.5a4 4 0 0 1 8 0v3" />
+    </>
+  ),
   play: <path d="M7 4.5v15L19.5 12z" />,
   check: <path d="M3.5 12.5l5.5 5.5L20.5 6.5" />,
   'arrow-up': <path d="M12 20.5v-17M5 10.5l7-7 7 7" />,

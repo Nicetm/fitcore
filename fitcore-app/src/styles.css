@@ -1374,6 +1374,17 @@ a.button {
   margin: var(--space-5) 0 var(--space-2);
 }
 
+.sheet-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  margin-top: var(--space-3);
+}
+
+.sheet-form .sheet-actions {
+  margin-top: var(--space-1);
+}
+
 .sheet-actions {
   display: flex;
   gap: var(--space-3);

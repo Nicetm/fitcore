@@ -1,12 +1,17 @@
 import { formatLongDate } from '@fitcore/shared/membership';
+import { formatPhone, normalizePhone } from '@fitcore/shared/phone';
+import { formatRut } from '@fitcore/shared/rut';
 import { useEffect, useState, type ReactNode } from 'react';
 import { AccountError } from '../account/account';
 import { useAccount } from '../account/AccountGate';
 import { loadPendingZoneNotices, notifyZoneRelief } from '../account/careZones';
+import { loadMyData, type MyData } from '../account/myData';
 import { loadMyTrainer, type MyTrainer } from '../account/trainer';
 import type { Preferences, WeightUnit, Zone } from '../domain/types';
+import { ChangePasswordSheet } from './ChangePasswordSheet';
 import { ContactTrainerSheet } from './ContactTrainerSheet';
 import { Icon } from './Icons';
+import { MyDataSheet } from './MyDataSheet';
 import { ZONE_LABELS } from './labels';
 import { UnitToggle } from './UnitToggle';
 
@@ -29,8 +34,13 @@ export function ProfileScreen({ careZones, preferences, unit, onChange, onUnitCh
   const [trainer, setTrainer] = useState<MyTrainer | undefined | null>(null);
   const [trainerError, setTrainerError] = useState<string>();
   const [writing, setWriting] = useState(false);
+  const [myData, setMyData] = useState<MyData>();
+  const [myDataError, setMyDataError] = useState<string>();
+  const [editing, setEditing] = useState<'datos' | 'clave'>();
+  const [passwordChanged, setPasswordChanged] = useState(false);
 
   useEffect(() => {
+    loadMyData(account.id).then(setMyData, (error: unknown) => setMyDataError(errorText(error)));
     loadPendingZoneNotices(account.id).then(setPending, (error: unknown) => setNoticeError(errorText(error)));
     loadMyTrainer().then(setTrainer, (error: unknown) => setTrainerError(errorText(error)));
   }, [account.id]);
@@ -68,6 +78,48 @@ export function ProfileScreen({ careZones, preferences, unit, onChange, onUnitCh
             Cerrar sesión
           </button>
         </div>
+      </Field>
+
+      <Field title="Mis datos">
+        {myData && (
+          <ul className="row-list">
+            <li className="row-card">
+              <span className="thumb" aria-hidden="true">
+                <Icon name="user" size="md" />
+              </span>
+              <span className="row-main row-stack">
+                <span className="item-text">RUT {formatRut(myData.rut)}</span>
+                <span className="muted small">{myData.birthDate ? `Nacimiento: ${formatLongDate(myData.birthDate)}` : 'Sin fecha de nacimiento'}</span>
+              </span>
+            </li>
+            <li className="row-card">
+              <span className="thumb" aria-hidden="true">
+                <Icon name="mail" size="md" />
+              </span>
+              <span className="row-main row-stack">
+                <span className="item-text">{myData.email ?? 'Sin correo'}</span>
+                <span className="muted small">{myData.phone ? formatPhone(normalizePhone(myData.phone) ?? myData.phone) : 'Sin teléfono'}</span>
+              </span>
+              <button type="button" className="text-button" onClick={() => setEditing('datos')}>
+                Editar
+              </button>
+            </li>
+            <li className="row-card">
+              <span className="thumb" aria-hidden="true">
+                <Icon name="lock" size="md" />
+              </span>
+              <span className="row-main row-stack">
+                <span className="item-text">Clave</span>
+                {passwordChanged && <span className="muted small">Clave actualizada</span>}
+              </span>
+              <button type="button" className="text-button" onClick={() => setEditing('clave')}>
+                Cambiar
+              </button>
+            </li>
+          </ul>
+        )}
+        {myDataError && <p className="account-error">{myDataError}</p>}
+        <p className="muted small">Para corregir tu nombre, RUT o fecha de nacimiento, pídelo en la recepción del gimnasio.</p>
       </Field>
 
       {trainer !== null && (
@@ -137,6 +189,25 @@ export function ProfileScreen({ careZones, preferences, unit, onChange, onUnitCh
       </Field>
 
       {writing && trainer?.phone && <ContactTrainerSheet trainer={{ ...trainer, phone: trainer.phone }} onClose={() => setWriting(false)} />}
+      {editing === 'datos' && myData && (
+        <MyDataSheet
+          data={myData}
+          onSaved={(saved) => {
+            setMyData(saved);
+            setEditing(undefined);
+          }}
+          onClose={() => setEditing(undefined)}
+        />
+      )}
+      {editing === 'clave' && (
+        <ChangePasswordSheet
+          onDone={() => {
+            setPasswordChanged(true);
+            setEditing(undefined);
+          }}
+          onClose={() => setEditing(undefined)}
+        />
+      )}
     </div>
   );
 }
