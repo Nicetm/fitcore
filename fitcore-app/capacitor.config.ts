@@ -11,6 +11,10 @@ const config: CapacitorConfig = {
       initialViewportFitValueHint: 'cover',
       style: 'DARK',
     },
+    /** Con la app abierta el aviso del trainer también se muestra y suena (por defecto Android lo oculta). */
+    PushNotifications: {
+      presentationOptions: ['sound', 'alert', 'list'],
+    },
   },
 };
 

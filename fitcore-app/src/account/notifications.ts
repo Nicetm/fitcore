@@ -6,6 +6,22 @@ import { supabase } from './account';
 const TOKEN_KEY = 'fitcore.pushToken';
 /** Tipo de aviso que envía la función `avisar-plan`. */
 const PLAN_NOTICE = 'plan';
+/** Canal de Android de los avisos del trainer; debe coincidir con `ANDROID_CHANNEL` de `supabase/functions/_shared/fcm.ts`. */
+const TRAINER_CHANNEL = 'avisos-trainer';
+/** Importancia alta: el aviso aparece arriba de la pantalla y suena (con la por defecto solo queda en la bandeja). */
+const IMPORTANCE_HIGH = 4;
+
+/** En Android el canal debe existir antes de que llegue el primer aviso que lo usa. */
+async function createTrainerChannel(): Promise<void> {
+  if (Capacitor.getPlatform() !== 'android') return;
+  await PushNotifications.createChannel({
+    id: TRAINER_CHANNEL,
+    name: 'Avisos de tu trainer',
+    description: 'Cambios en tu plan de entrenamiento',
+    importance: IMPORTANCE_HIGH,
+    vibration: true,
+  });
+}
 
 async function saveToken(token: string): Promise<void> {
   const { error } = await supabase.rpc('registrar_dispositivo', { p_token: token, p_plataforma: Capacitor.getPlatform() });
@@ -19,7 +35,9 @@ async function saveToken(token: string): Promise<void> {
 async function requestAndRegister(): Promise<void> {
   let { receive } = await PushNotifications.checkPermissions();
   if (receive === 'prompt' || receive === 'prompt-with-rationale') ({ receive } = await PushNotifications.requestPermissions());
-  if (receive === 'granted') await PushNotifications.register();
+  if (receive !== 'granted') return;
+  await createTrainerChannel();
+  await PushNotifications.register();
 }
 
 /**

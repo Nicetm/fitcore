@@ -102,6 +102,7 @@ function comparable(setup: TrainingSetup, place: PlanPlace): ComparableRoutine[]
       sets: item.sets,
       repsMin: item.exercise.target.min,
       repsMax: item.exercise.target.max,
+      restSeconds: item.exercise.restSeconds,
       loadKg: item.loadKg,
     })),
   }));

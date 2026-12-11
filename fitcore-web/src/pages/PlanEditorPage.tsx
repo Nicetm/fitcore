@@ -53,6 +53,7 @@ function comparable(routines: PlanRoutineRow[]): ComparableRoutine[] {
       sets: item.series,
       repsMin: item.reps_min,
       repsMax: item.reps_max,
+      restSeconds: item.descanso_seg,
       loadKg: item.carga_kg,
     })),
   }));

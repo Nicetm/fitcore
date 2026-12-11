@@ -9,6 +9,7 @@ export interface ComparableExercise {
   sets: number;
   repsMin: number;
   repsMax: number;
+  restSeconds: number;
   loadKg: number | null;
 }
 
@@ -39,6 +40,7 @@ function describeDifferences(before: ComparableExercise, after: ComparableExerci
   if ((before.loadKg ?? null) !== (after.loadKg ?? null) && after.loadKg !== null) {
     details.push(`${number.format(after.loadKg)} kg${before.loadKg === null ? '' : ` (antes ${number.format(before.loadKg)} kg)`}`);
   }
+  if (before.restSeconds !== after.restSeconds) details.push(`descanso ${after.restSeconds} s (antes ${before.restSeconds} s)`);
   return details;
 }
 

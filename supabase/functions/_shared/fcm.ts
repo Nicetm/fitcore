@@ -25,6 +25,8 @@ export interface SendResult {
 const TOKEN_URL = 'https://oauth2.googleapis.com/token';
 const SCOPE = 'https://www.googleapis.com/auth/firebase.messaging';
 const TOKEN_LIFETIME_SECONDS = 3600;
+/** Canal de importancia alta que crea la app (`fitcore-app/src/account/notifications.ts`). */
+const ANDROID_CHANNEL = 'avisos-trainer';
 
 function serviceAccount(): ServiceAccount {
   const raw = Deno.env.get('FIREBASE_SERVICE_ACCOUNT');
@@ -86,7 +88,7 @@ export async function sendPush(tokens: string[], message: PushMessage): Promise<
             token,
             notification: { title: message.title, body: message.body },
             data: message.data,
-            android: { priority: 'high' },
+            android: { priority: 'high', notification: { channel_id: ANDROID_CHANNEL } },
             apns: { payload: { aps: { sound: 'default' } } },
           },
         }),

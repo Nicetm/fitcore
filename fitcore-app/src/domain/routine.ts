@@ -218,14 +218,28 @@ export function buildReplacement(
   return toSessionExercise(planExercise({ slotId, exercise, sets: setCount, loadKg: null, since: 0 }, history, { lowEnergy: false, pains }), createId);
 }
 
+/** Con series hechas solo se toma el descanso nuevo: cambiar series, reps o carga a mitad de sesión confundiría lo ya registrado. */
+function applyRestTimes(session: Session, routine: PlanRoutine): Session {
+  const plannedBySlot = new Map(routine.exercises.map((item) => [String(item.id), item.exercise]));
+  let changed = false;
+  const exercises = session.exercises.map((item) => {
+    const planned = plannedBySlot.get(item.slotId);
+    if (!planned || planned.id !== item.exercise.id || planned.restSeconds === item.exercise.restSeconds) return item;
+    changed = true;
+    return { ...item, exercise: { ...item.exercise, restSeconds: planned.restSeconds } };
+  });
+  return changed ? { ...session, exercises } : session;
+}
+
 /**
  * Si el trainer cambia el plan con una sesión abierta pero sin series hechas, la sesión se vuelve
- * a armar con lo nuevo (mismo inicio, energía, molestias y ejercicios saltados). Con series hechas queda igual.
+ * a armar con lo nuevo (mismo inicio, energía, molestias y ejercicios saltados). Con series hechas
+ * solo se actualiza el descanso.
  */
-export function refreshUnstartedSession(session: Session, setup: TrainingSetup, history: Session[], createId: () => string): Session {
-  if (session.exercises.some((item) => item.sets.some((set) => set.done))) return session;
+export function refreshSession(session: Session, setup: TrainingSetup, history: Session[], createId: () => string): Session {
   const routine = findRoutine(setup, session.placeId, session.workoutId);
   if (!routine) return session;
+  if (session.exercises.some((item) => item.sets.some((set) => set.done))) return applyRestTimes(session, routine);
 
   const dayCheck: DayCheck = { energy: session.lowEnergy ? 'low' : 'normal', pains: session.pains };
   const plan = planRoutine(routine, session.placeId, setup, history, dayCheck);
