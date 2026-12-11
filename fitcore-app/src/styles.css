@@ -72,7 +72,21 @@
 
 body {
   min-height: 100dvh;
-  background: var(--bg);
+}
+
+/*
+ * Fondo: la misma foto de gimnasio que la web, apenas visible bajo el negro (foto de Unsplash,
+ * licencia Unsplash). Va incluida en la app para verse sin conexión. Las tarjetas tienen fondo propio.
+ */
+body::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background:
+    linear-gradient(rgb(8 8 8 / 90%), rgb(8 8 8 / 90%)),
+    url('/fondo-gimnasio.jpg') center / cover no-repeat;
+  filter: grayscale(1);
 }
 
 /* Franja fija bajo la barra de estado: al desplazar, el contenido no pasa por detrás de la hora. */
