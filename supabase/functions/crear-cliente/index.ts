@@ -6,6 +6,7 @@
 import { withSupabase } from 'npm:@supabase/server@1';
 import { normalizeEmail } from '../../../packages/shared/src/email.ts';
 import { MANUAL_PAYMENT_METHODS, type PaymentMethod } from '../../../packages/shared/src/payments.ts';
+import { INVALID_PHONE_MESSAGE, normalizePhone } from '../../../packages/shared/src/phone.ts';
 import { normalizeRut, rutLoginEmail } from '../../../packages/shared/src/rut.ts';
 import { errorResponse, fromPostgres, HttpError, json, readJson, requireText } from '../_shared/http.ts';
 import { temporaryPassword } from '../_shared/password.ts';
@@ -49,6 +50,9 @@ export default {
       const nombre = requireText(body.nombre, 'el nombre');
       const correo = normalizeEmail(requireText(body.correo, 'el correo'));
       if (!correo) throw new HttpError(400, 'Correo inválido.');
+      const telefonoIngresado = optionalText(body.telefono);
+      const telefono = telefonoIngresado === null ? null : normalizePhone(telefonoIngresado);
+      if (telefono === undefined) throw new HttpError(400, INVALID_PHONE_MESSAGE);
       if (!PLANS.includes(body.plan as (typeof PLANS)[number])) throw new HttpError(400, 'Plan de membresía inválido.');
       const fechaNacimiento = optionalDate(body.fechaNacimiento, 'Fecha de nacimiento');
       const inicio = optionalDate(body.inicio, 'Fecha de inicio');
@@ -79,7 +83,7 @@ export default {
         p_rut: rut,
         p_nombre: nombre,
         p_fecha_nacimiento: fechaNacimiento,
-        p_telefono: optionalText(body.telefono),
+        p_telefono: telefono,
         p_correo: correo,
         p_plan: body.plan,
         p_inicio: inicio,

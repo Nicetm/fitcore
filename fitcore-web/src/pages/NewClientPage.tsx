@@ -1,5 +1,6 @@
 import { PLAN_LABELS, todayInChile, type MembershipPlan } from '@fitcore/shared/membership';
 import { MANUAL_PAYMENT_METHODS, PAYMENT_METHOD_LABELS, type PaymentMethod } from '@fitcore/shared/payments';
+import { formatPhoneInput, INVALID_PHONE_MESSAGE, normalizePhone, PHONE_INPUT_MAX_LENGTH } from '@fitcore/shared/phone';
 import { formatRut, formatRutInput, normalizeRut } from '@fitcore/shared/rut';
 import { useEffect, useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router';
@@ -70,13 +71,18 @@ export function NewClientPage() {
       toast.error('RUT inválido. Revisa el dígito verificador.');
       return;
     }
+    const phone = telefono.trim() === '' ? null : normalizePhone(telefono);
+    if (phone === undefined) {
+      toast.error(INVALID_PHONE_MESSAGE);
+      return;
+    }
     setSending(true);
     try {
       const result = await invoke<Created>('crear-cliente', {
         rut: normalizedRut,
         nombre,
         fechaNacimiento: fechaNacimiento || null,
-        telefono,
+        telefono: phone,
         correo,
         plan,
         inicio,
@@ -123,7 +129,13 @@ export function NewClientPage() {
             </label>
             <label className="field">
               <span>Teléfono</span>
-              <input type="tel" value={telefono} onChange={(event) => setTelefono(event.target.value)} placeholder="+56 9 1234 5678" />
+              <input
+                type="tel"
+                value={telefono}
+                maxLength={PHONE_INPUT_MAX_LENGTH}
+                onChange={(event) => setTelefono(formatPhoneInput(event.target.value))}
+                placeholder="+56 9 1234 5678"
+              />
             </label>
             <label className="field">
               <span>Correo</span>

@@ -2,6 +2,7 @@ import { EQUIPMENT_LABELS, ZONE_LABELS, type Zone } from '@fitcore/shared/catalo
 import { normalizeEmail } from '@fitcore/shared/email';
 import { formatLongDate, PLAN_LABELS, type MembershipPlan } from '@fitcore/shared/membership';
 import { MANUAL_PAYMENT_METHODS, money, PAYMENT_METHOD_LABELS, type PaymentMethod } from '@fitcore/shared/payments';
+import { formatPhone, formatPhoneInput, INVALID_PHONE_MESSAGE, normalizePhone, PHONE_INPUT_MAX_LENGTH } from '@fitcore/shared/phone';
 import { GOAL_LABELS, PLACE_LABELS, type PlanPlace } from '@fitcore/shared/plan';
 import { formatRut, formatRutInput, normalizeRut } from '@fitcore/shared/rut';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
@@ -382,7 +383,7 @@ function ClientDataCard({ name, detail, onSaved }: { name: string; detail: Clien
   const [nombre, setNombre] = useState(name);
   const [fechaNacimiento, setFechaNacimiento] = useState(detail.fecha_nacimiento ?? '');
   const [correo, setCorreo] = useState(detail.correo ?? '');
-  const [telefono, setTelefono] = useState(detail.telefono ?? '');
+  const [telefono, setTelefono] = useState(formatPhoneInput(detail.telefono ?? ''));
   const [saving, setSaving] = useState(false);
   const toast = useToast();
 
@@ -398,6 +399,11 @@ function ClientDataCard({ name, detail, onSaved }: { name: string; detail: Clien
       toast.error('Correo inválido.');
       return;
     }
+    const phone = telefono.trim() === '' ? null : normalizePhone(telefono);
+    if (phone === undefined) {
+      toast.error(INVALID_PHONE_MESSAGE);
+      return;
+    }
     setSaving(true);
     if (normalizedRut !== detail.rut) {
       try {
@@ -410,7 +416,7 @@ function ClientDataCard({ name, detail, onSaved }: { name: string; detail: Clien
     }
     const results = await Promise.all([
       supabase.rpc('actualizar_cliente', { p_cliente: detail.id, p_nombre: nombre, p_fecha_nacimiento: fechaNacimiento || null }),
-      supabase.rpc('actualizar_contacto', { p_cliente: detail.id, p_correo: email, p_telefono: telefono }),
+      supabase.rpc('actualizar_contacto', { p_cliente: detail.id, p_correo: email, p_telefono: phone }),
     ]);
     setSaving(false);
     const failed = results.find((result) => result.error);
@@ -455,7 +461,13 @@ function ClientDataCard({ name, detail, onSaved }: { name: string; detail: Clien
           </label>
           <label className="field">
             <span>Teléfono</span>
-            <input type="tel" value={telefono} onChange={(event) => setTelefono(event.target.value)} placeholder="+56 9 1234 5678" />
+            <input
+              type="tel"
+              value={telefono}
+              maxLength={PHONE_INPUT_MAX_LENGTH}
+              onChange={(event) => setTelefono(formatPhoneInput(event.target.value))}
+              placeholder="+56 9 1234 5678"
+            />
           </label>
           <div className="actions">
             <button type="button" className="button secondary" onClick={() => setEditing(false)}>
@@ -469,7 +481,7 @@ function ClientDataCard({ name, detail, onSaved }: { name: string; detail: Clien
       ) : (
         <dl className="details">
           <Detail label="Fecha de nacimiento" value={detail.fecha_nacimiento && formatLongDate(detail.fecha_nacimiento)} />
-          <Detail label="Teléfono" value={detail.telefono} />
+          <Detail label="Teléfono" value={detail.telefono && formatPhone(detail.telefono)} />
           <Detail label="Correo" value={detail.correo} />
           <Detail label="Consentimiento de datos de salud" value={new Date(detail.consentimiento_en).toLocaleDateString('es-CL')} />
         </dl>

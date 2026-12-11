@@ -1,6 +1,6 @@
 import { normalizeEmail } from '@fitcore/shared/email';
 import { todayInChile } from '@fitcore/shared/membership';
-import { formatPhone, normalizePhone } from '@fitcore/shared/phone';
+import { formatPhoneInput, INVALID_PHONE_MESSAGE, normalizePhone, PHONE_INPUT_MAX_LENGTH } from '@fitcore/shared/phone';
 import { formatRut, formatRutInput, normalizeRut } from '@fitcore/shared/rut';
 import { useState, type FormEvent } from 'react';
 import { AccountError } from '../account/account';
@@ -21,7 +21,7 @@ export function MyDataSheet({ clientId, data, onSaved, onClose }: MyDataSheetPro
   const [rut, setRut] = useState(formatRut(data.rut));
   const [birthDate, setBirthDate] = useState(data.birthDate ?? '');
   const [email, setEmail] = useState(data.email ?? '');
-  const [phone, setPhone] = useState(data.phone ? formatPhone(normalizePhone(data.phone) ?? data.phone) : '');
+  const [phone, setPhone] = useState(formatPhoneInput(data.phone ?? ''));
   const [error, setError] = useState<string>();
   const [saving, setSaving] = useState(false);
   const today = todayInChile();
@@ -49,7 +49,7 @@ export function MyDataSheet({ clientId, data, onSaved, onClose }: MyDataSheetPro
     }
     const normalizedPhone = phone.trim() === '' ? null : normalizePhone(phone);
     if (normalizedPhone === undefined) {
-      setError('Teléfono inválido. Escríbelo como +56 9 1234 5678.');
+      setError(INVALID_PHONE_MESSAGE);
       return;
     }
     const next: MyData = { name: trimmedName, rut: normalizedRut, birthDate: birthDate || null, email: normalizedEmail, phone: normalizedPhone };
@@ -89,7 +89,11 @@ export function MyDataSheet({ clientId, data, onSaved, onClose }: MyDataSheetPro
         </label>
         <label className="account-field">
           <span className="eyebrow">Teléfono</span>
-          <input className="text-field" type="tel" autoComplete="tel" placeholder="+56 9 1234 5678" value={phone} onChange={(event) => setPhone(event.target.value)} />
+          <input className="text-field" type="tel" autoComplete="tel" placeholder="+56 9 1234 5678"
+            maxLength={PHONE_INPUT_MAX_LENGTH}
+            value={phone}
+            onChange={(event) => setPhone(formatPhoneInput(event.target.value))}
+          />
         </label>
         {error && <p className="account-error">{error}</p>}
         <div className="sheet-actions">

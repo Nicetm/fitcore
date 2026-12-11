@@ -1,5 +1,5 @@
 import { passwordProblem } from '@fitcore/shared/password';
-import { formatPhone, normalizePhone } from '@fitcore/shared/phone';
+import { formatPhoneInput, INVALID_PHONE_MESSAGE, normalizePhone, PHONE_INPUT_MAX_LENGTH } from '@fitcore/shared/phone';
 import { useEffect, useState, type FormEvent } from 'react';
 import { PageHeader } from '../components/PageHeader';
 import { useProfile, useSession } from '../lib/session';
@@ -28,7 +28,7 @@ export function ProfilePage() {
       .single<{ telefono: string | null }>()
       .then(({ data, error }) => {
         if (error) toast.error(errorMessage(error));
-        else setTelefono(data.telefono ? formatPhone(data.telefono) : '');
+        else setTelefono(formatPhoneInput(data.telefono ?? ''));
       });
   }, [profile.id, toast]);
 
@@ -36,7 +36,7 @@ export function ProfilePage() {
     event.preventDefault();
     const phone = telefono.trim() === '' ? null : normalizePhone(telefono);
     if (phone === undefined) {
-      toast.error('Teléfono inválido. Usa un celular chileno (9 1234 5678) o un número con código de país (+…).');
+      toast.error(INVALID_PHONE_MESSAGE);
       return;
     }
     setSavingData(true);
@@ -90,7 +90,13 @@ export function ProfilePage() {
           </label>
           <label className="field">
             <span>WhatsApp</span>
-            <input type="tel" value={telefono} onChange={(event) => setTelefono(event.target.value)} placeholder="+56 9 1234 5678" />
+            <input
+              type="tel"
+              value={telefono}
+              maxLength={PHONE_INPUT_MAX_LENGTH}
+              onChange={(event) => setTelefono(formatPhoneInput(event.target.value))}
+              placeholder="+56 9 1234 5678"
+            />
             {profile.rol === 'trainer' && <small className="muted">Tus alumnos te escriben a este número desde la app.</small>}
           </label>
           <label className="field">

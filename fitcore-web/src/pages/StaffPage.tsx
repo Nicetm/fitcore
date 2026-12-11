@@ -1,4 +1,4 @@
-import { formatPhone, normalizePhone } from '@fitcore/shared/phone';
+import { formatPhone, formatPhoneInput, INVALID_PHONE_MESSAGE, normalizePhone, PHONE_INPUT_MAX_LENGTH } from '@fitcore/shared/phone';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { ConfirmDialog } from '../components/Dialog';
 import { PageHeader } from '../components/PageHeader';
@@ -159,7 +159,7 @@ export function StaffPage() {
 /** WhatsApp de la persona: los alumnos de un trainer le escriben a este número desde la app. */
 function PhoneCell({ member, onSaved }: { member: StaffRow; onSaved: () => void }) {
   const [editing, setEditing] = useState(false);
-  const [value, setValue] = useState(member.telefono ? formatPhone(member.telefono) : '');
+  const [value, setValue] = useState(formatPhoneInput(member.telefono ?? ''));
   const [saving, setSaving] = useState(false);
   const toast = useToast();
 
@@ -167,7 +167,7 @@ function PhoneCell({ member, onSaved }: { member: StaffRow; onSaved: () => void 
     event.preventDefault();
     const phone = value.trim() === '' ? null : normalizePhone(value);
     if (phone === undefined) {
-      toast.error('Teléfono inválido. Usa un celular chileno (9 1234 5678) o un número con código de país (+…).');
+      toast.error(INVALID_PHONE_MESSAGE);
       return;
     }
     setSaving(true);
@@ -195,7 +195,15 @@ function PhoneCell({ member, onSaved }: { member: StaffRow; onSaved: () => void 
 
   return (
     <form className="phone-cell" onSubmit={(event) => void save(event)}>
-      <input type="tel" value={value} onChange={(event) => setValue(event.target.value)} placeholder="+56 9 1234 5678" aria-label={`WhatsApp de ${member.nombre}`} autoFocus />
+      <input
+        type="tel"
+        value={value}
+        maxLength={PHONE_INPUT_MAX_LENGTH}
+        onChange={(event) => setValue(formatPhoneInput(event.target.value))}
+        placeholder="+56 9 1234 5678"
+        aria-label={`WhatsApp de ${member.nombre}`}
+        autoFocus
+      />
       <button type="submit" className="link" disabled={saving}>
         Guardar
       </button>
