@@ -1,11 +1,11 @@
-import { formatLongDate } from '@fitcore/shared/membership';
+import { formatLongDate, PLAN_LABELS } from '@fitcore/shared/membership';
 import { formatPhone, normalizePhone } from '@fitcore/shared/phone';
 import { formatRut } from '@fitcore/shared/rut';
 import { useEffect, useState, type ReactNode } from 'react';
 import { AccountError } from '../account/account';
 import { useAccount } from '../account/AccountGate';
 import { loadPendingZoneNotices, notifyZoneRelief } from '../account/careZones';
-import { loadMyData, type MyData } from '../account/myData';
+import { loadMyData, loadMyMembership, type MyData, type MyMembership } from '../account/myData';
 import { loadMyTrainer, type MyTrainer } from '../account/trainer';
 import type { Preferences, WeightUnit, Zone } from '../domain/types';
 import { ActionButton } from './ActionButton';
@@ -36,12 +36,14 @@ export function ProfileScreen({ careZones, preferences, unit, onChange, onUnitCh
   const [trainerError, setTrainerError] = useState<string>();
   const [writing, setWriting] = useState(false);
   const [myData, setMyData] = useState<MyData>();
+  const [membership, setMembership] = useState<MyMembership>();
   const [myDataError, setMyDataError] = useState<string>();
   const [editing, setEditing] = useState<'datos' | 'clave'>();
   const [passwordChanged, setPasswordChanged] = useState(false);
 
   useEffect(() => {
     loadMyData(account.id).then(setMyData, (error: unknown) => setMyDataError(errorText(error)));
+    loadMyMembership(account.id).then(setMembership, (error: unknown) => setMyDataError(errorText(error)));
     loadPendingZoneNotices(account.id).then(setPending, (error: unknown) => setNoticeError(errorText(error)));
     loadMyTrainer().then(setTrainer, (error: unknown) => setTrainerError(errorText(error)));
   }, [account.id]);
@@ -74,14 +76,19 @@ export function ProfileScreen({ careZones, preferences, unit, onChange, onUnitCh
             </span>
             <span className="row-main row-stack">
               <span className="item-text">{account.name}</span>
-              {account.lastDay && <span className="muted small">Plan vigente hasta el {formatLongDate(account.lastDay)}</span>}
               {myData && (
                 <>
-                  <span className="muted small">RUT {formatRut(myData.rut)}</span>
-                  <span className="muted small">{myData.birthDate ? `Nacimiento: ${formatLongDate(myData.birthDate)}` : 'Sin fecha de nacimiento'}</span>
+                  <span className="muted small">{formatRut(myData.rut)}</span>
+                  <span className="muted small">{myData.birthDate ? formatLongDate(myData.birthDate) : 'Sin fecha de nacimiento'}</span>
                   <span className="muted small">{myData.email ?? 'Sin correo'}</span>
                   <span className="muted small">{myData.phone ? formatPhone(normalizePhone(myData.phone) ?? myData.phone) : 'Sin teléfono'}</span>
                 </>
+              )}
+              {membership && (
+                <span className="row-section">
+                  <span className="item-text">Plan {PLAN_LABELS[membership.plan].toLowerCase()}</span>
+                  <span className="muted small">Vigente hasta el {formatLongDate(membership.lastDay)}</span>
+                </span>
               )}
             </span>
             {myData && (

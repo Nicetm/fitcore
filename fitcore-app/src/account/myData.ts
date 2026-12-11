@@ -1,3 +1,4 @@
+import type { MembershipPlan } from '@fitcore/shared/membership';
 import { AccountError, callFunction, supabase } from './account';
 
 export interface MyData {
@@ -6,6 +7,12 @@ export interface MyData {
   birthDate: string | null;
   email: string | null;
   phone: string | null;
+}
+
+/** Membresía contratada más reciente (la que define hasta cuándo puede entrenar). */
+export interface MyMembership {
+  plan: MembershipPlan;
+  lastDay: string;
 }
 
 interface MyDataRow {
@@ -26,6 +33,18 @@ export async function loadMyData(clientId: string): Promise<MyData> {
     .single<MyDataRow>();
   if (error) throw new AccountError('No se pudieron cargar tus datos. Revisa tu conexión.');
   return { name: data.perfiles.nombre, rut: data.rut, birthDate: data.fecha_nacimiento, email: data.correo, phone: data.telefono };
+}
+
+export async function loadMyMembership(clientId: string): Promise<MyMembership | undefined> {
+  const { data, error } = await supabase
+    .from('membresias')
+    .select('plan, vence')
+    .eq('cliente_id', clientId)
+    .order('vence', { ascending: false })
+    .limit(1)
+    .maybeSingle<{ plan: MembershipPlan; vence: string }>();
+  if (error) throw new AccountError('No se pudo cargar tu plan. Revisa tu conexión.');
+  return data ? { plan: data.plan, lastDay: data.vence } : undefined;
 }
 
 /**
