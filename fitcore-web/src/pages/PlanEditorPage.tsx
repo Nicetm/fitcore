@@ -13,6 +13,7 @@ import { comparePlans, summarizeChanges, type ComparableRoutine } from '@fitcore
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { errorMessage, invoke, supabase } from '../lib/supabase';
+import { useToast } from '../lib/toast';
 import type { PlanExerciseRow, PlanRoutineRow } from '../lib/types';
 
 const PLACES: PlanPlace[] = ['gimnasio', 'casa'];
@@ -125,12 +126,11 @@ export function PlanEditorPage() {
   const navigate = useNavigate();
   const [context, setContext] = useState<Context>();
   const [routines, setRoutines] = useState<PlanRoutineRow[]>([]);
-  const [error, setError] = useState<string | null>(null);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [saved, setSaved] = useState(false);
   /** Plan que el cliente conoce: el de al abrir la página o el del último aviso. El aviso describe lo cambiado desde ahí. */
   const [notifiedRoutines, setNotifiedRoutines] = useState<PlanRoutineRow[]>([]);
-  const [notice, setNotice] = useState<string | null>(null);
+  const toast = useToast();
 
   useEffect(() => {
     loadContext(id, place).then(
@@ -139,9 +139,12 @@ export function PlanEditorPage() {
         setRoutines(loaded.routines);
         setNotifiedRoutines(loaded.routines);
       },
-      (caught: unknown) => setError(errorMessage(caught)),
+      (caught: unknown) => {
+        setLoadFailed(true);
+        toast.error(errorMessage(caught));
+      },
     );
-  }, [id, place]);
+  }, [id, place, toast]);
 
   const equipment = place === 'gimnasio' ? ALL_EQUIPMENT : (context?.equipoCasa ?? []);
   const available = useMemo(() => exercisesForEquipment(equipment), [equipment]);
@@ -151,30 +154,16 @@ export function PlanEditorPage() {
     return [...byMuscle];
   }, [available]);
 
-  const markEdited = () => {
-    setSaved(false);
-    setNotice(null);
-  };
-
-  const edit = (next: PlanRoutineRow[]) => {
-    markEdited();
-    setRoutines(next);
-  };
-
-  const updateRoutine = (index: number, change: Partial<PlanRoutineRow>) => {
-    markEdited();
+  const updateRoutine = (index: number, change: Partial<PlanRoutineRow>) =>
     setRoutines((current) => current.map((routine, position) => (position === index ? { ...routine, ...change } : routine)));
-  };
 
   const updateExercise = (routineIndex: number, exerciseIndex: number, change: Partial<PlanExerciseRow>) =>
     updateRoutine(routineIndex, {
       ejercicios: routines[routineIndex].ejercicios.map((item, position) => (position === exerciseIndex ? { ...item, ...change } : item)),
     });
 
-  const addRoutine = () => {
-    markEdited();
+  const addRoutine = () =>
     setRoutines((current) => [...current, { nombre: `Rutina ${ROUTINE_LETTERS[current.length] ?? current.length + 1}`, ejercicios: [] }]);
-  };
 
   /** El plan ya quedó guardado: si el aviso falla se informa eso, no un error de guardado. */
   const notifyClient = async (current: PlanRoutineRow[]) => {
@@ -182,43 +171,40 @@ export function PlanEditorPage() {
     try {
       const delivery = await invoke<{ enviados: number; dispositivos: number }>('avisar-plan', { clienteId: id, lugar: place, resumen });
       setNotifiedRoutines(current);
-      setNotice(deliveryNotice(delivery));
+      toast.success(deliveryNotice(delivery));
     } catch (caught) {
-      setError(`Plan guardado, pero no se pudo avisar al cliente: ${errorMessage(caught)}`);
+      toast.error(`Plan guardado, pero no se pudo avisar al cliente: ${errorMessage(caught)}`);
     }
   };
 
-  /** Con `notify` se avisa al teléfono del cliente; guardar seguido no envía un aviso por cada guardado. */
-  const save = async (notify: boolean) => {
+  /** Guarda el plan y avisa al teléfono del cliente. */
+  const save = async () => {
     const invalid = routines.find((routine) => routine.nombre.trim() === '' || routine.ejercicios.length === 0);
     if (invalid) {
-      setError(invalid.nombre.trim() === '' ? 'Cada rutina necesita un nombre.' : `La rutina «${invalid.nombre}» no tiene ejercicios.`);
+      toast.error(invalid.nombre.trim() === '' ? 'Cada rutina necesita un nombre.' : `La rutina «${invalid.nombre}» no tiene ejercicios.`);
       return;
     }
     const badRange = routines.flatMap((routine) => routine.ejercicios).find((item) => item.reps_max < item.reps_min);
     if (badRange) {
-      setError(`${getExercise(badRange.ejercicio_id)?.name}: el máximo de repeticiones es menor que el mínimo.`);
+      toast.error(`${getExercise(badRange.ejercicio_id)?.name}: el máximo de repeticiones es menor que el mínimo.`);
       return;
     }
     setSaving(true);
-    setError(null);
-    setNotice(null);
     try {
       const { error: saveError } = await supabase.rpc('guardar_plan', { p_cliente: id, p_lugar: place, p_rutinas: routines });
       if (saveError) throw saveError;
       const reloaded = await loadContext(id, place);
       setContext(reloaded);
       setRoutines(reloaded.routines);
-      setSaved(true);
-      if (notify) await notifyClient(reloaded.routines);
+      await notifyClient(reloaded.routines);
     } catch (caught) {
-      setError(errorMessage(caught));
+      toast.error(errorMessage(caught));
     } finally {
       setSaving(false);
     }
   };
 
-  if (error && !context) return <p className="error">{error}</p>;
+  if (loadFailed) return <p className="muted">No se pudo cargar el plan.</p>;
   if (!context) return <p className="muted">Cargando…</p>;
 
   return (
@@ -238,34 +224,28 @@ export function PlanEditorPage() {
           <button type="button" className="button secondary" onClick={() => navigate(`/clientes/${id}`)}>
             Volver
           </button>
-          <button type="button" className="button secondary" disabled={saving} onClick={() => void save(false)}>
-            {saving ? 'Guardando…' : saved ? 'Guardado' : 'Guardar plan'}
-          </button>
-          <button type="button" className="button" disabled={saving} onClick={() => void save(true)}>
-            Guardar y avisar al cliente
+          <button type="button" className="button" disabled={saving} onClick={() => void save()}>
+            {saving ? 'Guardando…' : 'Guardar plan'}
           </button>
         </div>
       </header>
 
-      {notice && <p className="notice">{notice}</p>}
-
       {context.zonas.length > 0 && (
         <p className="notice">Zonas a cuidar: {context.zonas.map((zone) => ZONE_LABELS[zone]).join(', ')}. Los ejercicios que las exigen se marcan en naranjo.</p>
       )}
-      {error && <p className="error">{error}</p>}
 
       {routines.map((routine, routineIndex) => (
         <article key={routine.id ?? `nueva-${routineIndex}`} className="card routine">
           <div className="routine-header">
             <input className="routine-name" value={routine.nombre} onChange={(event) => updateRoutine(routineIndex, { nombre: event.target.value })} aria-label="Nombre de la rutina" />
             <div className="row-actions">
-              <button type="button" className="icon" disabled={routineIndex === 0} onClick={() => edit(move(routines, routineIndex, routineIndex - 1))} aria-label="Subir rutina">
+              <button type="button" className="icon" disabled={routineIndex === 0} onClick={() => setRoutines(move(routines, routineIndex, routineIndex - 1))} aria-label="Subir rutina">
                 ↑
               </button>
-              <button type="button" className="icon" disabled={routineIndex === routines.length - 1} onClick={() => edit(move(routines, routineIndex, routineIndex + 1))} aria-label="Bajar rutina">
+              <button type="button" className="icon" disabled={routineIndex === routines.length - 1} onClick={() => setRoutines(move(routines, routineIndex, routineIndex + 1))} aria-label="Bajar rutina">
                 ↓
               </button>
-              <button type="button" className="link danger" onClick={() => edit(routines.filter((_, position) => position !== routineIndex))}>
+              <button type="button" className="link danger" onClick={() => setRoutines(routines.filter((_, position) => position !== routineIndex))}>
                 Quitar rutina
               </button>
             </div>

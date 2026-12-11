@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { TemporaryPassword } from '../components/TemporaryPassword';
 import { errorMessage, invoke, supabase } from '../lib/supabase';
+import { useToast } from '../lib/toast';
 import type { StaffMember } from '../lib/types';
 
 type StaffRole = 'trainer' | 'admin';
@@ -18,9 +19,9 @@ export function StaffPage() {
   const [nombre, setNombre] = useState('');
   const [correo, setCorreo] = useState('');
   const [rol, setRol] = useState<StaffRole>('trainer');
-  const [error, setError] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
   const [created, setCreated] = useState<Created>();
+  const toast = useToast();
 
   const reload = useCallback(() => {
     supabase
@@ -29,15 +30,14 @@ export function StaffPage() {
       .in('rol', ['admin', 'trainer'])
       .order('nombre')
       .returns<StaffMember[]>()
-      .then(({ data, error: loadError }) => (loadError ? setError(errorMessage(loadError)) : setStaff(data)));
-  }, []);
+      .then(({ data, error: loadError }) => (loadError ? toast.error(errorMessage(loadError)) : setStaff(data)));
+  }, [toast]);
 
   useEffect(reload, [reload]);
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     setSending(true);
-    setError(null);
     try {
       const result = await invoke<Created>('crear-personal', { nombre, correo, rol });
       setCreated(result);
@@ -45,7 +45,7 @@ export function StaffPage() {
       setCorreo('');
       reload();
     } catch (caught) {
-      setError(errorMessage(caught));
+      toast.error(errorMessage(caught));
     } finally {
       setSending(false);
     }
@@ -72,7 +72,6 @@ export function StaffPage() {
           {sending ? 'Creando…' : 'Crear'}
         </button>
       </form>
-      {error && <p className="error">{error}</p>}
 
       {staff && (
         <table className="table">

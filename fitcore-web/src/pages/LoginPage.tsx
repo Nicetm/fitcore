@@ -1,20 +1,24 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { useSession } from '../lib/session';
 import { supabase } from '../lib/supabase';
+import { useToast } from '../lib/toast';
 
 export function LoginPage() {
   const { accessError } = useSession();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [error, setError] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
+  const toast = useToast();
+
+  useEffect(() => {
+    if (accessError) toast.error(accessError);
+  }, [accessError, toast]);
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     setSending(true);
-    setError(null);
     const { error: signInError } = await supabase.auth.signInWithPassword({ email: email.trim().toLowerCase(), password });
-    if (signInError) setError(signInError.code === 'invalid_credentials' ? 'Correo o clave incorrectos.' : 'No se pudo entrar. Intenta de nuevo.');
+    if (signInError) toast.error(signInError.code === 'invalid_credentials' ? 'Correo o clave incorrectos.' : 'No se pudo entrar. Intenta de nuevo.');
     setSending(false);
   };
 
@@ -33,7 +37,6 @@ export function LoginPage() {
           <span>Clave</span>
           <input type="password" autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} required />
         </label>
-        {(error ?? accessError) && <p className="error">{error ?? accessError}</p>}
         <button type="submit" className="button" disabled={sending}>
           {sending ? 'Entrando…' : 'Entrar'}
         </button>

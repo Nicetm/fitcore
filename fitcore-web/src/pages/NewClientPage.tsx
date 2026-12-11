@@ -5,6 +5,7 @@ import { Link, useNavigate } from 'react-router';
 import { TemporaryPassword } from '../components/TemporaryPassword';
 import { useProfile } from '../lib/session';
 import { errorMessage, invoke, supabase } from '../lib/supabase';
+import { useToast } from '../lib/toast';
 import type { StaffMember } from '../lib/types';
 
 const PLANS = Object.keys(PLAN_LABELS) as MembershipPlan[];
@@ -33,8 +34,8 @@ export function NewClientPage() {
   const [monto, setMonto] = useState('');
   const [trainerId, setTrainerId] = useState(profile.rol === 'trainer' ? profile.id : '');
   const [consentimiento, setConsentimiento] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
+  const toast = useToast();
   const [created, setCreated] = useState<Created>();
 
   useEffect(() => {
@@ -55,11 +56,10 @@ export function NewClientPage() {
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     if (!normalizedRut) {
-      setError('RUT inválido. Revisa el dígito verificador.');
+      toast.error('RUT inválido. Revisa el dígito verificador.');
       return;
     }
     setSending(true);
-    setError(null);
     try {
       const result = await invoke<Created>('crear-cliente', {
         rut: normalizedRut,
@@ -75,7 +75,7 @@ export function NewClientPage() {
       });
       setCreated(result);
     } catch (caught) {
-      setError(errorMessage(caught));
+      toast.error(errorMessage(caught));
     } finally {
       setSending(false);
     }
@@ -179,7 +179,6 @@ export function NewClientPage() {
           <span>{CONSENT_TEXT}</span>
         </label>
 
-        {error && <p className="error">{error}</p>}
         <div className="actions">
           <button type="submit" className="button" disabled={sending || !consentimiento}>
             {sending ? 'Creando…' : 'Crear cliente'}

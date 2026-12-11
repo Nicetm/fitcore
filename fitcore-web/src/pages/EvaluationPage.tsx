@@ -5,6 +5,7 @@ import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { useProfile } from '../lib/session';
 import { errorMessage, supabase } from '../lib/supabase';
+import { useToast } from '../lib/toast';
 import type { Evaluation } from '../lib/types';
 
 const GOALS = Object.keys(GOAL_LABELS) as Goal[];
@@ -47,8 +48,8 @@ export function EvaluationPage() {
   const [horas, setHoras] = useState(String(DEFAULT_REEVALUATION_HOURS));
   const [notas, setNotas] = useState('');
   const [nombre, setNombre] = useState('');
-  const [error, setError] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
+  const toast = useToast();
 
   useEffect(() => {
     supabase.from('perfiles').select('nombre').eq('id', id).single<{ nombre: string }>().then(({ data }) => setNombre(data?.nombre ?? ''));
@@ -74,7 +75,6 @@ export function EvaluationPage() {
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     setSending(true);
-    setError(null);
     const numbers = Object.fromEntries(MEASURES.map(([key]) => [key, measures[key] === '' ? null : Number(measures[key].replace(',', '.'))]));
     const { error: insertError } = await supabase.from('evaluaciones').insert({
       cliente_id: id,
@@ -91,9 +91,10 @@ export function EvaluationPage() {
     });
     setSending(false);
     if (insertError) {
-      setError(insertError.code === '23514' ? 'Revisa los valores: alguna medida está fuera de rango.' : errorMessage(insertError));
+      toast.error(insertError.code === '23514' ? 'Revisa los valores: alguna medida está fuera de rango.' : errorMessage(insertError));
       return;
     }
+    toast.success('Evaluación guardada.');
     navigate(`/clientes/${id}`, { replace: true });
   };
 
@@ -192,7 +193,6 @@ export function EvaluationPage() {
           <textarea rows={3} value={notas} onChange={(event) => setNotas(event.target.value)} />
         </label>
 
-        {error && <p className="error">{error}</p>}
         <div className="actions">
           <button type="submit" className="button" disabled={sending}>
             {sending ? 'Guardando…' : 'Guardar evaluación'}

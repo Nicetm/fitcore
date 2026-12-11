@@ -9,6 +9,7 @@ import { MembershipBadge } from '../components/MembershipBadge';
 import { TemporaryPassword } from '../components/TemporaryPassword';
 import { useProfile } from '../lib/session';
 import { errorMessage, invoke, supabase } from '../lib/supabase';
+import { useToast } from '../lib/toast';
 import type { Assignment, ClientDetail, Companionship, Evaluation, Membership, PlanSummary, StaffMember } from '../lib/types';
 
 const PLANS = Object.keys(PLAN_LABELS) as MembershipPlan[];
@@ -66,12 +67,16 @@ export function ClientPage() {
   const { id = '' } = useParams();
   const profile = useProfile();
   const [data, setData] = useState<ClientData>();
-  const [error, setError] = useState<string | null>(null);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [temporaryPassword, setTemporaryPassword] = useState<string>();
+  const toast = useToast();
 
   const reload = useCallback(() => {
-    loadClient(id).then(setData, (caught: unknown) => setError(errorMessage(caught)));
-  }, [id]);
+    loadClient(id).then(setData, (caught: unknown) => {
+      setLoadFailed(true);
+      toast.error(errorMessage(caught));
+    });
+  }, [id, toast]);
 
   useEffect(reload, [reload]);
 
@@ -81,18 +86,21 @@ export function ClientPage() {
       const result = await invoke<{ claveTemporal: string }>('restablecer-clave', { clienteId: id });
       setTemporaryPassword(result.claveTemporal);
     } catch (caught) {
-      setError(errorMessage(caught));
+      toast.error(errorMessage(caught));
     }
   };
 
   const resolveNotice = async (noticeId: number, approve: boolean) => {
     const { error: resolveError } = await supabase.rpc('resolver_aviso_zona', { p_aviso: noticeId, p_aprobar: approve });
-    if (resolveError) setError(errorMessage(resolveError));
-    else reload();
+    if (resolveError) {
+      toast.error(errorMessage(resolveError));
+      return;
+    }
+    toast.success(approve ? 'Zona quitada de las zonas a cuidar.' : 'La zona se mantiene como zona a cuidar.');
+    reload();
   };
 
-  if (error && !data) return <p className="error">{error}</p>;
-  if (!data) return <p className="muted">Cargando…</p>;
+  if (!data) return <p className="muted">{loadFailed ? 'No se pudo cargar el cliente.' : 'Cargando…'}</p>;
 
   const staffName = (staffId: string) => data.staff.find((member) => member.id === staffId)?.nombre ?? '—';
   const current = data.memberships[0];
@@ -113,7 +121,6 @@ export function ClientPage() {
           Restablecer clave
         </button>
       </header>
-      {error && <p className="error">{error}</p>}
 
       {data.zoneNotices.map((notice) => (
         <div key={notice.id} className="notice notice-actions">
@@ -151,7 +158,7 @@ export function ClientPage() {
           ) : (
             <p className="muted">Sin membresía registrada.</p>
           )}
-          {isAdmin && <RenewForm clientId={id} onDone={reload} onError={setError} />}
+          {isAdmin && <RenewForm clientId={id} onDone={reload} />}
         </article>
 
         <article className="card">
@@ -169,7 +176,6 @@ export function ClientPage() {
               trainers={data.staff.filter((member) => member.rol === 'trainer' && member.activo)}
               currentId={currentAssignment?.trainer_id}
               onDone={reload}
-              onError={setError}
             />
           )}
 
@@ -241,24 +247,24 @@ function ContactCard({ detail, onSaved }: { detail: ClientDetail; onSaved: () =>
   const [editing, setEditing] = useState(false);
   const [correo, setCorreo] = useState(detail.correo ?? '');
   const [telefono, setTelefono] = useState(detail.telefono ?? '');
-  const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const toast = useToast();
 
   const save = async (event: FormEvent) => {
     event.preventDefault();
     const email = normalizeEmail(correo);
     if (!email) {
-      setError('Correo inválido.');
+      toast.error('Correo inválido.');
       return;
     }
     setSaving(true);
-    setError(null);
     const { error: saveError } = await supabase.rpc('actualizar_contacto', { p_cliente: detail.id, p_correo: email, p_telefono: telefono });
     setSaving(false);
     if (saveError) {
-      setError(errorMessage(saveError));
+      toast.error(errorMessage(saveError));
       return;
     }
+    toast.success('Contacto guardado.');
     setEditing(false);
     onSaved();
   };
@@ -284,7 +290,6 @@ function ContactCard({ detail, onSaved }: { detail: ClientDetail; onSaved: () =>
             <span>Teléfono</span>
             <input type="tel" value={telefono} onChange={(event) => setTelefono(event.target.value)} placeholder="+56 9 1234 5678" />
           </label>
-          {error && <p className="error">{error}</p>}
           <div className="actions">
             <button type="button" className="button secondary" onClick={() => setEditing(false)}>
               Cancelar
@@ -383,13 +388,13 @@ function History({ rows }: { rows: string[][] }) {
 interface ActionProps {
   clientId: string;
   onDone: () => void;
-  onError: (message: string) => void;
 }
 
-function RenewForm({ clientId, onDone, onError }: ActionProps) {
+function RenewForm({ clientId, onDone }: ActionProps) {
   const [plan, setPlan] = useState<MembershipPlan>('mensual');
   const [monto, setMonto] = useState('');
   const [sending, setSending] = useState(false);
+  const toast = useToast();
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
@@ -397,9 +402,10 @@ function RenewForm({ clientId, onDone, onError }: ActionProps) {
     const { error } = await supabase.rpc('renovar_membresia', { p_cliente: clientId, p_plan: plan, p_monto: Number(monto) });
     setSending(false);
     if (error) {
-      onError(errorMessage(error));
+      toast.error(errorMessage(error));
       return;
     }
+    toast.success('Renovación registrada.');
     setMonto('');
     onDone();
   };
@@ -423,16 +429,18 @@ function RenewForm({ clientId, onDone, onError }: ActionProps) {
   );
 }
 
-function ReassignForm({ clientId, trainers, currentId, onDone, onError }: ActionProps & { trainers: StaffMember[]; currentId?: string }) {
+function ReassignForm({ clientId, trainers, currentId, onDone }: ActionProps & { trainers: StaffMember[]; currentId?: string }) {
   const [trainerId, setTrainerId] = useState(currentId ?? '');
+  const toast = useToast();
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     const { error } = await supabase.rpc('reasignar_trainer', { p_cliente: clientId, p_trainer: trainerId });
     if (error) {
-      onError(errorMessage(error));
+      toast.error(errorMessage(error));
       return;
     }
+    toast.success('Trainer cambiado.');
     onDone();
   };
 

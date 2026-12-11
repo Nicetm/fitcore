@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { useSession } from '../lib/session';
 import { errorMessage, supabase } from '../lib/supabase';
+import { useToast } from '../lib/toast';
 
 const MIN_LENGTH = 8;
 
@@ -9,21 +10,20 @@ export function ChangePasswordPage() {
   const { reloadProfile, signOut } = useSession();
   const [password, setPassword] = useState('');
   const [confirmation, setConfirmation] = useState('');
-  const [error, setError] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
+  const toast = useToast();
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     if (password.length < MIN_LENGTH || !/[a-zA-Z]/.test(password) || !/\d/.test(password)) {
-      setError(`La clave debe tener al menos ${MIN_LENGTH} caracteres, con letras y números.`);
+      toast.error(`La clave debe tener al menos ${MIN_LENGTH} caracteres, con letras y números.`);
       return;
     }
     if (password !== confirmation) {
-      setError('Las claves no coinciden.');
+      toast.error('Las claves no coinciden.');
       return;
     }
     setSending(true);
-    setError(null);
     try {
       const { error: updateError } = await supabase.auth.updateUser({ password });
       if (updateError) throw updateError;
@@ -31,7 +31,7 @@ export function ChangePasswordPage() {
       if (flagError) throw flagError;
       await reloadProfile();
     } catch (caught) {
-      setError(errorMessage(caught));
+      toast.error(errorMessage(caught));
       setSending(false);
     }
   };
@@ -49,7 +49,6 @@ export function ChangePasswordPage() {
           <span>Repite la clave</span>
           <input type="password" autoComplete="new-password" value={confirmation} onChange={(event) => setConfirmation(event.target.value)} required />
         </label>
-        {error && <p className="error">{error}</p>}
         <button type="submit" className="button" disabled={sending}>
           {sending ? 'Guardando…' : 'Guardar clave'}
         </button>

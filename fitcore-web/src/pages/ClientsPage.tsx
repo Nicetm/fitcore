@@ -5,6 +5,7 @@ import { Link, useNavigate } from 'react-router';
 import { MembershipBadge } from '../components/MembershipBadge';
 import { useProfile } from '../lib/session';
 import { errorMessage, supabase } from '../lib/supabase';
+import { useToast } from '../lib/toast';
 import type { ClientRow } from '../lib/types';
 
 type Filter = 'todos' | 'por-vencer' | 'vencida';
@@ -27,9 +28,10 @@ export function ClientsPage() {
   const profile = useProfile();
   const navigate = useNavigate();
   const [clients, setClients] = useState<ClientRow[]>();
-  const [error, setError] = useState<string | null>(null);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<Filter>('todos');
+  const toast = useToast();
 
   useEffect(() => {
     supabase
@@ -37,8 +39,15 @@ export function ClientsPage() {
       .select('*')
       .order('nombre')
       .returns<ClientRow[]>()
-      .then(({ data, error: loadError }) => (loadError ? setError(errorMessage(loadError)) : setClients(data)));
-  }, []);
+      .then(({ data, error: loadError }) => {
+        if (!loadError) {
+          setClients(data);
+          return;
+        }
+        setLoadFailed(true);
+        toast.error(errorMessage(loadError));
+      });
+  }, [toast]);
 
   const visible = useMemo(
     () =>
@@ -82,8 +91,7 @@ export function ClientsPage() {
         </div>
       </div>
 
-      {error && <p className="error">{error}</p>}
-      {!clients && !error && <p className="muted">Cargando…</p>}
+      {!clients && <p className="muted">{loadFailed ? 'No se pudo cargar la lista.' : 'Cargando…'}</p>}
       {clients && visible.length === 0 && <p className="muted">{clients.length === 0 ? 'Aún no hay clientes. Crea el primero.' : 'Ningún cliente coincide.'}</p>}
 
       {visible.length > 0 && (
