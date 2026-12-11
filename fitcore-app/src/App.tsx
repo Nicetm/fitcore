@@ -116,11 +116,11 @@ export function App() {
   const now = useNow(timing ? WORKOUT_TICK_MS : IDLE_TICK_MS);
 
   useEffect(() => {
-    if (session?.rest && now >= session.rest.endsAt) dispatch({ type: 'end-rest' });
+    if (session?.rest && now >= session.rest.endsAt) dispatch({ type: 'end-rest', now: session.rest.endsAt });
   }, [now, session?.rest, dispatch]);
 
   useEffect(() => {
-    if (session?.ratingEndsAt && now >= session.ratingEndsAt) dispatch({ type: 'advance' });
+    if (session?.ratingEndsAt && now >= session.ratingEndsAt) dispatch({ type: 'advance', now: session.ratingEndsAt });
   }, [now, session?.ratingEndsAt, dispatch]);
 
   useEffect(() => {

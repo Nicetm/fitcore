@@ -19,9 +19,9 @@ export type SessionAction =
   | { type: 'start-set-timer'; exerciseIndex: number; setIndex: number; now: number }
   | { type: 'select-exercise'; exerciseIndex: number }
   | { type: 'rate-exercise'; exerciseIndex: number; feedback: Feedback }
-  | { type: 'advance' }
+  | { type: 'advance'; now: number }
   | { type: 'adjust-rest'; seconds: number; now: number }
-  | { type: 'end-rest' }
+  | { type: 'end-rest'; now: number }
   | { type: 'complete-all'; exerciseIndex: number; now: number }
   | { type: 'pause'; now: number }
   | { type: 'resume'; now: number }
@@ -111,11 +111,11 @@ export function sessionReducer(session: Session, action: SessionAction): Session
     case 'rate-exercise':
       return updateExercise(session, action.exerciseIndex, (item) => ({ ...item, feedback: action.feedback }));
     case 'advance':
-      return advance(session);
+      return session.completedExerciseIndex === undefined ? session : startNextSet(advance(session), action.now);
     case 'adjust-rest':
       return adjustRest(session, action.seconds, action.now);
     case 'end-rest':
-      return advance({ ...session, rest: undefined });
+      return startNextSet(advance({ ...session, rest: undefined }), action.now);
     case 'finish': {
       const active = resume(session, action.now);
       return { ...active, rest: undefined, setTimer: undefined, startedSet: undefined, ratingEndsAt: undefined, finishedAt: action.now };
@@ -193,6 +193,18 @@ function advance(session: Session): Session {
     ratingEndsAt: undefined,
     currentExerciseIndex: findNextExerciseIndex(session, session.completedExerciseIndex) ?? session.currentExerciseIndex,
   };
+}
+
+/**
+ * Sesión continua: al terminar el descanso o al pasar al siguiente ejercicio, la serie pendiente parte
+ * sola (las de tiempo con su preparación). Solo la primera serie de la sesión se empieza a mano; para cortar está la pausa.
+ */
+function startNextSet(session: Session, now: number): Session {
+  const exerciseIndex = session.currentExerciseIndex;
+  const item = session.exercises[exerciseIndex];
+  const setIndex = nextPendingSetIndex(item);
+  if (setIndex === -1) return session;
+  return item.exercise.measurement === 'time' ? startSetTimer(session, exerciseIndex, setIndex, now) : startSet(session, exerciseIndex, setIndex, now);
 }
 
 /** Siguiente ejercicio que se mostrará al avanzar, si queda alguno. */
@@ -276,5 +288,5 @@ function startSetTimer(session: Session, exerciseIndex: number, setIndex: number
 function adjustRest(session: Session, seconds: number, now: number): Session {
   if (!session.rest) return session;
   const endsAt = session.rest.endsAt + seconds * 1000;
-  return { ...session, rest: endsAt > now ? { ...session.rest, endsAt } : undefined };
+  return endsAt > now ? { ...session, rest: { ...session.rest, endsAt } } : startNextSet({ ...session, rest: undefined }, now);
 }

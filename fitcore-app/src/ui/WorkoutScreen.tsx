@@ -202,7 +202,7 @@ export function WorkoutScreen(props: WorkoutScreenProps) {
             upcoming={upcomingExercise(session)}
             remainingSeconds={session.ratingEndsAt && Math.max(0, Math.ceil((session.ratingEndsAt - now) / 1000))}
             onRate={(feedback) => dispatch({ type: 'rate-exercise', exerciseIndex, feedback })}
-            onAdvance={() => dispatch({ type: 'advance' })}
+            onAdvance={() => dispatch({ type: 'advance', now: Date.now() })}
           />
         )}
         {!paused && sets.done === sets.total && (
@@ -222,7 +222,7 @@ export function WorkoutScreen(props: WorkoutScreenProps) {
             rest={session.rest}
             now={now}
             onAdjust={(seconds) => dispatch({ type: 'adjust-rest', seconds, now: Date.now() })}
-            onSkip={() => dispatch({ type: 'end-rest' })}
+            onSkip={() => dispatch({ type: 'end-rest', now: Date.now() })}
           />
         )}
       </div>
