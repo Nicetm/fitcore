@@ -4,11 +4,13 @@ import { useSession } from './lib/session';
 import { ChangePasswordPage } from './pages/ChangePasswordPage';
 import { ClientPage } from './pages/ClientPage';
 import { ClientsPage } from './pages/ClientsPage';
+import { DashboardPage } from './pages/DashboardPage';
 import { EvaluationPage } from './pages/EvaluationPage';
-import { PlanEditorPage } from './pages/PlanEditorPage';
-import { ProfilePage } from './pages/ProfilePage';
+import { FinancePage } from './pages/FinancePage';
 import { LoginPage } from './pages/LoginPage';
 import { NewClientPage } from './pages/NewClientPage';
+import { PlanEditorPage } from './pages/PlanEditorPage';
+import { ProfilePage } from './pages/ProfilePage';
 import { StaffPage } from './pages/StaffPage';
 
 export function App() {
@@ -21,7 +23,8 @@ export function App() {
   return (
     <Routes>
       <Route element={<Layout />}>
-        <Route index element={<Navigate to="/clientes" replace />} />
+        <Route index element={<Navigate to="/inicio" replace />} />
+        <Route path="inicio" element={<DashboardPage />} />
         <Route path="clientes" element={<ClientsPage />} />
         <Route path="clientes/nuevo" element={<NewClientPage />} />
         <Route path="clientes/:id" element={<ClientPage />} />
@@ -29,7 +32,8 @@ export function App() {
         <Route path="clientes/:id/plan/:lugar" element={<PlanEditorPage />} />
         <Route path="perfil" element={<ProfilePage />} />
         {profile.rol === 'admin' && <Route path="personal" element={<StaffPage />} />}
-        <Route path="*" element={<Navigate to="/clientes" replace />} />
+        {profile.rol === 'admin' && <Route path="ingresos" element={<FinancePage />} />}
+        <Route path="*" element={<Navigate to="/inicio" replace />} />
       </Route>
     </Routes>
   );

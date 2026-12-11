@@ -11,7 +11,7 @@ const ROLE_LABELS = { admin: 'Administrador', trainer: 'Personal trainer', clien
 /** Datos propios de la persona del personal: nombre, WhatsApp y clave. */
 export function ProfilePage() {
   const profile = useProfile();
-  const { session, reloadProfile } = useSession();
+  const { session, reloadProfile, signOut } = useSession();
   const toast = useToast();
   const [nombre, setNombre] = useState(profile.nombre);
   const [telefono, setTelefono] = useState('');
@@ -71,7 +71,15 @@ export function ProfilePage() {
 
   return (
     <section>
-      <PageHeader title="Mi perfil" subtitle={`${ROLE_LABELS[profile.rol]} · ${session?.user.email ?? ''}`} />
+      <PageHeader
+        title="Mi perfil"
+        subtitle={`${ROLE_LABELS[profile.rol]} · ${session?.user.email ?? ''}`}
+        actions={
+          <button type="button" className="button secondary" onClick={() => void signOut()}>
+            Cerrar sesión
+          </button>
+        }
+      />
 
       <div className="grid-2">
         <form className="card form-card" onSubmit={(event) => void saveData(event)}>

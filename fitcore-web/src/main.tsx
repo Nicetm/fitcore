@@ -1,19 +1,30 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { BrowserRouter } from 'react-router';
+import { createBrowserRouter, RouterProvider } from 'react-router';
 import { App } from './App';
 import { SessionProvider } from './lib/session';
 import { ToastProvider } from './lib/toast';
 import './styles.css';
 
-createRoot(document.getElementById('root')!).render(
-  <StrictMode>
-    <BrowserRouter>
+/**
+ * Router de datos (necesario para avisar de cambios sin guardar antes de salir de una página).
+ * Las rutas se declaran en `App`, que depende de la sesión y del rol.
+ */
+const router = createBrowserRouter([
+  {
+    path: '*',
+    element: (
       <ToastProvider>
         <SessionProvider>
           <App />
         </SessionProvider>
       </ToastProvider>
-    </BrowserRouter>
+    ),
+  },
+]);
+
+createRoot(document.getElementById('root')!).render(
+  <StrictMode>
+    <RouterProvider router={router} />
   </StrictMode>,
 );

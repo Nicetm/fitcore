@@ -1,7 +1,9 @@
 import { formatPhone, normalizePhone } from '@fitcore/shared/phone';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { ConfirmDialog } from '../components/Dialog';
 import { PageHeader } from '../components/PageHeader';
 import { TemporaryPassword } from '../components/TemporaryPassword';
+import { useProfile } from '../lib/session';
 import { errorMessage, invoke, supabase } from '../lib/supabase';
 import { useToast } from '../lib/toast';
 import type { StaffMember } from '../lib/types';
@@ -26,7 +28,21 @@ export function StaffPage() {
   const [rol, setRol] = useState<StaffRole>('trainer');
   const [sending, setSending] = useState(false);
   const [created, setCreated] = useState<Created>();
+  /** Persona a la que se pide activar o desactivar, a la espera de confirmación. */
+  const [changingStatus, setChangingStatus] = useState<StaffRow>();
+  const profile = useProfile();
   const toast = useToast();
+
+  const changeStatus = async (member: StaffRow) => {
+    setChangingStatus(undefined);
+    const { error } = await supabase.rpc('cambiar_estado_persona', { p_persona: member.id, p_activo: !member.activo });
+    if (error) {
+      toast.error(errorMessage(error));
+      return;
+    }
+    toast.success(member.activo ? `${member.nombre} ya no puede entrar a la web.` : `${member.nombre} puede volver a entrar.`);
+    reload();
+  };
 
   const reload = useCallback(() => {
     supabase
@@ -95,12 +111,36 @@ export function StaffPage() {
                   <td>
                     <PhoneCell member={member} onSaved={reload} />
                   </td>
-                  <td>{member.activo ? 'Activo' : 'Inactivo'}</td>
+                  <td>
+                    <span className="phone-cell">
+                      <span className={member.activo ? 'badge ok' : 'badge danger'}>{member.activo ? 'Activo' : 'Desactivado'}</span>
+                      {member.id !== profile.id && (
+                        <button type="button" className={member.activo ? 'link muted-link' : 'link'} onClick={() => setChangingStatus(member)}>
+                          {member.activo ? 'Desactivar' : 'Activar'}
+                        </button>
+                      )}
+                    </span>
+                  </td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
+      )}
+
+      {changingStatus && (
+        <ConfirmDialog
+          title={changingStatus.activo ? 'Desactivar cuenta' : 'Activar cuenta'}
+          message={
+            changingStatus.activo
+              ? `${changingStatus.nombre} no podrá entrar a la web. Si es trainer y tiene alumnos, primero hay que reasignarlos.`
+              : `${changingStatus.nombre} podrá volver a entrar a la web con su clave actual.`
+          }
+          confirmLabel={changingStatus.activo ? 'Desactivar' : 'Activar'}
+          danger={changingStatus.activo}
+          onCancel={() => setChangingStatus(undefined)}
+          onConfirm={() => void changeStatus(changingStatus)}
+        />
       )}
 
       {created && (

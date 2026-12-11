@@ -120,6 +120,7 @@ h3 {
   background: var(--accent);
   color: var(--on-accent);
   font-weight: 700;
+  white-space: nowrap;
   cursor: pointer;
 }
 
@@ -186,6 +187,9 @@ h3 {
 }
 
 .nav a {
+  display: flex;
+  align-items: center;
+  gap: 10px;
   padding: 10px 12px;
   border-radius: 10px;
   color: var(--muted);
@@ -524,6 +528,12 @@ input[aria-invalid='true'] {
   font-weight: 700;
 }
 
+/* Estado junto a un texto (p. ej. «Cuenta desactivada» al lado del RUT). */
+.badge-inline {
+  margin-left: 10px;
+  vertical-align: middle;
+}
+
 .badge.ok {
   background: color-mix(in srgb, var(--ok) 16%, transparent);
   color: var(--ok);
@@ -744,6 +754,143 @@ textarea:focus {
   .client-layout {
     grid-template-columns: 1fr;
   }
+}
+
+/* Cifras resumidas en una fila (actividad del cliente, panel de inicio). */
+.stat-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.stat {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--surface-2);
+}
+
+.stat-value {
+  font-size: 1.4rem;
+  font-weight: 800;
+}
+
+/* Inicio: paneles de pendientes. */
+.dashboard-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+  align-items: start;
+  gap: 16px;
+}
+
+.count-badge {
+  min-width: 28px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: var(--surface-3);
+  color: var(--muted);
+  font-size: 0.85rem;
+  font-weight: 700;
+  text-align: center;
+}
+
+.count-badge.is-on {
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+  color: var(--accent);
+}
+
+.panel-list {
+  display: flex;
+  max-height: 320px;
+  flex-direction: column;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.panel-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 8px;
+  border-top: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.panel-row:hover {
+  background: var(--surface-2);
+}
+
+.panel-row:hover strong {
+  color: var(--accent);
+}
+
+/* Ingresos: meses sin pagos en gris. */
+.finance-table tbody tr {
+  cursor: default;
+}
+
+.finance-table tbody tr:hover {
+  background: none;
+}
+
+.finance-table td:first-child {
+  text-transform: capitalize;
+}
+
+.finance-table tr.is-empty td {
+  color: var(--muted);
+}
+
+/* Sesiones de la app: una fila por sesión, se despliega con sus series. */
+.session-list {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  list-style: none;
+}
+
+.session {
+  border-top: 1px solid var(--border);
+}
+
+.session summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  padding: 12px 0;
+  cursor: pointer;
+  list-style: none;
+}
+
+.session summary::-webkit-details-marker {
+  display: none;
+}
+
+.session summary:hover strong {
+  color: var(--accent);
+}
+
+.session-main {
+  display: flex;
+  flex: 1;
+  min-width: 200px;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.session-table {
+  margin-bottom: 12px;
+}
+
+.session-table td {
+  padding: 6px 12px 6px 0;
+  vertical-align: top;
 }
 
 /* Detalles en columnas (evaluación). */
@@ -1096,6 +1243,153 @@ textarea:focus {
 
 img.picker-thumb {
   background: #ffffff;
+}
+
+/* Copiar de otro plan: rutinas que se van a agregar. */
+.copy-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: var(--surface-2);
+  list-style: none;
+}
+
+/* ---------- Tablet y teléfono ---------- */
+
+@media (max-width: 900px) {
+  /* La barra lateral pasa a ser una barra superior fija. */
+  .layout {
+    grid-template-columns: 1fr;
+  }
+
+  .sidebar {
+    z-index: 15;
+    height: auto;
+    flex-direction: row;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 16px;
+    border-right: 0;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .brand {
+    font-size: 1.05rem;
+  }
+
+  .nav {
+    flex: 1;
+    flex-direction: row;
+    overflow-x: auto;
+  }
+
+  .nav a {
+    white-space: nowrap;
+  }
+
+  .sidebar-user {
+    flex-direction: row;
+    align-items: center;
+    gap: 8px;
+    margin-top: 0;
+  }
+
+  .sidebar-user .link {
+    margin-top: 0;
+    white-space: nowrap;
+  }
+
+  .sidebar-profile {
+    margin: 0;
+  }
+
+  .sidebar-profile > span:not(.avatar) {
+    display: none;
+  }
+
+  .content {
+    padding: 20px 16px;
+  }
+
+  .page-header {
+    flex-wrap: wrap;
+    align-items: flex-start;
+  }
+
+  .page-header .actions,
+  .notice-actions {
+    flex-wrap: wrap;
+  }
+
+  .grid-3,
+  .grid-4 {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .span-2 {
+    grid-column: auto;
+  }
+
+  .search {
+    width: 100%;
+  }
+
+  /* Tablas anchas: se desplazan de lado en vez de apretar las columnas. */
+  .table-card,
+  .plan-table {
+    display: block;
+    overflow-x: auto;
+  }
+
+  .plan-table,
+  .table-card .table {
+    white-space: nowrap;
+  }
+
+  .routine-header {
+    flex-wrap: wrap;
+  }
+
+  .routine-name {
+    width: 100%;
+  }
+
+  .routine-title {
+    width: 100%;
+  }
+
+  .dashboard-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 600px) {
+  /* En el teléfono la navegación muestra solo los íconos; el nombre aparece al pasar el dedo o el mouse. */
+  .nav a span {
+    display: none;
+  }
+
+  /* Cerrar sesión queda en Mi perfil para no apretar la barra superior. */
+  .sidebar-user .link {
+    display: none;
+  }
+
+  .grid-3,
+  .grid-4 {
+    grid-template-columns: 1fr;
+  }
+
+  .toasts {
+    right: 12px;
+    bottom: 12px;
+    width: calc(100vw - 24px);
+  }
+
+  .dialog-backdrop {
+    padding: 12px;
+  }
 }
 
 /* ---------- Notificaciones ---------- */

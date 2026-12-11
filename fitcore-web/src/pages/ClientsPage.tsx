@@ -108,7 +108,10 @@ export function ClientsPage() {
             <tbody>
               {visible.map((client) => (
                 <tr key={client.id} onClick={() => navigate(`/clientes/${client.id}`)}>
-                  <td>{client.nombre}</td>
+                  <td>
+                    {client.nombre}
+                    {!client.activo && <span className="badge danger badge-inline">Desactivado</span>}
+                  </td>
                   <td>{formatRut(client.rut)}</td>
                   {profile.rol === 'admin' && <td>{client.trainer_nombre ?? '—'}</td>}
                   <td>{client.plan ? PLAN_LABELS[client.plan] : '—'}</td>

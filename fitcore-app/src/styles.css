@@ -21,14 +21,14 @@
   /* Barras fijas (hora, navegación, botón del entrenamiento): dejan ver la foto de fondo, como la web. */
   --bar: rgb(31 31 31 / 80%);
   /* Capa gris sobre la foto de fondo y detrás de las hojas abiertas. */
-  --veil: rgb(31 31 31 / 75%);
+  --veil: rgb(31 31 31 / 82%);
   --surface: #2a2a2a;
   --surface-2: #323232;
   --surface-3: #3a3a3a;
   --line: #383838;
   --accent: #ff7900;
   --text: #ffffff;
-  --muted: #9a9a9a;
+  --muted: #ababab;
   --on-accent: #1f1f1f;
 
   --space-1: 4px;
@@ -132,7 +132,9 @@ strong {
 
 /* ---------- Base ---------- */
 
+/* La sombra bajo el texto hace que se lea sobre la foto de fondo aunque caiga en una zona clara. */
 .screen {
+  text-shadow: 0 1px 3px rgb(0 0 0 / 55%);
   display: flex;
   flex-direction: column;
   gap: var(--section-gap);
@@ -243,6 +245,7 @@ strong {
   border-radius: var(--radius-md);
   font-size: var(--text-md);
   font-weight: var(--weight-bold);
+  text-shadow: none;
 }
 
 .button:disabled {

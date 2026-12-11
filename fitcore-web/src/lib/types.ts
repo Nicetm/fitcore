@@ -78,6 +78,37 @@ export interface Evaluation {
   evaluado_por: string;
 }
 
+/** Sesión terminada que subió la app del cliente (`sesiones_entrenamiento`). */
+export interface TrainingSession {
+  id: string;
+  rutina: string;
+  lugar: PlanPlace;
+  iniciada_en: string;
+  duracion_seg: number;
+  series_hechas: number;
+  series_totales: number;
+  volumen_kg: number;
+  energia_baja: boolean;
+  molestias: { zona: Zone; intensidad: 'mild' | 'strong' }[];
+  ejercicios: {
+    nombre: string;
+    medida: 'load' | 'reps' | 'time';
+    series: { kg: number; valor: number }[];
+    esfuerzo: 'very-easy' | 'easy' | 'moderate' | 'failure' | 'missed' | null;
+    molestia_leve: Zone | null;
+    reemplazo_de: string | null;
+  }[];
+}
+
+/** Fila de `vista_actividad`. */
+export interface Activity {
+  cliente_id: string;
+  ultima_sesion: string | null;
+  sesiones_30_dias: number;
+  horas_reevaluacion: number | null;
+  horas_desde_evaluacion: number;
+}
+
 export interface PlanExerciseRow {
   id?: number;
   ejercicio_id: string;

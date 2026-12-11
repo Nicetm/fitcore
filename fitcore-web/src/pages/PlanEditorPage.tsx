@@ -11,7 +11,8 @@ import { exerciseMediaUrl } from '@fitcore/shared/exerciseMedia';
 import { PLACE_LABELS, WEEKDAY_LABELS, WEEKDAY_SHORT, WEEKDAYS, type PlanPlace, type Weekday } from '@fitcore/shared/plan';
 import { comparePlans, summarizeChanges, type ComparableRoutine } from '@fitcore/shared/planChanges';
 import { useEffect, useMemo, useState } from 'react';
-import { useParams } from 'react-router';
+import { useBlocker, useParams } from 'react-router';
+import { CopyPlanDialog } from '../components/CopyPlanDialog';
 import { ConfirmDialog } from '../components/Dialog';
 import { ExercisePicker } from '../components/ExercisePicker';
 import { Icon } from '../components/Icon';
@@ -141,6 +142,7 @@ export function PlanEditorPage() {
   const [saving, setSaving] = useState(false);
   /** Rutina que se pide quitar, a la espera de confirmación. */
   const [removing, setRemoving] = useState<number>();
+  const [copying, setCopying] = useState(false);
   /** Plan que el cliente conoce: el de al abrir la página o el del último aviso. El aviso describe lo cambiado desde ahí. */
   const [notifiedRoutines, setNotifiedRoutines] = useState<PlanRoutineRow[]>([]);
   const toast = useToast();
@@ -158,6 +160,17 @@ export function PlanEditorPage() {
       },
     );
   }, [id, place, toast]);
+
+  /** Hay cambios sin guardar: se avisa antes de salir de la página o cerrar la pestaña. */
+  const dirty = context !== undefined && JSON.stringify(routines) !== JSON.stringify(context.routines);
+  const blocker = useBlocker(({ currentLocation, nextLocation }) => dirty && !saving && currentLocation.pathname !== nextLocation.pathname);
+
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [dirty]);
 
   const equipment = place === 'gimnasio' ? ALL_EQUIPMENT : (context?.equipoCasa ?? []);
   const available = useMemo(() => exercisesForEquipment(equipment), [equipment]);
@@ -239,11 +252,41 @@ export function PlanEditorPage() {
           </>
         }
         actions={
-          <button type="button" className="button" disabled={saving} onClick={() => void save()}>
-            {saving ? 'Guardando…' : 'Guardar plan'}
-          </button>
+          <>
+            <button type="button" className="button secondary with-icon" onClick={() => setCopying(true)}>
+              <Icon name="copy" />
+              Copiar de otro plan
+            </button>
+            <button type="button" className="button" disabled={saving || !dirty} onClick={() => void save()}>
+              {saving ? 'Guardando…' : dirty ? 'Guardar plan' : 'Guardado'}
+            </button>
+          </>
         }
       />
+
+      {copying && (
+        <CopyPlanDialog
+          clientId={id}
+          place={place}
+          onClose={() => setCopying(false)}
+          onCopy={(copied) => {
+            setRoutines((current) => [...current, ...copied]);
+            setCopying(false);
+            toast.success(`Se agregaron ${copied.length} ${copied.length === 1 ? 'rutina' : 'rutinas'}. Revísalas y guarda el plan.`);
+          }}
+        />
+      )}
+
+      {blocker.state === 'blocked' && (
+        <ConfirmDialog
+          title="Cambios sin guardar"
+          message="Si sales ahora se pierden los cambios de este plan."
+          confirmLabel="Salir sin guardar"
+          danger
+          onCancel={() => blocker.reset()}
+          onConfirm={() => blocker.proceed()}
+        />
+      )}
 
       {context.zonas.length > 0 && (
         <p className="notice">Zonas a cuidar: {context.zonas.map((zone) => ZONE_LABELS[zone]).join(', ')}. Los ejercicios que las exigen se marcan en naranjo.</p>

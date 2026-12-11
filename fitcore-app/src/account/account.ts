@@ -64,7 +64,11 @@ export async function loadAccount(): Promise<Account | null> {
   const id = session.user.id;
 
   const [profile, membership] = await Promise.all([
-    supabase.from('perfiles').select('rol, nombre, debe_cambiar_clave').eq('id', id).maybeSingle<{ rol: string; nombre: string; debe_cambiar_clave: boolean }>(),
+    supabase
+      .from('perfiles')
+      .select('rol, nombre, activo, debe_cambiar_clave')
+      .eq('id', id)
+      .maybeSingle<{ rol: string; nombre: string; activo: boolean; debe_cambiar_clave: boolean }>(),
     supabase.from('membresias').select('vence').eq('cliente_id', id).order('vence', { ascending: false }).limit(1).maybeSingle<{ vence: string }>(),
   ]);
 
@@ -78,6 +82,10 @@ export async function loadAccount(): Promise<Account | null> {
   if (profile.data?.rol !== 'cliente') {
     await supabase.auth.signOut();
     throw new AccountError('Esta app es para los clientes del gimnasio. El personal usa la web.');
+  }
+  if (!profile.data.activo) {
+    await supabase.auth.signOut();
+    throw new AccountError('Tu cuenta está desactivada. Consulta en la recepción del gimnasio.');
   }
 
   const lastDay = membership.data?.vence ?? null;

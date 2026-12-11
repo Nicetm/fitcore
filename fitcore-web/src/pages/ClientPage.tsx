@@ -10,19 +10,25 @@ import { Icon } from '../components/Icon';
 import { MembershipBadge } from '../components/MembershipBadge';
 import { PageHeader } from '../components/PageHeader';
 import { TemporaryPassword } from '../components/TemporaryPassword';
+import { TrainingHistory } from '../components/TrainingHistory';
 import { useProfile } from '../lib/session';
 import { errorMessage, invoke, supabase } from '../lib/supabase';
 import { useToast } from '../lib/toast';
-import type { Assignment, ClientDetail, Companionship, Evaluation, Membership, PlanSummary, StaffMember } from '../lib/types';
+import type { Activity, Assignment, ClientDetail, Companionship, Evaluation, Membership, PlanSummary, StaffMember, TrainingSession } from '../lib/types';
 
 const PLANS = Object.keys(PLAN_LABELS) as MembershipPlan[];
 const money = new Intl.NumberFormat('es-CL', { style: 'currency', currency: 'CLP', maximumFractionDigits: 0 });
 
 const PLACES: PlanPlace[] = ['gimnasio', 'casa'];
+/** Sesiones de la app que se muestran en la ficha, las más recientes primero. */
+const RECENT_SESSIONS = 15;
 
 interface ClientData {
   nombre: string;
+  activo: boolean;
   detail: ClientDetail;
+  sessions: TrainingSession[];
+  activity?: Activity;
   memberships: Membership[];
   assignments: Assignment[];
   companionships: Companionship[];
@@ -40,8 +46,8 @@ interface ZoneNotice {
 }
 
 async function loadClient(id: string): Promise<ClientData> {
-  const [profile, detail, memberships, assignments, companionships, staff, evaluations, plans, zoneNotices] = await Promise.all([
-    supabase.from('perfiles').select('nombre').eq('id', id).single<{ nombre: string }>(),
+  const [profile, detail, memberships, assignments, companionships, staff, evaluations, plans, zoneNotices, sessions, activity] = await Promise.all([
+    supabase.from('perfiles').select('nombre, activo').eq('id', id).single<{ nombre: string; activo: boolean }>(),
     supabase.from('clientes').select('id, rut, fecha_nacimiento, telefono, correo, consentimiento_en').eq('id', id).single<ClientDetail>(),
     supabase.from('membresias').select('id, plan, inicio, vence, monto, registrado_en').eq('cliente_id', id).order('vence', { ascending: false }).returns<Membership[]>(),
     supabase.from('asignaciones').select('id, trainer_id, desde, hasta').eq('cliente_id', id).order('desde', { ascending: false }).returns<Assignment[]>(),
@@ -50,12 +56,23 @@ async function loadClient(id: string): Promise<ClientData> {
     supabase.from('evaluaciones').select('*').eq('cliente_id', id).order('fecha', { ascending: false }).order('id', { ascending: false }).returns<Evaluation[]>(),
     supabase.from('planes').select('lugar, actualizado_en, rutinas(id)').eq('cliente_id', id).returns<PlanSummary[]>(),
     supabase.from('avisos_zona').select('id, zona, creado_en').eq('cliente_id', id).eq('estado', 'pendiente').order('creado_en').returns<ZoneNotice[]>(),
+    supabase
+      .from('sesiones_entrenamiento')
+      .select('id, rutina, lugar, iniciada_en, duracion_seg, series_hechas, series_totales, volumen_kg, energia_baja, molestias, ejercicios')
+      .eq('cliente_id', id)
+      .order('iniciada_en', { ascending: false })
+      .limit(RECENT_SESSIONS)
+      .returns<TrainingSession[]>(),
+    supabase.from('vista_actividad').select('*').eq('cliente_id', id).maybeSingle<Activity>(),
   ]);
-  const failed = [profile, detail, memberships, assignments, companionships, staff, evaluations, plans, zoneNotices].find((result) => result.error);
+  const failed = [profile, detail, memberships, assignments, companionships, staff, evaluations, plans, zoneNotices, sessions, activity].find((result) => result.error);
   if (failed?.error) throw failed.error;
   return {
     nombre: profile.data!.nombre,
+    activo: profile.data!.activo,
     detail: detail.data!,
+    sessions: sessions.data ?? [],
+    activity: activity.data ?? undefined,
     memberships: memberships.data ?? [],
     assignments: assignments.data ?? [],
     companionships: companionships.data ?? [],
@@ -73,6 +90,7 @@ export function ClientPage() {
   const [loadFailed, setLoadFailed] = useState(false);
   const [temporaryPassword, setTemporaryPassword] = useState<string>();
   const [confirmingReset, setConfirmingReset] = useState(false);
+  const [confirmingStatus, setConfirmingStatus] = useState(false);
   const toast = useToast();
 
   const reload = useCallback(() => {
@@ -92,6 +110,17 @@ export function ClientPage() {
     } catch (caught) {
       toast.error(errorMessage(caught));
     }
+  };
+
+  const changeStatus = async (active: boolean) => {
+    setConfirmingStatus(false);
+    const { error: statusError } = await supabase.rpc('cambiar_estado_persona', { p_persona: id, p_activo: active });
+    if (statusError) {
+      toast.error(errorMessage(statusError));
+      return;
+    }
+    toast.success(active ? 'Cuenta activada.' : 'Cuenta desactivada.');
+    reload();
   };
 
   const resolveNotice = async (noticeId: number, approve: boolean) => {
@@ -118,13 +147,40 @@ export function ClientPage() {
       <PageHeader
         title={data.nombre}
         back={{ to: '/clientes', label: profile.rol === 'trainer' ? 'Mis alumnos' : 'Clientes' }}
-        subtitle={`RUT ${formatRut(data.detail.rut)}`}
+        subtitle={
+          <>
+            RUT {formatRut(data.detail.rut)}
+            {!data.activo && <span className="badge danger badge-inline">Cuenta desactivada</span>}
+          </>
+        }
         actions={
-          <button type="button" className="button secondary" onClick={() => setConfirmingReset(true)}>
-            Restablecer clave
-          </button>
+          <>
+            {isAdmin && (
+              <button type="button" className="button secondary" onClick={() => setConfirmingStatus(true)}>
+                {data.activo ? 'Desactivar cuenta' : 'Activar cuenta'}
+              </button>
+            )}
+            <button type="button" className="button secondary" onClick={() => setConfirmingReset(true)}>
+              Restablecer clave
+            </button>
+          </>
         }
       />
+
+      {confirmingStatus && (
+        <ConfirmDialog
+          title={data.activo ? 'Desactivar cuenta' : 'Activar cuenta'}
+          message={
+            data.activo
+              ? `${data.nombre} no podrá entrar a la app ni descargar su plan. Su historial se conserva y puedes volver a activarla cuando quieras.`
+              : `${data.nombre} podrá volver a entrar a la app con su clave actual.`
+          }
+          confirmLabel={data.activo ? 'Desactivar' : 'Activar'}
+          danger={data.activo}
+          onCancel={() => setConfirmingStatus(false)}
+          onConfirm={() => void changeStatus(!data.activo)}
+        />
+      )}
 
       {confirmingReset && (
         <ConfirmDialog
@@ -168,6 +224,8 @@ export function ClientPage() {
             </div>
             <EvaluationSummary evaluations={data.evaluations} staffName={staffName} />
           </article>
+
+          <TrainingHistory sessions={data.sessions} activity={data.activity} />
         </div>
 
         <aside className="client-column">
@@ -227,7 +285,7 @@ export function ClientPage() {
             />
           </article>
 
-          <ContactCard detail={data.detail} onSaved={reload} />
+          <ClientDataCard name={data.nombre} detail={data.detail} onSaved={reload} />
         </aside>
       </div>
 
@@ -277,9 +335,14 @@ function PlansCard({ clientId, plans, hasEvaluation }: { clientId: string; plans
   );
 }
 
-/** Datos de contacto. El correo es por donde el cliente recupera su clave desde la app. */
-function ContactCard({ detail, onSaved }: { detail: ClientDetail; onSaved: () => void }) {
+/**
+ * Datos personales y de contacto. El correo es por donde el cliente recupera su clave desde la app.
+ * El RUT no se edita: es su usuario para entrar.
+ */
+function ClientDataCard({ name, detail, onSaved }: { name: string; detail: ClientDetail; onSaved: () => void }) {
   const [editing, setEditing] = useState(false);
+  const [nombre, setNombre] = useState(name);
+  const [fechaNacimiento, setFechaNacimiento] = useState(detail.fecha_nacimiento ?? '');
   const [correo, setCorreo] = useState(detail.correo ?? '');
   const [telefono, setTelefono] = useState(detail.telefono ?? '');
   const [saving, setSaving] = useState(false);
@@ -293,13 +356,17 @@ function ContactCard({ detail, onSaved }: { detail: ClientDetail; onSaved: () =>
       return;
     }
     setSaving(true);
-    const { error: saveError } = await supabase.rpc('actualizar_contacto', { p_cliente: detail.id, p_correo: email, p_telefono: telefono });
+    const results = await Promise.all([
+      supabase.rpc('actualizar_cliente', { p_cliente: detail.id, p_nombre: nombre, p_fecha_nacimiento: fechaNacimiento || null }),
+      supabase.rpc('actualizar_contacto', { p_cliente: detail.id, p_correo: email, p_telefono: telefono }),
+    ]);
     setSaving(false);
-    if (saveError) {
-      toast.error(errorMessage(saveError));
+    const failed = results.find((result) => result.error);
+    if (failed?.error) {
+      toast.error(errorMessage(failed.error));
       return;
     }
-    toast.success('Contacto guardado.');
+    toast.success('Datos del cliente guardados.');
     setEditing(false);
     onSaved();
   };
@@ -307,7 +374,7 @@ function ContactCard({ detail, onSaved }: { detail: ClientDetail; onSaved: () =>
   return (
     <article className="card">
       <div className="card-header">
-        <h2>Contacto</h2>
+        <h2>Datos del cliente</h2>
         {!editing && (
           <button type="button" className="link" onClick={() => setEditing(true)}>
             Editar
@@ -316,7 +383,15 @@ function ContactCard({ detail, onSaved }: { detail: ClientDetail; onSaved: () =>
       </div>
       {!detail.correo && !editing && <p className="notice">Sin correo: el cliente no puede recuperar su clave desde la app.</p>}
       {editing ? (
-        <form onSubmit={(event) => void save(event)}>
+        <form className="form-card" onSubmit={(event) => void save(event)}>
+          <label className="field">
+            <span>Nombre completo</span>
+            <input value={nombre} onChange={(event) => setNombre(event.target.value)} required />
+          </label>
+          <label className="field">
+            <span>Fecha de nacimiento</span>
+            <input type="date" value={fechaNacimiento} onChange={(event) => setFechaNacimiento(event.target.value)} />
+          </label>
           <label className="field">
             <span>Correo</span>
             <input type="email" value={correo} onChange={(event) => setCorreo(event.target.value)} required />

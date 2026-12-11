@@ -1,12 +1,22 @@
 import { NavLink, Outlet } from 'react-router';
 import { useProfile, useSession } from '../lib/session';
-import { Icon } from './Icon';
+import { Icon, type IconName } from './Icon';
 
 const ROLE_LABELS = { admin: 'Administrador', trainer: 'Personal trainer', cliente: 'Cliente' } as const;
 
 export function Layout() {
   const profile = useProfile();
   const { signOut } = useSession();
+  const links: { to: string; icon: IconName; label: string }[] = [
+    { to: '/inicio', icon: 'home', label: 'Inicio' },
+    { to: '/clientes', icon: 'users', label: profile.rol === 'trainer' ? 'Mis alumnos' : 'Clientes' },
+    ...(profile.rol === 'admin'
+      ? [
+          { to: '/personal', icon: 'badge' as const, label: 'Personal' },
+          { to: '/ingresos', icon: 'chart' as const, label: 'Ingresos' },
+        ]
+      : []),
+  ];
 
   return (
     <div className="layout">
@@ -15,8 +25,12 @@ export function Layout() {
           FIT<span className="accent">CORE</span>
         </p>
         <nav className="nav">
-          <NavLink to="/clientes">{profile.rol === 'trainer' ? 'Mis alumnos' : 'Clientes'}</NavLink>
-          {profile.rol === 'admin' && <NavLink to="/personal">Personal</NavLink>}
+          {links.map(({ to, icon, label }) => (
+            <NavLink key={to} to={to} title={label} aria-label={label}>
+              <Icon name={icon} />
+              <span>{label}</span>
+            </NavLink>
+          ))}
         </nav>
         <div className="sidebar-user">
           <NavLink to="/perfil" className="sidebar-profile" title="Mi perfil: editar mis datos y mi clave">

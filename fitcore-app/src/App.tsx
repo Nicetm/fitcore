@@ -2,6 +2,7 @@ import { App as NativeApp } from '@capacitor/app';
 import { useCallback, useEffect, useState } from 'react';
 import { useAccount } from './account/AccountGate';
 import { enablePush } from './account/notifications';
+import { syncSessions } from './account/sessionSync';
 import { loadSetup, type LoadedSetup, type PlanNews } from './account/setup';
 import { constraintsFor, findAlternatives } from './domain/adaptation';
 import { applyPains, mergePain, skipExercise } from './domain/pain';
@@ -108,6 +109,11 @@ export function App() {
   useEffect(() => {
     if (session) saveActiveSession(session).catch(reportStorageError);
   }, [session, reportStorageError]);
+
+  /** El trainer ve en la web lo entrenado: cada sesión archivada se envía (y las pendientes, al abrir la app). */
+  useEffect(() => {
+    if (loaded) void syncSessions(history);
+  }, [loaded, history]);
 
   const dispatch = useCallback((action: SessionAction) => {
     setSession((current) => current && sessionReducer(current, action));
