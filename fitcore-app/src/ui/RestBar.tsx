@@ -21,7 +21,7 @@ export function RestBar({ rest, nextSet, now, onAdjust, onSkip }: RestBarProps) 
     <div className="rest-bar rest-bar-stacked" role="timer">
       <ProgressRing progress={remaining / total} size={46} stroke={5} />
       <div className="rest-text">
-        <span className="eyebrow">Serie {nextSet} comienza en</span>
+        <span className="eyebrow">Descanso · la serie {nextSet} comienza en</span>
         <strong className="rest-clock">{formatClock(remaining)}</strong>
       </div>
       <div className="rest-actions">
