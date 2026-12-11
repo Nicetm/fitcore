@@ -711,14 +711,6 @@ a.button {
   background: var(--accent);
 }
 
-.hero-icon {
-  color: var(--surface-3);
-}
-
-.hero-icon .icon {
-  stroke-width: 2.4;
-}
-
 .hero-meta {
   display: flex;
   align-items: center;

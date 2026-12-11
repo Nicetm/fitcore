@@ -150,9 +150,6 @@ function DoneToday({ sessions, next, unit, now }: DoneTodayProps) {
           <p className="eyebrow">Hoy · {[...new Set(sessions.map((session) => session.name))].join(' · ')}</p>
           <h2 className="hero-title">Entrenamiento listo</h2>
         </div>
-        <span className="hero-icon">
-          <Icon name="check" size="lg" />
-        </span>
       </div>
       <div className="hero-meta">
         <span className="muted small with-icon">
@@ -182,9 +179,6 @@ function RestDay({ next, now }: { next?: Upcoming; now: number }) {
           <p className="eyebrow">Hoy</p>
           <h2 className="hero-title">Día de descanso</h2>
         </div>
-        <span className="hero-icon">
-          <Icon name="calendar" size="lg" />
-        </span>
       </div>
       {next ? <NextVisit upcoming={next} now={now} /> : <p className="next-visit">Tu trainer aún no asigna días a tus rutinas.</p>}
     </section>
@@ -214,9 +208,6 @@ function TodayPlan(props: HomeScreenProps & { plan: Plan }) {
             </p>
             <h2 className="hero-title">{activeSession?.name ?? plan.routine.name}</h2>
           </div>
-          <span className="hero-icon">
-            <Icon name="dumbbell" size="lg" />
-          </span>
         </div>
         <div className="hero-meta">
           <span className="muted small with-icon">
