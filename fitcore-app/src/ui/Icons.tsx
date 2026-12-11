@@ -1,4 +1,5 @@
-import type { ReactNode } from 'react';
+import { exerciseMediaUrl } from '@fitcore/shared/exerciseMedia';
+import { useState, type ReactNode } from 'react';
 
 /**
  * Íconos de la app, todos de línea (sin relleno) y con el mismo trazo: lienzo 24 × 24 y cada dibujo
@@ -114,6 +115,18 @@ export function MuscleIcon({ muscle, size = 'md' }: { muscle: string; size?: Ico
   return (
     <span className="thumb" aria-hidden="true">
       <Icon name={MUSCLE_ICONS[muscle] ?? 'dumbbell'} size={size} />
+    </span>
+  );
+}
+
+/** Miniatura del ejercicio: su animación si existe y carga; si no, el ícono de su grupo muscular. */
+export function ExerciseThumb({ exerciseId, muscle, size = 'md' }: { exerciseId: string; muscle: string; size?: IconSize }) {
+  const url = exerciseMediaUrl(exerciseId);
+  const [failed, setFailed] = useState(false);
+  if (!url || failed) return <MuscleIcon muscle={muscle} size={size} />;
+  return (
+    <span className="thumb thumb-media" aria-hidden="true">
+      <img src={url} alt="" onError={() => setFailed(true)} />
     </span>
   );
 }

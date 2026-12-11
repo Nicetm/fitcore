@@ -8,7 +8,7 @@ import type { PainReport, PlanPlace, Preferences, Session, TrainingSetup, Weight
 import { ActionButton } from './ActionButton';
 import { ExerciseInfoSheet } from './ExerciseInfoSheet';
 import { formatLongDate, formatPrescription, formatVolume, greeting } from './format';
-import { Icon, MuscleIcon } from './Icons';
+import { ExerciseThumb, Icon } from './Icons';
 import { ZONE_LABELS } from './labels';
 import { Logo } from './Logo';
 import { Sheet } from './Sheet';
@@ -180,6 +180,7 @@ function TodayPlan(props: HomeScreenProps & { sessionNumber: number }) {
             ? activeSession.exercises.map(({ exercise, sets }, index) => (
                 <li key={exercise.id}>
                   <ExerciseRow
+                    exerciseId={exercise.id}
                     name={exercise.name}
                     muscle={exercise.muscle}
                     detail={`${sets.filter((set) => set.done).length}/${sets.length} series`}
@@ -190,6 +191,7 @@ function TodayPlan(props: HomeScreenProps & { sessionNumber: number }) {
             : plan.exercises.map((planned) => (
                 <li key={planned.slotId}>
                   <ExerciseRow
+                    exerciseId={planned.exercise.id}
                     name={planned.exercise.name}
                     muscle={planned.exercise.muscle}
                     detail={describePlanned(planned, unit)}
@@ -246,10 +248,18 @@ function TodayPlan(props: HomeScreenProps & { sessionNumber: number }) {
   );
 }
 
-function ExerciseRow({ name, muscle, detail, onClick }: { name: string; muscle: string; detail: string; onClick: () => void }) {
+interface ExerciseRowProps {
+  exerciseId: string;
+  name: string;
+  muscle: string;
+  detail: string;
+  onClick: () => void;
+}
+
+function ExerciseRow({ exerciseId, name, muscle, detail, onClick }: ExerciseRowProps) {
   return (
     <button type="button" className="row-card" onClick={onClick}>
-      <MuscleIcon muscle={muscle} />
+      <ExerciseThumb exerciseId={exerciseId} muscle={muscle} />
       <span className="row-main row-stack">
         <span className="item-text">{name}</span>
         <span className="muted small row-detail">{detail}</span>

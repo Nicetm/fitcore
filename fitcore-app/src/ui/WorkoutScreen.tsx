@@ -5,10 +5,12 @@ import { hasAdjustableLoad } from '../domain/routine';
 import { activeDuration, countSets, nextPendingSetIndex, sessionVolumeKg, startedSetElapsed, upcomingExercise, type SessionAction } from '../domain/session';
 import type { Exercise, PainReport, Session, SessionExercise, SetTimer, WeightUnit } from '../domain/types';
 import { formatClock, formatPrescription, formatVolume, formatWeight } from './format';
+import { exerciseMediaUrl } from '@fitcore/shared/exerciseMedia';
 import { ActionButton } from './ActionButton';
+import { ExerciseDemoSheet } from './ExerciseDemoSheet';
 import { ExerciseDoneCard } from './ExerciseDoneCard';
 import { ExerciseMenu } from './ExerciseMenu';
-import { Icon, MuscleIcon } from './Icons';
+import { ExerciseThumb, Icon } from './Icons';
 import { PROGRESSION_TEXT, ZONE_LABELS } from './labels';
 import { RestBar } from './RestBar';
 import { SetTable } from './SetTable';
@@ -34,9 +36,11 @@ export function WorkoutScreen(props: WorkoutScreenProps) {
   const now = session.pausedAt ?? props.now;
   const paused = session.pausedAt !== undefined;
   const [menuOpen, setMenuOpen] = useState(false);
+  const [demoOpen, setDemoOpen] = useState(false);
   const exerciseIndex = session.currentExerciseIndex;
   const item = session.exercises[exerciseIndex];
   const { exercise } = item;
+  const mediaUrl = exerciseMediaUrl(exercise.id);
   const previous = findLastPerformance(history, exercise.id);
   const sets = countSets(session);
   const timer = session.setTimer;
@@ -97,7 +101,16 @@ export function WorkoutScreen(props: WorkoutScreenProps) {
 
       <section className="exercise-info">
         <div className="exercise-heading">
-          <MuscleIcon muscle={exercise.muscle} size="lg" />
+          {mediaUrl ? (
+            <button type="button" className="demo-button" aria-label={`Ver cómo se hace ${exercise.name}`} onClick={() => setDemoOpen(true)}>
+              <ExerciseThumb exerciseId={exercise.id} muscle={exercise.muscle} size="lg" />
+              <span className="demo-badge" aria-hidden="true">
+                <Icon name="play" />
+              </span>
+            </button>
+          ) : (
+            <ExerciseThumb exerciseId={exercise.id} muscle={exercise.muscle} size="lg" />
+          )}
           <div className="row-main row-stack">
             <h2 className="exercise-title">{exercise.name}</h2>
             <span className="muted small">
@@ -213,6 +226,8 @@ export function WorkoutScreen(props: WorkoutScreenProps) {
           />
         )}
       </div>
+
+      {demoOpen && mediaUrl && <ExerciseDemoSheet exercise={exercise} mediaUrl={mediaUrl} onClose={() => setDemoOpen(false)} />}
 
       {menuOpen && (
         <ExerciseMenu

@@ -556,6 +556,22 @@ textarea:focus {
   font-size: 0.9rem;
 }
 
+/* Ejercicio del plan con su animación de técnica (fondo blanco, como viene el GIF). */
+.exercise-cell {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.exercise-thumb {
+  flex-shrink: 0;
+  width: 64px;
+  height: 64px;
+  border-radius: 12px;
+  background: #ffffff;
+  object-fit: contain;
+}
+
 /* Aviso que pide una decisión: texto y botones en la misma banda. */
 .notice-actions {
   display: flex;

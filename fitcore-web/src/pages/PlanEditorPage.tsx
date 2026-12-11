@@ -7,6 +7,7 @@ import {
   type Exercise,
   type Zone,
 } from '@fitcore/shared/catalog';
+import { exerciseMediaUrl } from '@fitcore/shared/exerciseMedia';
 import { PLACE_LABELS, type PlanPlace } from '@fitcore/shared/plan';
 import { comparePlans, summarizeChanges, type ComparableRoutine } from '@fitcore/shared/planChanges';
 import { useEffect, useMemo, useState } from 'react';
@@ -280,15 +281,21 @@ export function PlanEditorPage() {
                   const exercise = getExercise(item.ejercicio_id);
                   const conflict = exercise?.stresses.filter((zone) => context.zonas.includes(zone)) ?? [];
                   const unavailable = exercise !== undefined && !available.includes(exercise);
+                  const media = exerciseMediaUrl(item.ejercicio_id);
                   return (
                     <tr key={item.id ?? `nuevo-${exerciseIndex}`}>
                       <td>
-                        <strong className={conflict.length > 0 ? 'accent' : undefined}>{exercise?.name ?? item.ejercicio_id}</strong>
-                        <span className="muted small block">
-                          {exercise?.works.join(', ')}
-                          {conflict.length > 0 && ` · exige ${conflict.map((zone) => ZONE_LABELS[zone].toLowerCase()).join(', ')}`}
-                          {unavailable && ' · no está disponible con el equipo de este lugar'}
-                        </span>
+                        <div className="exercise-cell">
+                          {media && <img className="exercise-thumb" src={media} alt={`Cómo se hace ${exercise?.name ?? ''}`} />}
+                          <div>
+                            <strong className={conflict.length > 0 ? 'accent' : undefined}>{exercise?.name ?? item.ejercicio_id}</strong>
+                            <span className="muted small block">
+                              {exercise?.works.join(', ')}
+                              {conflict.length > 0 && ` · exige ${conflict.map((zone) => ZONE_LABELS[zone].toLowerCase()).join(', ')}`}
+                              {unavailable && ' · no está disponible con el equipo de este lugar'}
+                            </span>
+                          </div>
+                        </div>
                       </td>
                       <td>
                         <NumberCell value={item.series} min={1} max={10} onChange={(series) => updateExercise(routineIndex, exerciseIndex, { series })} label="Series" />

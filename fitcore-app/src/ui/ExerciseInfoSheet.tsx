@@ -1,3 +1,4 @@
+import { exerciseMediaUrl } from '@fitcore/shared/exerciseMedia';
 import { useState } from 'react';
 import type { PlannedExercise } from '../domain/routine';
 import type { PainReport, WeightUnit } from '../domain/types';
@@ -19,6 +20,7 @@ interface ExerciseInfoSheetProps {
 export function ExerciseInfoSheet({ planned, unit, onClose, onPain }: ExerciseInfoSheetProps) {
   const { exercise, sets, prescription, replacedForPain } = planned;
   const [reportingPain, setReportingPain] = useState(false);
+  const mediaUrl = exerciseMediaUrl(exercise.id);
   const equipment = exercise.requires.length === 0 ? 'Peso corporal' : exercise.requires.map((item) => EQUIPMENT_LABELS[item]).join(', ');
 
   if (reportingPain) {
@@ -34,6 +36,7 @@ export function ExerciseInfoSheet({ planned, unit, onClose, onPain }: ExerciseIn
 
   return (
     <Sheet title={exercise.name} subtitle={exercise.muscle} onClose={onClose}>
+      {mediaUrl && <img className="exercise-demo" src={mediaUrl} alt={`Cómo se hace ${exercise.name}`} />}
       <dl className="info-list">
         {rows.map(([label, value]) => (
           <div key={label} className="info-row">
