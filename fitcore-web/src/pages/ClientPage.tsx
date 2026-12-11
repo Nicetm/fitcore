@@ -6,6 +6,7 @@ import { formatRut } from '@fitcore/shared/rut';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router';
 import { ConfirmDialog } from '../components/Dialog';
+import { Icon } from '../components/Icon';
 import { MembershipBadge } from '../components/MembershipBadge';
 import { PageHeader } from '../components/PageHeader';
 import { TemporaryPassword } from '../components/TemporaryPassword';
@@ -109,6 +110,8 @@ export function ClientPage() {
   const current = data.memberships[0];
   const currentAssignment = data.assignments.find((assignment) => assignment.hasta === null);
   const isAdmin = profile.rol === 'admin';
+  /** El acompañamiento más reciente (la lista viene ordenada por término descendente). */
+  const companionship = data.companionships[0];
 
   return (
     <section>
@@ -150,50 +153,71 @@ export function ClientPage() {
         </div>
       ))}
 
-      <div className="grid-2">
-        <article className="card">
-          <h2>Membresía</h2>
-          {current ? (
-            <>
-              <p>
-                <MembershipBadge lastDay={current.vence} /> {PLAN_LABELS[current.plan]} · vigente hasta el {formatLongDate(current.vence)}
-              </p>
-              <History
-                rows={data.memberships.map((membership) => [
-                  PLAN_LABELS[membership.plan],
-                  `${formatLongDate(membership.inicio)} – ${formatLongDate(membership.vence)}`,
-                  money.format(membership.monto),
-                ])}
-              />
-            </>
-          ) : (
-            <p className="muted">Sin membresía registrada.</p>
-          )}
-          {isAdmin && <RenewForm clientId={id} onDone={reload} />}
-        </article>
+      {/* Lo que el trainer usa a diario (planes y evaluación) a la izquierda; los datos administrativos a la derecha. */}
+      <div className="client-layout">
+        <div className="client-column">
+          <PlansCard clientId={id} plans={data.plans} hasEvaluation={data.evaluations.length > 0} />
 
-        <article className="card">
-          <h2>Personal trainer</h2>
-          <p>{currentAssignment ? <strong>{staffName(currentAssignment.trainer_id)}</strong> : <span className="muted">Sin trainer asignado</span>}</p>
-          <History
-            rows={data.assignments.map((assignment) => [
-              staffName(assignment.trainer_id),
-              `${formatLongDate(assignment.desde)} – ${assignment.hasta ? formatLongDate(assignment.hasta) : 'hoy'}`,
-            ])}
-          />
-          {isAdmin && (
-            <ReassignForm
-              clientId={id}
-              trainers={data.staff.filter((member) => member.rol === 'trainer' && member.activo)}
-              currentId={currentAssignment?.trainer_id}
-              onDone={reload}
+          <article className="card">
+            <div className="card-header">
+              <h2>Evaluación</h2>
+              <Link to={`/clientes/${id}/evaluacion`} className="button secondary with-icon">
+                <Icon name="plus" />
+                Nueva evaluación
+              </Link>
+            </div>
+            <EvaluationSummary evaluations={data.evaluations} staffName={staffName} />
+          </article>
+        </div>
+
+        <aside className="client-column">
+          <article className="card">
+            <h2>Membresía</h2>
+            {current ? (
+              <>
+                <p>
+                  <MembershipBadge lastDay={current.vence} /> {PLAN_LABELS[current.plan]} · vigente hasta el {formatLongDate(current.vence)}
+                </p>
+                <History
+                  rows={data.memberships.map((membership) => [
+                    PLAN_LABELS[membership.plan],
+                    `${formatLongDate(membership.inicio)} – ${formatLongDate(membership.vence)}`,
+                    money.format(membership.monto),
+                  ])}
+                />
+              </>
+            ) : (
+              <p className="muted">Sin membresía registrada.</p>
+            )}
+            {isAdmin && <RenewForm clientId={id} onDone={reload} />}
+          </article>
+
+          <article className="card">
+            <h2>Personal trainer</h2>
+            <p>{currentAssignment ? <strong>{staffName(currentAssignment.trainer_id)}</strong> : <span className="muted">Sin trainer asignado</span>}</p>
+            <History
+              rows={data.assignments.map((assignment) => [
+                staffName(assignment.trainer_id),
+                `${formatLongDate(assignment.desde)} – ${assignment.hasta ? formatLongDate(assignment.hasta) : 'hoy'}`,
+              ])}
             />
-          )}
+            {isAdmin && (
+              <ReassignForm
+                clientId={id}
+                trainers={data.staff.filter((member) => member.rol === 'trainer' && member.activo)}
+                currentId={currentAssignment?.trainer_id}
+                onDone={reload}
+              />
+            )}
 
-          <h3>Acompañamiento personal</h3>
-          {data.companionships.length === 0 ? (
-            <p className="muted">Sin acompañamiento.</p>
-          ) : (
+            <h3>Acompañamiento personal</h3>
+            {companionship ? (
+              <p>
+                {companionship.tipo === 'incluido' ? 'Incluido (1er mes)' : 'Pagado'} · hasta el {formatLongDate(companionship.termino)}
+              </p>
+            ) : (
+              <p className="muted">Sin acompañamiento.</p>
+            )}
             <History
               rows={data.companionships.map((item) => [
                 item.tipo === 'incluido' ? 'Incluido (1er mes)' : 'Pagado',
@@ -201,43 +225,10 @@ export function ClientPage() {
                 item.monto === null ? '' : money.format(item.monto),
               ])}
             />
-          )}
-        </article>
+          </article>
 
-        <article className="card">
-          <div className="card-header">
-            <h2>Evaluación</h2>
-            <Link to={`/clientes/${id}/evaluacion`} className="button secondary">
-              Nueva evaluación
-            </Link>
-          </div>
-          <EvaluationSummary evaluations={data.evaluations} staffName={staffName} />
-        </article>
-
-        <article className="card">
-          <h2>Planes de entrenamiento</h2>
-          {data.evaluations.length === 0 && <p className="muted small">Registra la evaluación antes de armar los planes.</p>}
-          <div className="plan-links">
-            {PLACES.map((place) => {
-              const plan = data.plans.find((candidate) => candidate.lugar === place);
-              return (
-                <Link key={place} to={`/clientes/${id}/plan/${place}`} className="plan-link">
-                  <strong>{PLACE_LABELS[place]}</strong>
-                  <span className="muted small">
-                    {plan
-                      ? `${plan.rutinas.length} ${plan.rutinas.length === 1 ? 'rutina' : 'rutinas'} · actualizado el ${new Date(plan.actualizado_en).toLocaleDateString('es-CL')}`
-                      : place === 'casa'
-                        ? 'Opcional · sin plan'
-                        : 'Sin plan'}
-                  </span>
-                  <span className="accent small">{plan ? 'Editar ›' : 'Armar ›'}</span>
-                </Link>
-              );
-            })}
-          </div>
-        </article>
-
-        <ContactCard detail={data.detail} onSaved={reload} />
+          <ContactCard detail={data.detail} onSaved={reload} />
+        </aside>
       </div>
 
       {temporaryPassword && (
@@ -250,6 +241,39 @@ export function ClientPage() {
         />
       )}
     </section>
+  );
+}
+
+/** Planes por lugar: cada uno lleva al editor. El de casa es opcional. */
+function PlansCard({ clientId, plans, hasEvaluation }: { clientId: string; plans: PlanSummary[]; hasEvaluation: boolean }) {
+  return (
+    <article className="card">
+      <h2>Planes de entrenamiento</h2>
+      {!hasEvaluation && <p className="muted small hint-below">Registra la evaluación antes de armar los planes.</p>}
+      <div className="plan-links">
+        {PLACES.map((place) => {
+          const plan = plans.find((candidate) => candidate.lugar === place);
+          return (
+            <Link key={place} to={`/clientes/${clientId}/plan/${place}`} className="plan-link">
+              <span className="plan-link-text">
+                <strong>{PLACE_LABELS[place]}</strong>
+                <span className="muted small">
+                  {plan
+                    ? `${plan.rutinas.length} ${plan.rutinas.length === 1 ? 'rutina' : 'rutinas'} · actualizado el ${new Date(plan.actualizado_en).toLocaleDateString('es-CL')}`
+                    : place === 'casa'
+                      ? 'Opcional · sin plan'
+                      : 'Sin plan'}
+                </span>
+              </span>
+              <span className="accent with-icon small">
+                {plan ? 'Editar' : 'Armar'}
+                <Icon name="chevron" size={16} />
+              </span>
+            </Link>
+          );
+        })}
+      </div>
+    </article>
   );
 }
 
@@ -346,7 +370,7 @@ function EvaluationSummary({ evaluations, staffName }: { evaluations: Evaluation
       <p className="muted small hint-below">
         {formatLongDate(latest.fecha)} · por {staffName(latest.evaluado_por)}
       </p>
-      <dl className="details">
+      <dl className="details details-grid">
         <Detail label="Objetivo" value={GOAL_LABELS[latest.objetivo]} />
         <Detail label="Peso" value={measure(latest.peso_kg, 'kg') && `${measure(latest.peso_kg, 'kg')}${change('peso_kg', 'kg')}`} />
         <Detail label="Grasa corporal" value={measure(latest.grasa_pct, '%') && `${measure(latest.grasa_pct, '%')}${change('grasa_pct', '%')}`} />
@@ -354,7 +378,7 @@ function EvaluationSummary({ evaluations, staffName }: { evaluations: Evaluation
         <Detail label="Disponibilidad" value={`${latest.dias_semana} días por semana${latest.horarios ? ` · ${latest.horarios}` : ''}`} />
         <Detail label="Equipo en casa" value={latest.equipo_casa.map((item) => EQUIPMENT_LABELS[item]).join(', ') || 'Sin equipo'} />
         <Detail label="Próxima evaluación" value={`Cada ${latest.horas_reevaluacion} horas entrenadas`} />
-        {latest.notas && <Detail label="Notas" value={latest.notas} />}
+        {latest.notas && <Detail label="Notas" value={latest.notas} wide />}
       </dl>
       <History
         rows={evaluations.map((evaluation) => [
@@ -367,9 +391,10 @@ function EvaluationSummary({ evaluations, staffName }: { evaluations: Evaluation
   );
 }
 
-function Detail({ label, value }: { label: string; value: string | null }) {
+/** `wide`: ocupa todo el ancho en una grilla de detalles (textos largos como las notas). */
+function Detail({ label, value, wide }: { label: string; value: string | null; wide?: boolean }) {
   return (
-    <div>
+    <div className={wide ? 'detail-wide' : undefined}>
       <dt>{label}</dt>
       <dd>{value || '—'}</dd>
     </div>
