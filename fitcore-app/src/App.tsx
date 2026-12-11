@@ -120,7 +120,7 @@ export function App() {
   }, [now, session?.rest, dispatch]);
 
   useEffect(() => {
-    if (session?.ratingEndsAt && now >= session.ratingEndsAt) dispatch({ type: 'advance', now: session.ratingEndsAt });
+    if (session?.ratingEndsAt && now >= session.ratingEndsAt) dispatch({ type: 'advance' });
   }, [now, session?.ratingEndsAt, dispatch]);
 
   useEffect(() => {

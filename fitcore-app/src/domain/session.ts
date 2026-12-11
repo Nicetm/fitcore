@@ -19,7 +19,7 @@ export type SessionAction =
   | { type: 'start-set-timer'; exerciseIndex: number; setIndex: number; now: number }
   | { type: 'select-exercise'; exerciseIndex: number }
   | { type: 'rate-exercise'; exerciseIndex: number; feedback: Feedback }
-  | { type: 'advance'; now: number }
+  | { type: 'advance' }
   | { type: 'adjust-rest'; seconds: number; now: number }
   | { type: 'end-rest'; now: number }
   | { type: 'complete-all'; exerciseIndex: number; now: number }
@@ -111,7 +111,7 @@ export function sessionReducer(session: Session, action: SessionAction): Session
     case 'rate-exercise':
       return updateExercise(session, action.exerciseIndex, (item) => ({ ...item, feedback: action.feedback }));
     case 'advance':
-      return session.completedExerciseIndex === undefined ? session : startNextSet(advance(session), action.now);
+      return advance(session);
     case 'adjust-rest':
       return adjustRest(session, action.seconds, action.now);
     case 'end-rest':
@@ -196,8 +196,8 @@ function advance(session: Session): Session {
 }
 
 /**
- * Sesión continua: al terminar el descanso o al pasar al siguiente ejercicio, la serie pendiente parte
- * sola (las de tiempo con su preparación). Solo la primera serie de la sesión se empieza a mano; para cortar está la pausa.
+ * Al terminar el descanso la serie siguiente parte sola (las de tiempo con su preparación).
+ * La primera serie de cada ejercicio se empieza a mano; para cortar está la pausa.
  */
 function startNextSet(session: Session, now: number): Session {
   const exerciseIndex = session.currentExerciseIndex;
