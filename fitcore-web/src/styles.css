@@ -29,6 +29,21 @@ body {
   min-height: 100vh;
 }
 
+/*
+ * Fondo: foto de un gimnasio, apenas visible bajo el negro (foto de Unsplash, licencia Unsplash).
+ * Las tarjetas y la barra lateral tienen fondo propio, así que no afecta la lectura.
+ */
+body::before {
+  position: fixed;
+  z-index: -1;
+  inset: 0;
+  background:
+    linear-gradient(rgb(8 8 8 / 90%), rgb(8 8 8 / 90%)),
+    url('/fondo-gimnasio.jpg') center / cover no-repeat;
+  content: '';
+  filter: grayscale(1);
+}
+
 button,
 input,
 select {
