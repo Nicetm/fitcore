@@ -84,7 +84,7 @@ body::after {
   inset: 0;
   z-index: -1;
   background:
-    linear-gradient(rgb(8 8 8 / 88%), rgb(8 8 8 / 88%)),
+    linear-gradient(rgb(8 8 8 / 80%), rgb(8 8 8 / 80%)),
     url('/fondo-gimnasio.jpg') 25% center / cover no-repeat;
   filter: grayscale(1);
 }
