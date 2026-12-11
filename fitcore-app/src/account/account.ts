@@ -101,9 +101,9 @@ export async function changePassword(password: string): Promise<void> {
   if (flagError) throw new AccountError('No se pudo guardar la clave. Intenta de nuevo.');
 }
 
-/** Llama a `recuperar-clave`; los errores traen el mensaje en español que envía la función. */
-async function callRecovery<T>(body: object): Promise<T> {
-  const { data, error } = await supabase.functions.invoke<T>('recuperar-clave', { body });
+/** Llama a una Edge Function; los errores traen el mensaje en español que envía la función. */
+export async function callFunction<T>(name: string, body: object): Promise<T> {
+  const { data, error } = await supabase.functions.invoke<T>(name, { body });
   if (error instanceof FunctionsHttpError) {
     const payload = (await error.context.json().catch(() => null)) as { error?: string } | null;
     throw new AccountError(payload?.error ?? 'No se pudo completar. Intenta de nuevo.');
@@ -116,7 +116,7 @@ async function callRecovery<T>(body: object): Promise<T> {
 export async function requestRecoveryCode(rutInput: string): Promise<string> {
   const rut = normalizeRut(rutInput);
   if (!rut) throw new AccountError('RUT inválido. Revisa el dígito verificador.');
-  const { destino } = await callRecovery<{ destino: string }>({ accion: 'solicitar', rut });
+  const { destino } = await callFunction<{ destino: string }>('recuperar-clave', { accion: 'solicitar', rut });
   return destino;
 }
 
@@ -124,7 +124,7 @@ export async function requestRecoveryCode(rutInput: string): Promise<string> {
 export async function resetPasswordWithCode(rutInput: string, code: string, password: string): Promise<void> {
   const rut = normalizeRut(rutInput);
   if (!rut) throw new AccountError('RUT inválido. Revisa el dígito verificador.');
-  await callRecovery({ accion: 'confirmar', rut, codigo: code, clave: password });
+  await callFunction('recuperar-clave', { accion: 'confirmar', rut, codigo: code, clave: password });
   await signInWithRut(rut, password);
 }
 

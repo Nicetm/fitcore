@@ -1,26 +1,41 @@
 import { normalizeEmail } from '@fitcore/shared/email';
+import { todayInChile } from '@fitcore/shared/membership';
 import { formatPhone, normalizePhone } from '@fitcore/shared/phone';
+import { formatRut, formatRutInput, normalizeRut } from '@fitcore/shared/rut';
 import { useState, type FormEvent } from 'react';
 import { AccountError } from '../account/account';
-import { saveMyContact, type MyData } from '../account/myData';
+import { saveMyData, type MyData } from '../account/myData';
 import { ActionButton } from './ActionButton';
 import { Sheet } from './Sheet';
 
 interface MyDataSheetProps {
+  clientId: string;
   data: MyData;
   onSaved: (data: MyData) => void;
   onClose: () => void;
 }
 
-/** Edición del correo (por donde se recupera la clave) y del teléfono del cliente. */
-export function MyDataSheet({ data, onSaved, onClose }: MyDataSheetProps) {
+/** Edición del RUT (usuario de acceso), la fecha de nacimiento, el correo (recuperación de clave) y el teléfono. */
+export function MyDataSheet({ clientId, data, onSaved, onClose }: MyDataSheetProps) {
+  const [rut, setRut] = useState(formatRut(data.rut));
+  const [birthDate, setBirthDate] = useState(data.birthDate ?? '');
   const [email, setEmail] = useState(data.email ?? '');
   const [phone, setPhone] = useState(data.phone ? formatPhone(normalizePhone(data.phone) ?? data.phone) : '');
   const [error, setError] = useState<string>();
   const [saving, setSaving] = useState(false);
+  const today = todayInChile();
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
+    const normalizedRut = normalizeRut(rut);
+    if (!normalizedRut) {
+      setError('RUT inválido. Revisa el dígito verificador.');
+      return;
+    }
+    if (birthDate > today) {
+      setError('La fecha de nacimiento no puede ser posterior a hoy.');
+      return;
+    }
     const normalizedEmail = normalizeEmail(email);
     if (!normalizedEmail) {
       setError('Correo inválido. Revisa que esté bien escrito.');
@@ -31,23 +46,36 @@ export function MyDataSheet({ data, onSaved, onClose }: MyDataSheetProps) {
       setError('Teléfono inválido. Escríbelo como +56 9 1234 5678.');
       return;
     }
+    const next: MyData = { rut: normalizedRut, birthDate: birthDate || null, email: normalizedEmail, phone: normalizedPhone };
     setSaving(true);
     setError(undefined);
     try {
-      await saveMyContact(normalizedEmail, normalizedPhone);
-      onSaved({ ...data, email: normalizedEmail, phone: normalizedPhone });
+      await saveMyData(clientId, data, next);
+      onSaved(next);
     } catch (caught) {
       setError(caught instanceof AccountError ? caught.message : 'No se pudieron guardar tus datos. Intenta de nuevo.');
       setSaving(false);
     }
   };
 
+  const rutChanged = normalizeRut(rut) !== null && normalizeRut(rut) !== data.rut;
+
   return (
-    <Sheet title="Editar mis datos" subtitle="A este correo te llega el código si olvidas tu clave." onClose={onClose}>
+    <Sheet title="Editar mis datos" onClose={onClose}>
       <form className="sheet-form" onSubmit={(event) => void submit(event)}>
+        <label className="account-field">
+          <span className="eyebrow">RUT</span>
+          <input className="text-field" inputMode="text" placeholder="12.345.678-5" maxLength={12} value={rut} onChange={(event) => setRut(formatRutInput(event.target.value))} required />
+          {rutChanged && <span className="muted small">Desde ahora entrarás a la app con este RUT.</span>}
+        </label>
+        <label className="account-field">
+          <span className="eyebrow">Fecha de nacimiento</span>
+          <input className="text-field" type="date" max={today} value={birthDate} onChange={(event) => setBirthDate(event.target.value)} />
+        </label>
         <label className="account-field">
           <span className="eyebrow">Correo</span>
           <input className="text-field" type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} required />
+          <span className="muted small">A este correo te llega el código si olvidas tu clave.</span>
         </label>
         <label className="account-field">
           <span className="eyebrow">Teléfono</span>

@@ -2,7 +2,7 @@ import { EQUIPMENT_LABELS, ZONE_LABELS, type Zone } from '@fitcore/shared/catalo
 import { normalizeEmail } from '@fitcore/shared/email';
 import { formatLongDate, PLAN_LABELS, type MembershipPlan } from '@fitcore/shared/membership';
 import { GOAL_LABELS, PLACE_LABELS, type PlanPlace } from '@fitcore/shared/plan';
-import { formatRut } from '@fitcore/shared/rut';
+import { formatRut, formatRutInput, normalizeRut } from '@fitcore/shared/rut';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router';
 import { ConfirmDialog } from '../components/Dialog';
@@ -337,10 +337,11 @@ function PlansCard({ clientId, plans, hasEvaluation }: { clientId: string; plans
 
 /**
  * Datos personales y de contacto. El correo es por donde el cliente recupera su clave desde la app.
- * El RUT no se edita: es su usuario para entrar.
+ * El RUT es su usuario para entrar: lo cambia `cambiar-rut`, que actualiza también el acceso.
  */
 function ClientDataCard({ name, detail, onSaved }: { name: string; detail: ClientDetail; onSaved: () => void }) {
   const [editing, setEditing] = useState(false);
+  const [rut, setRut] = useState(formatRut(detail.rut));
   const [nombre, setNombre] = useState(name);
   const [fechaNacimiento, setFechaNacimiento] = useState(detail.fecha_nacimiento ?? '');
   const [correo, setCorreo] = useState(detail.correo ?? '');
@@ -350,12 +351,26 @@ function ClientDataCard({ name, detail, onSaved }: { name: string; detail: Clien
 
   const save = async (event: FormEvent) => {
     event.preventDefault();
+    const normalizedRut = normalizeRut(rut);
+    if (!normalizedRut) {
+      toast.error('RUT inválido. Revisa el dígito verificador.');
+      return;
+    }
     const email = normalizeEmail(correo);
     if (!email) {
       toast.error('Correo inválido.');
       return;
     }
     setSaving(true);
+    if (normalizedRut !== detail.rut) {
+      try {
+        await invoke('cambiar-rut', { clienteId: detail.id, rut: normalizedRut });
+      } catch (error) {
+        setSaving(false);
+        toast.error(errorMessage(error));
+        return;
+      }
+    }
     const results = await Promise.all([
       supabase.rpc('actualizar_cliente', { p_cliente: detail.id, p_nombre: nombre, p_fecha_nacimiento: fechaNacimiento || null }),
       supabase.rpc('actualizar_contacto', { p_cliente: detail.id, p_correo: email, p_telefono: telefono }),
@@ -384,6 +399,11 @@ function ClientDataCard({ name, detail, onSaved }: { name: string; detail: Clien
       {!detail.correo && !editing && <p className="notice">Sin correo: el cliente no puede recuperar su clave desde la app.</p>}
       {editing ? (
         <form className="form-card" onSubmit={(event) => void save(event)}>
+          <label className="field">
+            <span>RUT</span>
+            <input value={rut} onChange={(event) => setRut(formatRutInput(event.target.value))} maxLength={12} required />
+            {normalizeRut(rut) !== null && normalizeRut(rut) !== detail.rut && <small className="muted">El cliente entrará a la app con este RUT.</small>}
+          </label>
           <label className="field">
             <span>Nombre completo</span>
             <input value={nombre} onChange={(event) => setNombre(event.target.value)} required />

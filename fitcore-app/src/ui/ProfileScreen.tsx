@@ -90,14 +90,7 @@ export function ProfileScreen({ careZones, preferences, unit, onChange, onUnitCh
               <span className="row-main row-stack">
                 <span className="item-text">RUT {formatRut(myData.rut)}</span>
                 <span className="muted small">{myData.birthDate ? `Nacimiento: ${formatLongDate(myData.birthDate)}` : 'Sin fecha de nacimiento'}</span>
-              </span>
-            </li>
-            <li className="row-card">
-              <span className="thumb" aria-hidden="true">
-                <Icon name="mail" size="md" />
-              </span>
-              <span className="row-main row-stack">
-                <span className="item-text">{myData.email ?? 'Sin correo'}</span>
+                <span className="muted small">{myData.email ?? 'Sin correo'}</span>
                 <span className="muted small">{myData.phone ? formatPhone(normalizePhone(myData.phone) ?? myData.phone) : 'Sin teléfono'}</span>
               </span>
               <button type="button" className="text-button" onClick={() => setEditing('datos')}>
@@ -119,7 +112,7 @@ export function ProfileScreen({ careZones, preferences, unit, onChange, onUnitCh
           </ul>
         )}
         {myDataError && <p className="account-error">{myDataError}</p>}
-        <p className="muted small">Para corregir tu nombre, RUT o fecha de nacimiento, pídelo en la recepción del gimnasio.</p>
+        <p className="muted small">Para corregir tu nombre, pídelo en la recepción del gimnasio.</p>
       </Field>
 
       {trainer !== null && (
@@ -191,6 +184,7 @@ export function ProfileScreen({ careZones, preferences, unit, onChange, onUnitCh
       {writing && trainer?.phone && <ContactTrainerSheet trainer={{ ...trainer, phone: trainer.phone }} onClose={() => setWriting(false)} />}
       {editing === 'datos' && myData && (
         <MyDataSheet
+          clientId={account.id}
           data={myData}
           onSaved={(saved) => {
             setMyData(saved);

@@ -414,6 +414,11 @@ strong {
   font-size: var(--text-md);
 }
 
+/* El selector de fecha de Android tiene ancho propio: se iguala al resto de los campos. */
+.text-field[type='date'] {
+  width: 100%;
+}
+
 .text-field:focus {
   border-color: var(--accent);
   outline: none;
