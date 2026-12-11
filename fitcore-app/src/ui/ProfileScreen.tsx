@@ -8,6 +8,7 @@ import { loadPendingZoneNotices, notifyZoneRelief } from '../account/careZones';
 import { loadMyData, type MyData } from '../account/myData';
 import { loadMyTrainer, type MyTrainer } from '../account/trainer';
 import type { Preferences, WeightUnit, Zone } from '../domain/types';
+import { ActionButton } from './ActionButton';
 import { ChangePasswordSheet } from './ChangePasswordSheet';
 import { ContactTrainerSheet } from './ContactTrainerSheet';
 import { Icon } from './Icons';
@@ -66,51 +67,42 @@ export function ProfileScreen({ careZones, preferences, unit, onChange, onUnitCh
       </header>
 
       <Field title="Cuenta">
-        <div className="row-card">
-          <span className="thumb" aria-hidden="true">
-            <Icon name="user" size="md" />
-          </span>
-          <span className="row-main row-stack">
-            <span className="item-text">{account.name}</span>
-            {account.lastDay && <span className="muted small">Plan vigente hasta el {formatLongDate(account.lastDay)}</span>}
-          </span>
-          <button type="button" className="text-button" onClick={signOut}>
-            Cerrar sesión
-          </button>
-        </div>
-      </Field>
-
-      <Field title="Mis datos">
-        {myData && (
-          <ul className="row-list">
-            <li className="row-card">
-              <span className="thumb" aria-hidden="true">
-                <Icon name="user" size="md" />
-              </span>
-              <span className="row-main row-stack">
-                <span className="item-text">RUT {formatRut(myData.rut)}</span>
-                <span className="muted small">{myData.birthDate ? `Nacimiento: ${formatLongDate(myData.birthDate)}` : 'Sin fecha de nacimiento'}</span>
-                <span className="muted small">{myData.email ?? 'Sin correo'}</span>
-                <span className="muted small">{myData.phone ? formatPhone(normalizePhone(myData.phone) ?? myData.phone) : 'Sin teléfono'}</span>
-              </span>
+        <ul className="row-list">
+          <li className="row-card">
+            <span className="thumb" aria-hidden="true">
+              <Icon name="user" size="md" />
+            </span>
+            <span className="row-main row-stack">
+              <span className="item-text">{account.name}</span>
+              {account.lastDay && <span className="muted small">Plan vigente hasta el {formatLongDate(account.lastDay)}</span>}
+              {myData && (
+                <>
+                  <span className="muted small">RUT {formatRut(myData.rut)}</span>
+                  <span className="muted small">{myData.birthDate ? `Nacimiento: ${formatLongDate(myData.birthDate)}` : 'Sin fecha de nacimiento'}</span>
+                  <span className="muted small">{myData.email ?? 'Sin correo'}</span>
+                  <span className="muted small">{myData.phone ? formatPhone(normalizePhone(myData.phone) ?? myData.phone) : 'Sin teléfono'}</span>
+                </>
+              )}
+            </span>
+            {myData && (
               <button type="button" className="text-button" onClick={() => setEditing('datos')}>
                 Editar
               </button>
-            </li>
-            <li className="row-card">
-              <span className="thumb" aria-hidden="true">
-                <Icon name="lock" size="md" />
-              </span>
-              <span className="row-main row-stack">
-                <span className="item-text">Clave</span>
-                {passwordChanged && <span className="muted small">Clave actualizada</span>}
-              </span>
-              <button type="button" className="text-button" onClick={() => setEditing('clave')}>
-                Cambiar
-              </button>
-            </li>
-          </ul>
-        )}
+            )}
+          </li>
+          <li className="row-card">
+            <span className="thumb" aria-hidden="true">
+              <Icon name="lock" size="md" />
+            </span>
+            <span className="row-main row-stack">
+              <span className="item-text">Clave</span>
+              {passwordChanged && <span className="muted small">Clave actualizada</span>}
+            </span>
+            <button type="button" className="text-button" onClick={() => setEditing('clave')}>
+              Cambiar
+            </button>
+          </li>
+        </ul>
         {myDataError && <p className="account-error">{myDataError}</p>}
       </Field>
 
@@ -179,6 +171,8 @@ export function ProfileScreen({ careZones, preferences, unit, onChange, onUnitCh
           <span className="switch" aria-hidden="true" />
         </button>
       </Field>
+
+      <ActionButton icon="logout" label="Cerrar sesión" variant="ghost" onClick={signOut} />
 
       {writing && trainer?.phone && <ContactTrainerSheet trainer={{ ...trainer, phone: trainer.phone }} onClose={() => setWriting(false)} />}
       {editing === 'datos' && myData && (
