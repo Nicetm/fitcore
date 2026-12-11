@@ -25,7 +25,7 @@ export function SetTimerBar({ timer, exerciseName, now, onStartNow, onFinishNow 
       </div>
       {preparing ? (
         <button type="button" className="mini-button mini-primary" onClick={onStartNow}>
-          Empezar ya
+          Comenzar ya
         </button>
       ) : (
         <button type="button" className="mini-button mini-primary" onClick={onFinishNow}>

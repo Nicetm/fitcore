@@ -220,6 +220,7 @@ export function WorkoutScreen(props: WorkoutScreenProps) {
         {!paused && session.rest && (
           <RestBar
             rest={session.rest}
+            nextSet={pendingIndex + 1}
             now={now}
             onAdjust={(seconds) => dispatch({ type: 'adjust-rest', seconds, now: Date.now() })}
             onSkip={() => dispatch({ type: 'end-rest', now: Date.now() })}
@@ -254,12 +255,15 @@ interface SetActionButtonProps {
   onFinish: () => void;
 }
 
-/** Acción principal fija abajo: ▶ empezar la serie y ✓ terminarla (el descanso parte al terminar). */
+/**
+ * Acción principal fija abajo: ▶ comenzar el ejercicio y ✓ terminar la serie. Las siguientes series
+ * parten solas al terminar el descanso, así que «Comenzar» solo aparece en la primera.
+ */
 function SetActionButton({ setIndex, started, onStart, onFinish }: SetActionButtonProps) {
   return (
     <ActionButton
       icon={started ? 'check' : 'play'}
-      label={`${started ? 'Terminar' : 'Empezar'} serie ${setIndex + 1}`}
+      label={started ? `Terminar serie ${setIndex + 1}` : 'Comenzar'}
       onClick={started ? onFinish : onStart}
     />
   );

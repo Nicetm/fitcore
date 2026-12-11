@@ -1054,6 +1054,21 @@ strong {
   background: var(--surface);
 }
 
+/* Descanso: tiempo arriba y sus tres acciones en una fila completa debajo. */
+.rest-bar-stacked {
+  flex-wrap: wrap;
+}
+
+.rest-actions {
+  display: flex;
+  width: 100%;
+  gap: var(--space-2);
+}
+
+.rest-actions .mini-button {
+  flex: 1;
+}
+
 .rest-bar.is-preparing {
   border-color: var(--accent);
 }
