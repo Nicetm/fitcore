@@ -1,6 +1,7 @@
 import { PLACE_LABELS } from '@fitcore/shared/plan';
 import { useState } from 'react';
-import { isSameDay, nextTrainingDay, sessionsInWeekOf, weekDays, weekStreak } from '../domain/history';
+import { isSameDay, sessionsInWeekOf, weekDays, weekStreak } from '../domain/history';
+import { trainingDaysInWeek, type DayStatus, type Upcoming } from '../domain/schedule';
 import { repeatedPainZones } from '../domain/pain';
 import { estimateMinutes, muscles, sessionLoads, type Plan, type PlannedExercise } from '../domain/routine';
 import { activeDuration, countSets, sessionVolumeKg } from '../domain/session';
@@ -16,16 +17,18 @@ import { Sheet } from './Sheet';
 import { Stat } from './Stat';
 
 interface HomeScreenProps {
-  /** Rutina de hoy según el plan del trainer, ajustada por las molestias indicadas. */
-  plan: Plan;
+  /** Rutina que toca ahora según el plan del trainer, ajustada por las molestias; no hay si el día está cumplido o es de descanso. */
+  plan?: Plan;
+  /** Qué toca hoy según los días que asignó el trainer. */
+  day: DayStatus;
+  /** Días por semana: los del plan o, sin días asignados, los acordados en la evaluación. */
+  weeklyTarget: number | null;
   setup: TrainingSetup;
   /** El plan se cargó desde la copia guardada (sin conexión). */
   offline: boolean;
   preferences: Preferences;
   history: Session[];
   activeSession?: Session;
-  /** Sesión ya terminada hoy: el día queda cumplido y no se empieza otra rutina. */
-  doneToday?: Session;
   unit: WeightUnit;
   now: number;
   onStart: () => void;
@@ -42,8 +45,9 @@ interface HomeScreenProps {
 const WEEKDAY_INITIALS = ['L', 'M', 'M', 'J', 'V', 'S', 'D'];
 
 export function HomeScreen(props: HomeScreenProps) {
-  const { setup, preferences, history, unit, now, offline, onDismissPain } = props;
+  const { plan, day, weeklyTarget, setup, preferences, history, activeSession, unit, now, offline, onDismissPain } = props;
   const weekSessions = sessionsInWeekOf(history, now);
+  const weekDaysTrained = trainingDaysInWeek(history, now);
   const weekVolume = weekSessions.reduce((total, session) => total + sessionVolumeKg(session), 0);
   const painZones = repeatedPainZones(history, [...setup.careZones, ...preferences.dismissedPainAlerts]);
 
@@ -70,21 +74,17 @@ export function HomeScreen(props: HomeScreenProps) {
         </section>
       ))}
 
-      {props.doneToday ? (
-        <DoneToday
-          session={props.doneToday}
-          nextDay={nextTrainingDay(now, weekSessions.length, setup.daysPerWeek)}
-          nextRoutineName={props.plan.routine.name}
-          unit={unit}
-          now={now}
-        />
+      {plan && (activeSession || day.kind === 'routine') ? (
+        <TodayPlan {...props} plan={plan} />
+      ) : day.kind === 'done' ? (
+        <DoneToday sessions={day.sessions} next={day.next} unit={unit} now={now} />
       ) : (
-        <TodayPlan {...props} sessionNumber={weekSessions.length + 1} />
+        <RestDay next={day.kind === 'rest' ? day.next : undefined} now={now} />
       )}
 
       <div className="stats">
         <Stat icon="flame" value={weekStreak(history, now)} label="racha semanal" />
-        <Stat icon="calendar" value={`${weekSessions.length}${setup.daysPerWeek === null ? '' : `/${setup.daysPerWeek}`}`} label="sesiones" />
+        <Stat icon="calendar" value={`${weekDaysTrained}${weeklyTarget === null ? '' : `/${weeklyTarget}`}`} label="días esta semana" />
         <Stat icon="dumbbell" value={formatVolume(weekVolume, unit)} label={`${unit} esta semana`} />
       </div>
     </div>
@@ -132,21 +132,22 @@ function WeekStrip({ history, now }: { history: Session[]; now: number }) {
 }
 
 interface DoneTodayProps {
-  session: Session;
-  nextDay: Date;
-  nextRoutineName: string;
+  sessions: Session[];
+  next?: Upcoming;
   unit: WeightUnit;
   now: number;
 }
 
-/** Día cumplido: resumen de la sesión de hoy y cuándo toca la siguiente. Una sesión por día. */
-function DoneToday({ session, nextDay, nextRoutineName, unit, now }: DoneTodayProps) {
-  const sets = countSets(session);
+/** Día cumplido: todas las rutinas de hoy hechas, su resumen y cuándo toca volver. */
+function DoneToday({ sessions, next, unit, now }: DoneTodayProps) {
+  const duration = sessions.reduce((total, session) => total + activeDuration(session, session.finishedAt ?? now), 0);
+  const sets = sessions.map(countSets).reduce((total, count) => ({ done: total.done + count.done, total: total.total + count.total }), { done: 0, total: 0 });
+  const volume = sessions.reduce((total, session) => total + sessionVolumeKg(session), 0);
   return (
     <section className="hero">
       <div className="hero-top">
         <div className="hero-text">
-          <p className="eyebrow">Hoy · {session.name}</p>
+          <p className="eyebrow">Hoy · {[...new Set(sessions.map((session) => session.name))].join(' · ')}</p>
           <h2 className="hero-title">Entrenamiento listo</h2>
         </div>
         <span className="hero-icon">
@@ -156,7 +157,7 @@ function DoneToday({ session, nextDay, nextRoutineName, unit, now }: DoneTodayPr
       <div className="hero-meta">
         <span className="muted small with-icon">
           <Icon name="clock" />
-          {formatClock(activeDuration(session, session.finishedAt ?? now))}
+          {formatClock(duration)}
         </span>
         <span className="muted small with-icon">
           <Icon name="check" />
@@ -164,21 +165,38 @@ function DoneToday({ session, nextDay, nextRoutineName, unit, now }: DoneTodayPr
         </span>
         <span className="muted small with-icon">
           <Icon name="dumbbell" />
-          {formatVolume(sessionVolumeKg(session), unit)} {unit}
+          {formatVolume(volume, unit)} {unit}
         </span>
       </div>
-      <NextVisit day={nextDay} routineName={nextRoutineName} now={now} />
+      {next && <NextVisit upcoming={next} now={now} />}
+    </section>
+  );
+}
+
+/** Hoy no tiene rutinas asignadas. */
+function RestDay({ next, now }: { next?: Upcoming; now: number }) {
+  return (
+    <section className="hero">
+      <div className="hero-top">
+        <div className="hero-text">
+          <p className="eyebrow">Hoy</p>
+          <h2 className="hero-title">Día de descanso</h2>
+        </div>
+        <span className="hero-icon">
+          <Icon name="calendar" size="lg" />
+        </span>
+      </div>
+      {next ? <NextVisit upcoming={next} now={now} /> : <p className="next-visit">Tu trainer aún no asigna días a tus rutinas.</p>}
     </section>
   );
 }
 
 /** Rutina de hoy: tarjeta resumen, lista de ejercicios y acción principal. */
-function TodayPlan(props: HomeScreenProps & { sessionNumber: number }) {
-  const { plan, setup, activeSession, unit, sessionNumber, onStart, onContinue, onContinueAt, onFinish, onSelectPlace, onPain } = props;
+function TodayPlan(props: HomeScreenProps & { plan: Plan }) {
+  const { plan, day, setup, activeSession, unit, onStart, onContinue, onContinueAt, onFinish, onSelectPlace, onPain } = props;
   const [info, setInfo] = useState<PlannedExercise>();
   const [choosingPlace, setChoosingPlace] = useState(false);
-  const target = setup.daysPerWeek;
-  const label = target === null ? 'Hoy' : sessionNumber <= target ? `Hoy · Sesión ${sessionNumber} de ${target}` : 'Hoy · Sesión extra';
+  const label = day.kind === 'routine' && day.total !== undefined && day.total > 1 ? `Hoy · Rutina ${day.index} de ${day.total}` : 'Hoy';
   const places = setup.plans.map(({ place }) => place);
   const canChoosePlace = activeSession === undefined && places.length > 1;
   const loads = activeSession ? sessionLoads(activeSession) : plan.exercises;

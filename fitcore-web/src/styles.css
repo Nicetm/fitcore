@@ -596,6 +596,34 @@ textarea:focus {
   margin-bottom: 12px;
 }
 
+/* Días de la semana de la rutina: seleccionado con borde y texto naranjos. */
+.routine-days {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.routine-days > .muted {
+  margin-right: 4px;
+}
+
+.day-chip {
+  width: 36px;
+  height: 36px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface-2);
+  color: var(--text);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.day-chip.is-on {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
 .routine-name {
   width: 320px;
   font-weight: 700;

@@ -1,6 +1,6 @@
 import type { Equipment, Zone } from '@fitcore/shared/catalog';
 import type { MembershipPlan } from '@fitcore/shared/membership';
-import type { Goal, PlanPlace } from '@fitcore/shared/plan';
+import type { Goal, PlanPlace, Weekday } from '@fitcore/shared/plan';
 
 export type Role = 'admin' | 'trainer' | 'cliente';
 
@@ -91,6 +91,8 @@ export interface PlanExerciseRow {
 export interface PlanRoutineRow {
   id?: number;
   nombre: string;
+  /** Días de la semana en que el cliente hace la rutina. */
+  dias: Weekday[];
   ejercicios: PlanExerciseRow[];
 }
 

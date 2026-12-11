@@ -46,27 +46,6 @@ export function weekStreak(history: Session[], timestamp: number): number {
   return streak;
 }
 
-/** Sesión ya hecha ese día (la última), si hay: el plan de la app es una sesión por día. */
-export function sessionOfDay(history: Session[], timestamp: number): Session | undefined {
-  const day = new Date(timestamp);
-  return [...history].reverse().find((session) => isSameDay(day, session.startedAt));
-}
-
-/**
- * Próximo día sugerido después de entrenar hoy: reparte las sesiones que faltan para la meta semanal
- * en los días que quedan de la semana. Con la meta cumplida o sin días, el lunes siguiente; sin meta, mañana.
- */
-export function nextTrainingDay(timestamp: number, sessionsThisWeek: number, perWeek: number | null): Date {
-  const date = new Date(timestamp);
-  const today = new Date(date.getFullYear(), date.getMonth(), date.getDate());
-  if (perWeek === null) return addDays(today, 1);
-  const dayIndex = (date.getDay() + 6) % DAYS_PER_WEEK;
-  const daysLeft = DAYS_PER_WEEK - 1 - dayIndex;
-  const remaining = perWeek - sessionsThisWeek;
-  if (remaining <= 0 || daysLeft === 0) return addDays(today, DAYS_PER_WEEK - dayIndex);
-  return addDays(today, Math.max(1, Math.floor(daysLeft / remaining)));
-}
-
 export function isSameDay(date: Date, timestamp: number): boolean {
   const other = new Date(timestamp);
   return (

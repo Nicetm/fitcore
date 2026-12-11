@@ -1,7 +1,7 @@
 import { getExercise } from '@fitcore/shared/catalog';
 import { comparePlans, describeChange, type ComparableRoutine } from '@fitcore/shared/planChanges';
 import { planFor } from '../domain/routine';
-import type { Equipment, PlanPlace, PlanRoutine, TrainingSetup, Zone } from '../domain/types';
+import type { Equipment, PlanPlace, PlanRoutine, TrainingSetup, Weekday, Zone } from '../domain/types';
 import { supabase } from './account';
 
 /** Último plan descargado, para entrenar sin conexión. */
@@ -21,7 +21,7 @@ interface ExerciseRow {
 
 interface PlanRow {
   lugar: PlanPlace;
-  rutinas: { id: number; nombre: string; orden: number; ejercicios_rutina: ExerciseRow[] }[];
+  rutinas: { id: number; nombre: string; orden: number; dias?: Weekday[]; ejercicios_rutina: ExerciseRow[] }[];
 }
 
 interface EvaluationRow {
@@ -42,6 +42,7 @@ function toRoutine(row: PlanRow['rutinas'][number]): PlanRoutine {
   return {
     id: row.id,
     name: row.nombre,
+    days: row.dias ?? [],
     exercises: [...row.ejercicios_rutina].sort(byOrder).flatMap((item) => {
       const catalog = getExercise(item.ejercicio_id);
       if (!catalog) {
@@ -97,6 +98,7 @@ export interface LoadedSetup {
 function comparable(setup: TrainingSetup, place: PlanPlace): ComparableRoutine[] {
   return (planFor(setup, place)?.routines ?? []).map((routine) => ({
     name: routine.name,
+    days: routine.days,
     exercises: routine.exercises.map((item) => ({
       exerciseId: item.exercise.id,
       sets: item.sets,
@@ -123,7 +125,7 @@ export async function loadSetup(owner: string): Promise<LoadedSetup | undefined>
   const [plans, evaluation] = await Promise.all([
     supabase
       .from('planes')
-      .select('lugar, rutinas(id, nombre, orden, ejercicios_rutina(id, orden, ejercicio_id, series, reps_min, reps_max, descanso_seg, carga_kg, prescrito_en))')
+      .select('lugar, rutinas(id, nombre, orden, dias, ejercicios_rutina(id, orden, ejercicio_id, series, reps_min, reps_max, descanso_seg, carga_kg, prescrito_en))')
       .eq('cliente_id', owner)
       .returns<PlanRow[]>(),
     supabase

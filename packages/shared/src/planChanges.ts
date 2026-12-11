@@ -3,6 +3,7 @@
  * de la notificación y la app para la hoja «Novedades en tu plan»; así ambas dicen lo mismo.
  */
 import { getExercise } from './catalog';
+import { describeWeekdays, type Weekday } from './plan';
 
 export interface ComparableExercise {
   exerciseId: string;
@@ -15,12 +16,14 @@ export interface ComparableExercise {
 
 export interface ComparableRoutine {
   name: string;
+  days: Weekday[];
   exercises: ComparableExercise[];
 }
 
 export type PlanChange =
   | { kind: 'routine-added'; routine: string }
   | { kind: 'routine-removed'; routine: string }
+  | { kind: 'routine-days'; routine: string; days: Weekday[] }
   | { kind: 'exercise-added'; routine: string; exercise: string }
   | { kind: 'exercise-removed'; routine: string; exercise: string }
   | { kind: 'exercise-changed'; routine: string; exercise: string; details: string[] };
@@ -56,6 +59,9 @@ export function comparePlans(before: ComparableRoutine[], after: ComparableRouti
       changes.push({ kind: 'routine-added', routine: routine.name });
       continue;
     }
+    if ([...old.days].sort().join() !== [...routine.days].sort().join() && routine.days.length > 0) {
+      changes.push({ kind: 'routine-days', routine: routine.name, days: routine.days });
+    }
     const oldExercises = new Map(old.exercises.map((item) => [item.exerciseId, item]));
     const newIds = new Set(routine.exercises.map((item) => item.exerciseId));
     for (const item of routine.exercises) {
@@ -83,6 +89,8 @@ export function describeChange(change: PlanChange): string {
       return `Nueva rutina: ${change.routine}`;
     case 'routine-removed':
       return `Se quitó la rutina ${change.routine}`;
+    case 'routine-days':
+      return `${change.routine}: ahora ${describeWeekdays(change.days)}`;
     case 'exercise-added':
       return `${change.routine}: se agregó ${change.exercise}`;
     case 'exercise-removed':

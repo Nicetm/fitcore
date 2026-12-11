@@ -1,8 +1,8 @@
 import type { Equipment, Exercise, Zone } from '@fitcore/shared/catalog';
-import type { PlanPlace } from '@fitcore/shared/plan';
+import type { PlanPlace, Weekday } from '@fitcore/shared/plan';
 
 export type { Equipment, Exercise, Level, Measurement, Pattern, Range, Zone } from '@fitcore/shared/catalog';
-export type { PlanPlace } from '@fitcore/shared/plan';
+export type { PlanPlace, Weekday } from '@fitcore/shared/plan';
 
 /** Esfuerzo percibido al terminar un ejercicio; la progresión lo traduce a repeticiones en reserva (RIR). */
 export type Feedback = 'very-easy' | 'easy' | 'moderate' | 'failure' | 'missed';
@@ -30,6 +30,8 @@ export interface PlanExercise {
 export interface PlanRoutine {
   id: number;
   name: string;
+  /** Días de la semana en que toca; vacío en planes sin días asignados. */
+  days: Weekday[];
   exercises: PlanExercise[];
 }
 

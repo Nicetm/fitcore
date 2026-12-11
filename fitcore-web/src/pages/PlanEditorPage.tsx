@@ -8,7 +8,7 @@ import {
   type Zone,
 } from '@fitcore/shared/catalog';
 import { exerciseMediaUrl } from '@fitcore/shared/exerciseMedia';
-import { PLACE_LABELS, type PlanPlace } from '@fitcore/shared/plan';
+import { PLACE_LABELS, WEEKDAY_LABELS, WEEKDAY_SHORT, WEEKDAYS, type PlanPlace, type Weekday } from '@fitcore/shared/plan';
 import { comparePlans, summarizeChanges, type ComparableRoutine } from '@fitcore/shared/planChanges';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
@@ -25,6 +25,7 @@ interface StoredRoutine {
   id: number;
   nombre: string;
   orden: number;
+  dias: Weekday[];
   ejercicios_rutina: (PlanExerciseRow & { id: number; orden: number })[];
 }
 
@@ -49,6 +50,7 @@ function newExercise(exercise: Exercise): PlanExerciseRow {
 function comparable(routines: PlanRoutineRow[]): ComparableRoutine[] {
   return routines.map((routine) => ({
     name: routine.nombre,
+    days: routine.dias,
     exercises: routine.ejercicios.map((item) => ({
       exerciseId: item.ejercicio_id,
       sets: item.series,
@@ -87,7 +89,7 @@ async function loadContext(clientId: string, place: PlanPlace): Promise<Context>
       .maybeSingle<{ zonas_cuidar: Zone[]; equipo_casa: Equipment[] }>(),
     supabase
       .from('planes')
-      .select('rutinas(id, nombre, orden, ejercicios_rutina(id, orden, ejercicio_id, series, reps_min, reps_max, descanso_seg, carga_kg))')
+      .select('rutinas(id, nombre, orden, dias, ejercicios_rutina(id, orden, ejercicio_id, series, reps_min, reps_max, descanso_seg, carga_kg))')
       .eq('cliente_id', clientId)
       .eq('lugar', place)
       .maybeSingle<{ rutinas: StoredRoutine[] }>(),
@@ -100,6 +102,7 @@ async function loadContext(clientId: string, place: PlanPlace): Promise<Context>
     .map((routine) => ({
       id: routine.id,
       nombre: routine.nombre,
+      dias: routine.dias,
       ejercicios: [...routine.ejercicios_rutina]
         .sort((a, b) => a.orden - b.orden)
         .map(({ id, ejercicio_id, series, reps_min, reps_max, descanso_seg, carga_kg }) => ({
@@ -121,7 +124,10 @@ async function loadContext(clientId: string, place: PlanPlace): Promise<Context>
   };
 }
 
-/** El trainer arma el plan de un lugar: rutinas en orden de rotación, cada una con sus ejercicios y su prescripción. */
+/**
+ * El trainer arma el plan de un lugar: rutinas con sus días de la semana, ejercicios y prescripción.
+ * Un día puede tener varias rutinas; se hacen en el orden de esta página.
+ */
 export function PlanEditorPage() {
   const { id = '', lugar } = useParams();
   const place = PLACES.includes(lugar as PlanPlace) ? (lugar as PlanPlace) : 'gimnasio';
@@ -160,7 +166,12 @@ export function PlanEditorPage() {
     });
 
   const addRoutine = () =>
-    setRoutines((current) => [...current, { nombre: `Rutina ${ROUTINE_LETTERS[current.length] ?? current.length + 1}`, ejercicios: [] }]);
+    setRoutines((current) => [...current, { nombre: `Rutina ${ROUTINE_LETTERS[current.length] ?? current.length + 1}`, dias: [], ejercicios: [] }]);
+
+  const toggleDay = (routineIndex: number, day: Weekday) => {
+    const days = routines[routineIndex].dias;
+    updateRoutine(routineIndex, { dias: days.includes(day) ? days.filter((current) => current !== day) : [...days, day].sort((a, b) => a - b) });
+  };
 
   /** El plan ya quedó guardado: si el aviso falla se informa eso, no un error de guardado. */
   const notifyClient = async (current: PlanRoutineRow[]) => {
@@ -176,9 +187,16 @@ export function PlanEditorPage() {
 
   /** Guarda el plan y avisa al teléfono del cliente. */
   const save = async () => {
-    const invalid = routines.find((routine) => routine.nombre.trim() === '' || routine.ejercicios.length === 0);
-    if (invalid) {
-      toast.error(invalid.nombre.trim() === '' ? 'Cada rutina necesita un nombre.' : `La rutina «${invalid.nombre}» no tiene ejercicios.`);
+    const problem = routines
+      .map((routine) => {
+        if (routine.nombre.trim() === '') return 'Cada rutina necesita un nombre.';
+        if (routine.dias.length === 0) return `Elige los días de la rutina «${routine.nombre}».`;
+        if (routine.ejercicios.length === 0) return `La rutina «${routine.nombre}» no tiene ejercicios.`;
+        return undefined;
+      })
+      .find(Boolean);
+    if (problem) {
+      toast.error(problem);
       return;
     }
     const badRange = routines.flatMap((routine) => routine.ejercicios).find((item) => item.reps_max < item.reps_min);
@@ -213,7 +231,7 @@ export function PlanEditorPage() {
           </Link>
           <h1>Plan {PLACE_LABELS[place].toLowerCase()}</h1>
           <p className="muted small">
-            Las rutinas se hacen en este orden y luego vuelven a empezar.
+            Asigna a cada rutina los días que entrena el cliente. Si un día tiene varias rutinas, se hacen en este orden.
             {place === 'casa' && ` Solo aparecen ejercicios posibles con su equipo de casa${context.equipoCasa.length === 0 ? ' (sin equipo registrado: peso corporal)' : ''}.`}
           </p>
         </div>
@@ -246,6 +264,23 @@ export function PlanEditorPage() {
                 Quitar rutina
               </button>
             </div>
+          </div>
+
+          <div className="routine-days" role="group" aria-label={`Días de ${routine.nombre}`}>
+            <span className="muted small">Días</span>
+            {WEEKDAYS.map((day) => (
+              <button
+                key={day}
+                type="button"
+                className={routine.dias.includes(day) ? 'day-chip is-on' : 'day-chip'}
+                aria-pressed={routine.dias.includes(day)}
+                aria-label={WEEKDAY_LABELS[day]}
+                onClick={() => toggleDay(routineIndex, day)}
+              >
+                {WEEKDAY_SHORT[day]}
+              </button>
+            ))}
+            {routine.dias.length === 0 && <span className="small accent">Sin días: el cliente no la verá</span>}
           </div>
 
           {routine.ejercicios.length > 0 && (

@@ -1,5 +1,5 @@
-import { nextTrainingDay, sessionsInWeekOf } from '../domain/history';
 import { compareTrend, lastPerformed, nextPrescription, progressionReason } from '../domain/progression';
+import { trainingDaysInWeek, type DayStatus } from '../domain/schedule';
 import { activeDuration, countSets, sessionVolumeKg } from '../domain/session';
 import { findPersonalRecords } from '../domain/strength';
 import type { Session, WeightUnit } from '../domain/types';
@@ -18,15 +18,15 @@ interface SummaryScreenProps {
   history: Session[];
   /** Sesiones por semana acordadas con el trainer, si ya hay evaluación. */
   weeklyTarget: number | null;
-  /** Rutina que sigue en el plan, para el «Nos vemos». */
-  nextRoutineName?: string;
+  /** Qué queda después de esta sesión: otra rutina hoy o el próximo día de entrenamiento. */
+  after?: DayStatus;
   unit: WeightUnit;
   onDone: () => void;
 }
 
-export function SummaryScreen({ session, finishedAt, history, weeklyTarget, nextRoutineName, unit, onDone }: SummaryScreenProps) {
+export function SummaryScreen({ session, finishedAt, history, weeklyTarget, after, unit, onDone }: SummaryScreenProps) {
   const sets = countSets(session);
-  const weekCount = sessionsInWeekOf(history, session.startedAt).length + 1;
+  const weekCount = trainingDaysInWeek([...history, session], session.startedAt);
   const records = findPersonalRecords(session, history);
   const adjustments = session.exercises.flatMap((item) => {
     const performed = lastPerformed(item);
@@ -48,9 +48,14 @@ export function SummaryScreen({ session, finishedAt, history, weeklyTarget, next
             {weekCount}
             {weeklyTarget !== null && `/${weeklyTarget}`}
           </strong>
-          <span className="muted small">esta semana</span>
+          <span className="muted small">días esta semana</span>
         </ProgressRing>
-        {nextRoutineName && <NextVisit day={nextTrainingDay(finishedAt, weekCount, weeklyTarget)} routineName={nextRoutineName} now={finishedAt} />}
+        {after?.kind === 'routine' && after.index !== undefined && (
+          <p className="next-visit">
+            Hoy te queda <strong>{after.routine.name}</strong>.
+          </p>
+        )}
+        {after?.kind === 'done' && after.next && <NextVisit upcoming={after.next} now={finishedAt} />}
       </header>
 
       <div className="stats">

@@ -4,9 +4,9 @@ import { useAccount } from './account/AccountGate';
 import { enablePush } from './account/notifications';
 import { loadSetup, type LoadedSetup, type PlanNews } from './account/setup';
 import { constraintsFor, findAlternatives } from './domain/adaptation';
-import { sessionOfDay } from './domain/history';
 import { applyPains, mergePain, skipExercise } from './domain/pain';
-import { buildReplacement, createSession, findRoutine, nextRoutine, planFor, planRoutine, refreshSession, strongPainZones } from './domain/routine';
+import { buildReplacement, createSession, findRoutine, planFor, planRoutine, refreshSession, strongPainZones } from './domain/routine';
+import { dayStatus, isScheduled, scheduledDaysPerWeek } from './domain/schedule';
 import { countSets, sessionReducer, type SessionAction } from './domain/session';
 import type { DayCheck, PainReport, Preferences, Session, SessionExercise, TrainingSetup, WeightUnit } from './domain/types';
 import {
@@ -139,10 +139,15 @@ export function App() {
   /** Lugar de hoy: el de la sesión en curso o el elegido, si el trainer armó plan para ese lugar. */
   const trainingPlan = setup && (planFor(setup, session?.placeId ?? preferences.place) ?? setup.plans[0]);
 
+  /** Qué toca hoy en el plan del lugar: rutina pendiente, día cumplido o descanso. */
+  const day = trainingPlan && dayStatus(trainingPlan, history, now);
+  const weeklyTarget = trainingPlan && isScheduled(trainingPlan) ? scheduledDaysPerWeek(trainingPlan) : (setup?.daysPerWeek ?? null);
+
+  /** La rutina de la sesión en curso o la pendiente de hoy; no hay en un día cumplido o de descanso. */
   const todayPlan = (dayCheck?: DayCheck) => {
     if (!setup || !trainingPlan) return undefined;
-    const routine = (session && findRoutine(setup, trainingPlan.place, session.workoutId)) ?? nextRoutine(trainingPlan, history);
-    return planRoutine(routine, trainingPlan.place, setup, history, dayCheck);
+    const routine = (session && findRoutine(setup, trainingPlan.place, session.workoutId)) ?? (day?.kind === 'routine' ? day.routine : undefined);
+    return routine && planRoutine(routine, trainingPlan.place, setup, history, dayCheck);
   };
 
   const plan = todayPlan({ energy: 'normal', pains: todayPains });
@@ -157,15 +162,11 @@ export function App() {
     savePreferences(next).catch(reportStorageError);
   };
 
-  /** Sesión ya hecha hoy (sin una en curso): el día está cumplido. */
-  const doneToday = session === undefined ? sessionOfDay(history, now) : undefined;
-
   const startSession = (dayCheck: DayCheck | undefined) => {
-    if (sessionOfDay(history, Date.now())) return;
-    const day: DayCheck = { energy: dayCheck?.energy ?? 'normal', pains: (dayCheck?.pains ?? []).reduce(mergePain, todayPains) };
-    const startPlan = todayPlan(day);
+    const check: DayCheck = { energy: dayCheck?.energy ?? 'normal', pains: (dayCheck?.pains ?? []).reduce(mergePain, todayPains) };
+    const startPlan = todayPlan(check);
     if (!startPlan) return;
-    setSession(createSession(startPlan, day, Date.now(), createId));
+    setSession(createSession(startPlan, check, Date.now(), createId));
     setTodayPains([]);
     setCheckingDay(false);
     setInWorkout(true);
@@ -202,8 +203,8 @@ export function App() {
           session={session}
           finishedAt={session.finishedAt}
           history={history}
-          weeklyTarget={setup?.daysPerWeek ?? null}
-          nextRoutineName={trainingPlan && nextRoutine(trainingPlan, [...history, session]).name}
+          weeklyTarget={weeklyTarget ?? null}
+          after={trainingPlan && dayStatus(trainingPlan, [...history, session], session.finishedAt)}
           unit={unit}
           onDone={() => closeSummary(session)}
         />
@@ -218,15 +219,16 @@ export function App() {
       <>
         {tab === 'profile' ? (
           <ProfileScreen careZones={setup?.careZones ?? []} preferences={preferences} unit={unit} onChange={changePreferences} onUnitChange={changeUnit} />
-        ) : plan && setup ? (
+        ) : setup && day ? (
           <HomeScreen
             plan={plan}
+            day={day}
+            weeklyTarget={weeklyTarget ?? null}
             setup={setup}
             offline={loadedSetup?.offline ?? false}
             preferences={preferences}
             history={history}
             activeSession={session}
-            doneToday={doneToday}
             unit={unit}
             now={now}
             onStart={() => (preferences.askDayCheck ? setCheckingDay(true) : startSession(undefined))}
