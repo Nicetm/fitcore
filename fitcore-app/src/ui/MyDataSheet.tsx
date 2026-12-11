@@ -15,8 +15,9 @@ interface MyDataSheetProps {
   onClose: () => void;
 }
 
-/** Edición del RUT (usuario de acceso), la fecha de nacimiento, el correo (recuperación de clave) y el teléfono. */
+/** Edición del nombre, el RUT (usuario de acceso), la fecha de nacimiento, el correo (recuperación de clave) y el teléfono. */
 export function MyDataSheet({ clientId, data, onSaved, onClose }: MyDataSheetProps) {
+  const [name, setName] = useState(data.name);
   const [rut, setRut] = useState(formatRut(data.rut));
   const [birthDate, setBirthDate] = useState(data.birthDate ?? '');
   const [email, setEmail] = useState(data.email ?? '');
@@ -27,6 +28,11 @@ export function MyDataSheet({ clientId, data, onSaved, onClose }: MyDataSheetPro
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
+    const trimmedName = name.trim().replace(/\s+/g, ' ');
+    if (trimmedName === '') {
+      setError('Escribe tu nombre.');
+      return;
+    }
     const normalizedRut = normalizeRut(rut);
     if (!normalizedRut) {
       setError('RUT inválido. Revisa el dígito verificador.');
@@ -46,7 +52,7 @@ export function MyDataSheet({ clientId, data, onSaved, onClose }: MyDataSheetPro
       setError('Teléfono inválido. Escríbelo como +56 9 1234 5678.');
       return;
     }
-    const next: MyData = { rut: normalizedRut, birthDate: birthDate || null, email: normalizedEmail, phone: normalizedPhone };
+    const next: MyData = { name: trimmedName, rut: normalizedRut, birthDate: birthDate || null, email: normalizedEmail, phone: normalizedPhone };
     setSaving(true);
     setError(undefined);
     try {
@@ -63,6 +69,10 @@ export function MyDataSheet({ clientId, data, onSaved, onClose }: MyDataSheetPro
   return (
     <Sheet title="Editar mis datos" onClose={onClose}>
       <form className="sheet-form" onSubmit={(event) => void submit(event)}>
+        <label className="account-field">
+          <span className="eyebrow">Nombre completo</span>
+          <input className="text-field" autoComplete="name" autoCapitalize="words" maxLength={80} value={name} onChange={(event) => setName(event.target.value)} required />
+        </label>
         <label className="account-field">
           <span className="eyebrow">RUT</span>
           <input className="text-field" inputMode="text" placeholder="12.345.678-5" maxLength={12} value={rut} onChange={(event) => setRut(formatRutInput(event.target.value))} required />

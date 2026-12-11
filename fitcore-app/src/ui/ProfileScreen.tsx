@@ -26,7 +26,7 @@ interface ProfileScreenProps {
 
 /** Cuenta y preferencias del cliente. El plan, el equipo y las lesiones los define el trainer. */
 export function ProfileScreen({ careZones, preferences, unit, onChange, onUnitChange }: ProfileScreenProps) {
-  const { account, signOut } = useAccount();
+  const { account, signOut, rename } = useAccount();
   const [pending, setPending] = useState<Zone[]>([]);
   const [sending, setSending] = useState<Zone>();
   const [noticeError, setNoticeError] = useState<string>();
@@ -112,7 +112,6 @@ export function ProfileScreen({ careZones, preferences, unit, onChange, onUnitCh
           </ul>
         )}
         {myDataError && <p className="account-error">{myDataError}</p>}
-        <p className="muted small">Para corregir tu nombre, pídelo en la recepción del gimnasio.</p>
       </Field>
 
       {trainer !== null && (
@@ -188,6 +187,7 @@ export function ProfileScreen({ careZones, preferences, unit, onChange, onUnitCh
           data={myData}
           onSaved={(saved) => {
             setMyData(saved);
+            rename(saved.name);
             setEditing(undefined);
           }}
           onClose={() => setEditing(undefined)}

@@ -1,29 +1,44 @@
 import { AccountError, callFunction, supabase } from './account';
 
 export interface MyData {
+  name: string;
   rut: string;
   birthDate: string | null;
   email: string | null;
   phone: string | null;
 }
 
+interface MyDataRow {
+  rut: string;
+  fecha_nacimiento: string | null;
+  correo: string | null;
+  telefono: string | null;
+  perfiles: { nombre: string };
+}
+
 /** Datos personales y de contacto del cliente con sesión iniciada. */
 export async function loadMyData(clientId: string): Promise<MyData> {
   const { data, error } = await supabase
     .from('clientes')
-    .select('rut, fecha_nacimiento, correo, telefono')
+    // `clientes` apunta dos veces a `perfiles` (el cliente y quién lo creó): se indica cuál.
+    .select('rut, fecha_nacimiento, correo, telefono, perfiles!clientes_id_fkey(nombre)')
     .eq('id', clientId)
-    .single<{ rut: string; fecha_nacimiento: string | null; correo: string | null; telefono: string | null }>();
+    .single<MyDataRow>();
   if (error) throw new AccountError('No se pudieron cargar tus datos. Revisa tu conexión.');
-  return { rut: data.rut, birthDate: data.fecha_nacimiento, email: data.correo, phone: data.telefono };
+  return { name: data.perfiles.nombre, rut: data.rut, birthDate: data.fecha_nacimiento, email: data.correo, phone: data.telefono };
 }
 
 /**
- * Guarda los datos ya normalizados (RUT «12345678-5», correo en minúsculas, teléfono internacional o
- * `null`). El RUT es el usuario de acceso: si cambia, desde ahora se entra con el nuevo.
+ * Guarda los datos ya normalizados (nombre sin espacios sobrantes, RUT «12345678-5», correo en minúsculas,
+ * teléfono internacional o `null`). El RUT es el usuario de acceso: si cambia, desde ahora se entra con el nuevo.
  */
 export async function saveMyData(clientId: string, current: MyData, next: MyData): Promise<void> {
   if (next.rut !== current.rut) await callFunction('cambiar-rut', { clienteId: clientId, rut: next.rut });
-  const { error } = await supabase.rpc('actualizar_mis_datos', { p_correo: next.email, p_telefono: next.phone, p_fecha_nacimiento: next.birthDate });
+  const { error } = await supabase.rpc('actualizar_mis_datos', {
+    p_nombre: next.name,
+    p_correo: next.email,
+    p_telefono: next.phone,
+    p_fecha_nacimiento: next.birthDate,
+  });
   if (error) throw new AccountError('No se pudieron guardar tus datos. Revisa tu conexión e intenta de nuevo.');
 }

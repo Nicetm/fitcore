@@ -14,6 +14,8 @@ type GateState =
 interface AccountContextValue {
   account: Account;
   signOut: () => void;
+  /** Refleja en pantalla el nombre que el cliente acaba de guardar. */
+  rename: (name: string) => void;
 }
 
 const AccountContext = createContext<AccountContextValue | null>(null);
@@ -53,6 +55,10 @@ export function AccountGate({ children }: { children: ReactNode }) {
       .then(() => setState({ kind: 'signed-out' }));
   }, []);
 
+  const rename = useCallback((name: string) => {
+    setState((current) => (current.kind === 'ready' ? { kind: 'ready', account: { ...current.account, name } } : current));
+  }, []);
+
   if (state.kind === 'loading') return <LoadingScreen />;
   if (state.kind === 'signed-out') return <LoginScreen initialError={state.error} onSignedIn={() => void refresh()} />;
 
@@ -63,7 +69,7 @@ export function AccountGate({ children }: { children: ReactNode }) {
   }
 
   return (
-    <AccountContext.Provider value={{ account, signOut: leave }}>
+    <AccountContext.Provider value={{ account, signOut: leave, rename }}>
       {children}
       {notice && account.lastDay && (
         <RenewalNoticeSheet
