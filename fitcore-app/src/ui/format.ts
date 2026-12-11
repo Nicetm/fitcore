@@ -1,3 +1,4 @@
+import { isSameDay } from '../domain/history';
 import type { Prescription } from '../domain/progression';
 import type { Measurement, WeightUnit } from '../domain/types';
 import { toDisplayWeight } from '../domain/units';
@@ -53,6 +54,13 @@ export function formatLongDate(timestamp: number): string {
 
 export function formatShortDate(timestamp: number): string {
   return capitalize(shortDateFormat.format(timestamp));
+}
+
+/** Para «Nos vemos …»: «mañana» o «el jueves 17». */
+export function formatNextDay(day: Date, now: number): string {
+  const today = new Date(now);
+  const tomorrow = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1);
+  return isSameDay(tomorrow, day.getTime()) ? 'mañana' : `el ${shortDateFormat.format(day)}`;
 }
 
 export function greeting(timestamp: number): string {

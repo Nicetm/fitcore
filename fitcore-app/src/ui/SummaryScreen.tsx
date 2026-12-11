@@ -1,4 +1,4 @@
-import { sessionsInWeekOf } from '../domain/history';
+import { nextTrainingDay, sessionsInWeekOf } from '../domain/history';
 import { compareTrend, lastPerformed, nextPrescription, progressionReason } from '../domain/progression';
 import { activeDuration, countSets, sessionVolumeKg } from '../domain/session';
 import { findPersonalRecords } from '../domain/strength';
@@ -7,6 +7,7 @@ import { formatClock, formatPrescription, formatShortDate, formatVolume } from '
 import { ActionButton } from './ActionButton';
 import { Icon } from './Icons';
 import { PROGRESSION_TEXT } from './labels';
+import { NextVisit } from './NextVisit';
 import { ProgressRing } from './ProgressRing';
 import { Stat } from './Stat';
 import { TrendMark } from './TrendMark';
@@ -17,11 +18,13 @@ interface SummaryScreenProps {
   history: Session[];
   /** Sesiones por semana acordadas con el trainer, si ya hay evaluación. */
   weeklyTarget: number | null;
+  /** Rutina que sigue en el plan, para el «Nos vemos». */
+  nextRoutineName?: string;
   unit: WeightUnit;
   onDone: () => void;
 }
 
-export function SummaryScreen({ session, finishedAt, history, weeklyTarget, unit, onDone }: SummaryScreenProps) {
+export function SummaryScreen({ session, finishedAt, history, weeklyTarget, nextRoutineName, unit, onDone }: SummaryScreenProps) {
   const sets = countSets(session);
   const weekCount = sessionsInWeekOf(history, session.startedAt).length + 1;
   const records = findPersonalRecords(session, history);
@@ -47,6 +50,7 @@ export function SummaryScreen({ session, finishedAt, history, weeklyTarget, unit
           </strong>
           <span className="muted small">esta semana</span>
         </ProgressRing>
+        {nextRoutineName && <NextVisit day={nextTrainingDay(finishedAt, weekCount, weeklyTarget)} routineName={nextRoutineName} now={finishedAt} />}
       </header>
 
       <div className="stats">

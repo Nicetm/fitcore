@@ -1,8 +1,12 @@
+import { formatPhone, normalizePhone } from '@fitcore/shared/phone';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { TemporaryPassword } from '../components/TemporaryPassword';
 import { errorMessage, invoke, supabase } from '../lib/supabase';
 import { useToast } from '../lib/toast';
 import type { StaffMember } from '../lib/types';
+
+/** Persona del personal con su WhatsApp, el que usan sus alumnos para escribirle desde la app. */
+type StaffRow = StaffMember & { telefono: string | null };
 
 type StaffRole = 'trainer' | 'admin';
 
@@ -15,7 +19,7 @@ interface Created {
 
 /** Personal del gimnasio (solo administradores). */
 export function StaffPage() {
-  const [staff, setStaff] = useState<StaffMember[]>();
+  const [staff, setStaff] = useState<StaffRow[]>();
   const [nombre, setNombre] = useState('');
   const [correo, setCorreo] = useState('');
   const [rol, setRol] = useState<StaffRole>('trainer');
@@ -26,10 +30,10 @@ export function StaffPage() {
   const reload = useCallback(() => {
     supabase
       .from('perfiles')
-      .select('id, nombre, rol, activo')
+      .select('id, nombre, rol, activo, telefono')
       .in('rol', ['admin', 'trainer'])
       .order('nombre')
-      .returns<StaffMember[]>()
+      .returns<StaffRow[]>()
       .then(({ data, error: loadError }) => (loadError ? toast.error(errorMessage(loadError)) : setStaff(data)));
   }, [toast]);
 
@@ -79,6 +83,7 @@ export function StaffPage() {
             <tr>
               <th>Nombre</th>
               <th>Rol</th>
+              <th>WhatsApp</th>
               <th>Estado</th>
             </tr>
           </thead>
@@ -87,6 +92,9 @@ export function StaffPage() {
               <tr key={member.id}>
                 <td>{member.nombre}</td>
                 <td>{ROLE_LABELS[member.rol as StaffRole]}</td>
+                <td>
+                  <PhoneCell member={member} onSaved={reload} />
+                </td>
                 <td>{member.activo ? 'Activo' : 'Inactivo'}</td>
               </tr>
             ))}
@@ -104,5 +112,55 @@ export function StaffPage() {
         />
       )}
     </section>
+  );
+}
+
+/** WhatsApp de la persona: los alumnos de un trainer le escriben a este número desde la app. */
+function PhoneCell({ member, onSaved }: { member: StaffRow; onSaved: () => void }) {
+  const [editing, setEditing] = useState(false);
+  const [value, setValue] = useState(member.telefono ? formatPhone(member.telefono) : '');
+  const [saving, setSaving] = useState(false);
+  const toast = useToast();
+
+  const save = async (event: FormEvent) => {
+    event.preventDefault();
+    const phone = value.trim() === '' ? null : normalizePhone(value);
+    if (phone === undefined) {
+      toast.error('Teléfono inválido. Usa un celular chileno (9 1234 5678) o un número con código de país (+…).');
+      return;
+    }
+    setSaving(true);
+    const { error } = await supabase.rpc('actualizar_telefono_personal', { p_persona: member.id, p_telefono: phone });
+    setSaving(false);
+    if (error) {
+      toast.error(errorMessage(error));
+      return;
+    }
+    toast.success(phone ? `WhatsApp de ${member.nombre} guardado.` : `Se quitó el WhatsApp de ${member.nombre}.`);
+    setEditing(false);
+    onSaved();
+  };
+
+  if (!editing) {
+    return (
+      <span className="phone-cell">
+        {member.telefono ? formatPhone(member.telefono) : <span className="muted">Sin registrar</span>}
+        <button type="button" className="link" onClick={() => setEditing(true)}>
+          Editar
+        </button>
+      </span>
+    );
+  }
+
+  return (
+    <form className="phone-cell" onSubmit={(event) => void save(event)}>
+      <input type="tel" value={value} onChange={(event) => setValue(event.target.value)} placeholder="+56 9 1234 5678" aria-label={`WhatsApp de ${member.nombre}`} autoFocus />
+      <button type="submit" className="link" disabled={saving}>
+        Guardar
+      </button>
+      <button type="button" className="link muted-link" onClick={() => setEditing(false)}>
+        Cancelar
+      </button>
+    </form>
   );
 }

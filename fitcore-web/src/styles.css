@@ -653,6 +653,21 @@ textarea:focus {
   margin-top: 2px;
 }
 
+/* WhatsApp del personal, editable en la misma celda. */
+.phone-cell {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.phone-cell input {
+  width: 190px;
+}
+
+.link.muted-link {
+  color: var(--muted);
+}
+
 /* Ejercicio sin animación: mismo espacio que la miniatura, para que las filas queden alineadas. */
 .exercise-thumb.is-empty {
   background: var(--surface-3);

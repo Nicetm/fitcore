@@ -3,7 +3,9 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { AccountError } from '../account/account';
 import { useAccount } from '../account/AccountGate';
 import { loadPendingZoneNotices, notifyZoneRelief } from '../account/careZones';
+import { loadMyTrainer, type MyTrainer } from '../account/trainer';
 import type { Preferences, WeightUnit, Zone } from '../domain/types';
+import { ContactTrainerSheet } from './ContactTrainerSheet';
 import { Icon } from './Icons';
 import { ZONE_LABELS } from './labels';
 import { UnitToggle } from './UnitToggle';
@@ -23,9 +25,14 @@ export function ProfileScreen({ careZones, preferences, unit, onChange, onUnitCh
   const [pending, setPending] = useState<Zone[]>([]);
   const [sending, setSending] = useState<Zone>();
   const [noticeError, setNoticeError] = useState<string>();
+  /** `null` mientras carga; `undefined` si no tiene trainer asignado. */
+  const [trainer, setTrainer] = useState<MyTrainer | undefined | null>(null);
+  const [trainerError, setTrainerError] = useState<string>();
+  const [writing, setWriting] = useState(false);
 
   useEffect(() => {
     loadPendingZoneNotices(account.id).then(setPending, (error: unknown) => setNoticeError(errorText(error)));
+    loadMyTrainer().then(setTrainer, (error: unknown) => setTrainerError(errorText(error)));
   }, [account.id]);
 
   const notify = async (zone: Zone) => {
@@ -62,6 +69,26 @@ export function ProfileScreen({ careZones, preferences, unit, onChange, onUnitCh
           </button>
         </div>
       </Field>
+
+      {trainer !== null && (
+        <Field title="Tu trainer">
+          <div className="row-card">
+            <span className="thumb" aria-hidden="true">
+              <Icon name="message" size="md" />
+            </span>
+            <span className="row-main row-stack">
+              <span className="item-text">{trainer?.name ?? 'Sin trainer asignado'}</span>
+              {trainer && !trainer.phone && <span className="muted small">Aún no tiene WhatsApp registrado en el gimnasio</span>}
+            </span>
+            {trainer?.phone && (
+              <button type="button" className="text-button" onClick={() => setWriting(true)}>
+                Escribir
+              </button>
+            )}
+          </div>
+        </Field>
+      )}
+      {trainerError && <p className="account-error">{trainerError}</p>}
 
       <Field title="Zonas a cuidar">
         {careZones.length === 0 ? (
@@ -108,6 +135,8 @@ export function ProfileScreen({ careZones, preferences, unit, onChange, onUnitCh
           <span className="switch" aria-hidden="true" />
         </button>
       </Field>
+
+      {writing && trainer?.phone && <ContactTrainerSheet trainer={{ ...trainer, phone: trainer.phone }} onClose={() => setWriting(false)} />}
     </div>
   );
 }

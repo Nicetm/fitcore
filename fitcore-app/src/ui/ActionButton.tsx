@@ -13,13 +13,23 @@ interface ActionButtonProps {
   type?: 'button' | 'submit';
   disabled?: boolean;
   onClick?: () => void;
+  /** Abre este enlace fuera de la app (p. ej. WhatsApp) en lugar de ejecutar una acción. */
+  href?: string;
 }
 
 const WIDTH_CLASS = { block: 'button-block', grow: 'button-grow', auto: '' } as const;
 
 /** Botón grande de la app: siempre ícono y texto, para que todas las acciones se lean igual. */
-export function ActionButton({ icon, label, variant = 'primary', width = 'block', type = 'button', disabled, onClick }: ActionButtonProps) {
+export function ActionButton({ icon, label, variant = 'primary', width = 'block', type = 'button', disabled, onClick, href }: ActionButtonProps) {
   const className = ['button', variant === 'primary' ? 'button-primary' : 'button-ghost', WIDTH_CLASS[width]].filter(Boolean).join(' ');
+  if (href) {
+    return (
+      <a className={className} href={href} target="_blank" rel="noopener noreferrer" onClick={onClick}>
+        <Icon name={icon} />
+        {label}
+      </a>
+    );
+  }
   return (
     <button type={type} className={className} disabled={disabled} onClick={onClick}>
       <Icon name={icon} />

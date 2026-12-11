@@ -1,16 +1,17 @@
 import { PLACE_LABELS } from '@fitcore/shared/plan';
 import { useState } from 'react';
-import { isSameDay, sessionsInWeekOf, weekDays, weekStreak } from '../domain/history';
+import { isSameDay, nextTrainingDay, sessionsInWeekOf, weekDays, weekStreak } from '../domain/history';
 import { repeatedPainZones } from '../domain/pain';
 import { estimateMinutes, muscles, sessionLoads, type Plan, type PlannedExercise } from '../domain/routine';
-import { countSets, sessionVolumeKg } from '../domain/session';
+import { activeDuration, countSets, sessionVolumeKg } from '../domain/session';
 import type { PainReport, PlanPlace, Preferences, Session, TrainingSetup, WeightUnit, Zone } from '../domain/types';
 import { ActionButton } from './ActionButton';
 import { ExerciseInfoSheet } from './ExerciseInfoSheet';
-import { formatLongDate, formatPrescription, formatVolume, greeting } from './format';
+import { formatClock, formatLongDate, formatPrescription, formatVolume, greeting } from './format';
 import { ExerciseThumb, Icon } from './Icons';
 import { ZONE_LABELS } from './labels';
 import { Logo } from './Logo';
+import { NextVisit } from './NextVisit';
 import { Sheet } from './Sheet';
 import { Stat } from './Stat';
 
@@ -23,6 +24,8 @@ interface HomeScreenProps {
   preferences: Preferences;
   history: Session[];
   activeSession?: Session;
+  /** Sesión ya terminada hoy: el día queda cumplido y no se empieza otra rutina. */
+  doneToday?: Session;
   unit: WeightUnit;
   now: number;
   onStart: () => void;
@@ -67,7 +70,17 @@ export function HomeScreen(props: HomeScreenProps) {
         </section>
       ))}
 
-      <TodayPlan {...props} sessionNumber={weekSessions.length + 1} />
+      {props.doneToday ? (
+        <DoneToday
+          session={props.doneToday}
+          nextDay={nextTrainingDay(now, weekSessions.length, setup.daysPerWeek)}
+          nextRoutineName={props.plan.routine.name}
+          unit={unit}
+          now={now}
+        />
+      ) : (
+        <TodayPlan {...props} sessionNumber={weekSessions.length + 1} />
+      )}
 
       <div className="stats">
         <Stat icon="flame" value={weekStreak(history, now)} label="racha semanal" />
@@ -115,6 +128,47 @@ function WeekStrip({ history, now }: { history: Session[]; now: number }) {
         );
       })}
     </div>
+  );
+}
+
+interface DoneTodayProps {
+  session: Session;
+  nextDay: Date;
+  nextRoutineName: string;
+  unit: WeightUnit;
+  now: number;
+}
+
+/** Día cumplido: resumen de la sesión de hoy y cuándo toca la siguiente. Una sesión por día. */
+function DoneToday({ session, nextDay, nextRoutineName, unit, now }: DoneTodayProps) {
+  const sets = countSets(session);
+  return (
+    <section className="hero">
+      <div className="hero-top">
+        <div className="hero-text">
+          <p className="eyebrow">Hoy · {session.name}</p>
+          <h2 className="hero-title">Entrenamiento listo</h2>
+        </div>
+        <span className="hero-icon">
+          <Icon name="check" size="lg" />
+        </span>
+      </div>
+      <div className="hero-meta">
+        <span className="muted small with-icon">
+          <Icon name="clock" />
+          {formatClock(activeDuration(session, session.finishedAt ?? now))}
+        </span>
+        <span className="muted small with-icon">
+          <Icon name="check" />
+          {sets.done}/{sets.total} series
+        </span>
+        <span className="muted small with-icon">
+          <Icon name="dumbbell" />
+          {formatVolume(sessionVolumeKg(session), unit)} {unit}
+        </span>
+      </div>
+      <NextVisit day={nextDay} routineName={nextRoutineName} now={now} />
+    </section>
   );
 }
 

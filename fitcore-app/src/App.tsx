@@ -4,6 +4,7 @@ import { useAccount } from './account/AccountGate';
 import { enablePush } from './account/notifications';
 import { loadSetup, type LoadedSetup, type PlanNews } from './account/setup';
 import { constraintsFor, findAlternatives } from './domain/adaptation';
+import { sessionOfDay } from './domain/history';
 import { applyPains, mergePain, skipExercise } from './domain/pain';
 import { buildReplacement, createSession, findRoutine, nextRoutine, planFor, planRoutine, refreshSession, strongPainZones } from './domain/routine';
 import { countSets, sessionReducer, type SessionAction } from './domain/session';
@@ -156,7 +157,11 @@ export function App() {
     savePreferences(next).catch(reportStorageError);
   };
 
+  /** Sesión ya hecha hoy (sin una en curso): el día está cumplido. */
+  const doneToday = session === undefined ? sessionOfDay(history, now) : undefined;
+
   const startSession = (dayCheck: DayCheck | undefined) => {
+    if (sessionOfDay(history, Date.now())) return;
     const day: DayCheck = { energy: dayCheck?.energy ?? 'normal', pains: (dayCheck?.pains ?? []).reduce(mergePain, todayPains) };
     const startPlan = todayPlan(day);
     if (!startPlan) return;
@@ -198,6 +203,7 @@ export function App() {
           finishedAt={session.finishedAt}
           history={history}
           weeklyTarget={setup?.daysPerWeek ?? null}
+          nextRoutineName={trainingPlan && nextRoutine(trainingPlan, [...history, session]).name}
           unit={unit}
           onDone={() => closeSummary(session)}
         />
@@ -220,6 +226,7 @@ export function App() {
             preferences={preferences}
             history={history}
             activeSession={session}
+            doneToday={doneToday}
             unit={unit}
             now={now}
             onStart={() => (preferences.askDayCheck ? setCheckingDay(true) : startSession(undefined))}

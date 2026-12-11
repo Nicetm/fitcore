@@ -393,6 +393,22 @@ strong {
   outline: none;
 }
 
+/* Texto de varias líneas (mensaje al trainer). */
+textarea.text-field {
+  width: 100%;
+  height: auto;
+  min-height: 120px;
+  padding: var(--space-3) var(--space-4);
+  font: inherit;
+  line-height: 1.4;
+  resize: none;
+}
+
+/* Botón que abre un enlace externo (WhatsApp). */
+a.button {
+  text-decoration: none;
+}
+
 .stepper {
   display: flex;
   align-items: center;
@@ -662,6 +678,18 @@ strong {
   align-items: center;
   justify-content: space-between;
   gap: var(--space-2);
+}
+
+/* «Nos vemos el jueves 17 para Torso.»: el día y la rutina resaltan en blanco. */
+.next-visit {
+  color: var(--muted);
+  font-size: var(--text-md);
+  line-height: 1.4;
+}
+
+.next-visit strong {
+  color: var(--text);
+  font-weight: var(--weight-semibold);
 }
 
 .place-button {
