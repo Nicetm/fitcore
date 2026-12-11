@@ -18,6 +18,8 @@
  */
 :root {
   --bg: #080808;
+  /* Barras fijas (hora, navegación, botón del entrenamiento): dejan ver la foto de fondo, como la web. */
+  --bar: rgb(8 8 8 / 70%);
   --surface: #171717;
   --surface-2: #1f1f1f;
   --surface-3: #292929;
@@ -100,7 +102,8 @@ body::before {
   right: 0;
   z-index: 20;
   height: env(safe-area-inset-top);
-  background: var(--bg);
+  background: var(--bar);
+  backdrop-filter: blur(12px);
 }
 
 button,
@@ -1084,7 +1087,8 @@ a.button {
   gap: var(--space-3);
   margin-top: auto;
   padding: var(--space-4) var(--gutter) calc(env(safe-area-inset-bottom) + var(--space-4));
-  background: var(--bg);
+  background: var(--bar);
+  backdrop-filter: blur(12px);
 }
 
 /* Descanso y cronómetro de series por tiempo. */
@@ -1281,7 +1285,8 @@ a.button {
   justify-content: space-around;
   padding: var(--space-2) 0 calc(env(safe-area-inset-bottom) + var(--space-2));
   border-top: 1px solid var(--line);
-  background: var(--bg);
+  background: var(--bar);
+  backdrop-filter: blur(12px);
 }
 
 .nav-item {
