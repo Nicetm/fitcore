@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { useSession } from '../lib/session';
 import { errorMessage, supabase } from '../lib/supabase';
 import { useToast } from '../lib/toast';
+import { Brand } from '../components/Brand';
 
 const MIN_LENGTH = 8;
 
@@ -39,6 +40,7 @@ export function ChangePasswordPage() {
   return (
     <div className="auth">
       <form className="card auth-card" onSubmit={(event) => void submit(event)}>
+        <Brand />
         <h1>Crea tu clave</h1>
         <p className="muted small">Reemplaza la clave temporal por una que solo tú conozcas.</p>
         <label className="field">

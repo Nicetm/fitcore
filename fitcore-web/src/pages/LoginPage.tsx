@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { useSession } from '../lib/session';
 import { supabase } from '../lib/supabase';
 import { useToast } from '../lib/toast';
+import { Brand } from '../components/Brand';
 
 export function LoginPage() {
   const { accessError } = useSession();
@@ -25,9 +26,7 @@ export function LoginPage() {
   return (
     <div className="auth">
       <form className="card auth-card" onSubmit={(event) => void submit(event)}>
-        <p className="brand">
-          FIT<span className="accent">CORE</span>
-        </p>
+        <Brand />
         <h1>Personal del gimnasio</h1>
         <label className="field">
           <span>Correo</span>

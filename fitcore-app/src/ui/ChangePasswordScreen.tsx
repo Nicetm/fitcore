@@ -2,6 +2,7 @@ import { passwordProblem } from '@fitcore/shared/password';
 import { useState, type FormEvent } from 'react';
 import { AccountError, changePassword } from '../account/account';
 import { ActionButton } from './ActionButton';
+import { Logo } from './Logo';
 
 interface ChangePasswordScreenProps {
   onDone: () => void;
@@ -39,6 +40,9 @@ export function ChangePasswordScreen({ onDone, onSignOut }: ChangePasswordScreen
 
   return (
     <form className="screen account" onSubmit={(event) => void submit(event)}>
+      <div className="account-brand">
+        <Logo size={180} />
+      </div>
       <div className="account-heading">
         <h1 className="title">Crea tu clave</h1>
         <p className="muted small">Reemplaza la clave que te entregó el gimnasio por una que solo tú conozcas.</p>

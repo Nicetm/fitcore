@@ -36,7 +36,7 @@ export function LoginScreen({ initialError, onSignedIn }: LoginScreenProps) {
   return (
     <form className="screen account" onSubmit={(event) => void submit(event)}>
       <div className="account-brand">
-        <Logo size={72} />
+        <Logo size={220} />
         <p className="brand">
           FIT<span className="accent">CORE</span>
         </p>

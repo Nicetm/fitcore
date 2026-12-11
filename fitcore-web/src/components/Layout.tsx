@@ -1,5 +1,6 @@
 import { NavLink, Outlet } from 'react-router';
 import { useProfile, useSession } from '../lib/session';
+import { Brand } from './Brand';
 import { Icon, type IconName } from './Icon';
 
 const ROLE_LABELS = { admin: 'Administrador', trainer: 'Personal trainer', cliente: 'Cliente' } as const;
@@ -21,9 +22,7 @@ export function Layout() {
   return (
     <div className="layout">
       <aside className="sidebar">
-        <p className="brand">
-          FIT<span className="accent">CORE</span>
-        </p>
+        <Brand compact />
         <nav className="nav">
           {links.map(({ to, icon, label }) => (
             <NavLink key={to} to={to} title={label} aria-label={label}>

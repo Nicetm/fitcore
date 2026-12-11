@@ -1473,6 +1473,13 @@ a.button {
   margin-bottom: var(--space-3);
 }
 
+/* Emblema con fondo transparente: la sombra lo separa de la foto de fondo. */
+.logo {
+  max-width: 70%;
+  height: auto;
+  filter: drop-shadow(0 4px 12px rgb(0 0 0 / 50%));
+}
+
 /* «Volver» arriba a la izquierda, como en el resto de las pantallas; no se mueve con el formulario. */
 .account-back {
   position: absolute;

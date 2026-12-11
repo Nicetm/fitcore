@@ -107,6 +107,27 @@ h3 {
   letter-spacing: 0.12em;
 }
 
+/* Emblema y nombre: centrados; en la barra superior (tablet y teléfono) van en línea. */
+.brand-block {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.brand-block.is-compact {
+  gap: 2px;
+}
+
+.brand-logo {
+  height: auto;
+  filter: drop-shadow(0 4px 10px rgb(0 0 0 / 45%));
+}
+
+.brand-block.is-compact .brand-logo {
+  width: 150px;
+}
+
 /* ---------- Botones ---------- */
 
 .button {
@@ -1277,6 +1298,15 @@ img.picker-thumb {
 
   .brand {
     font-size: 1.05rem;
+  }
+
+  .brand-block.is-compact {
+    flex-direction: row;
+    gap: 6px;
+  }
+
+  .brand-block.is-compact .brand-logo {
+    width: 66px;
   }
 
   .nav {

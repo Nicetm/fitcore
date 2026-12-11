@@ -98,7 +98,7 @@ export function NoPlanScreen({ offline }: { offline: boolean }) {
   return (
     <div className="screen account">
       <div className="account-brand">
-        <Logo size={72} />
+        <Logo size={180} />
       </div>
       <div className="account-heading">
         <h1 className="title">{offline ? 'Sin conexión' : 'Tu plan está en preparación'}</h1>

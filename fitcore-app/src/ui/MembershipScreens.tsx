@@ -14,7 +14,7 @@ export function MembershipBlockedScreen({ lastDay, onRetry, onSignOut }: Blocked
   return (
     <div className="screen account">
       <div className="account-brand">
-        <Logo size={72} />
+        <Logo size={180} />
       </div>
       <div className="account-heading">
         <h1 className="title">Tu plan venció</h1>
