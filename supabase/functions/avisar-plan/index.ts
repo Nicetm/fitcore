@@ -1,6 +1,6 @@
 /**
  * Avisa al cliente en su teléfono que el trainer actualizó su plan.
- * Lo llama la web después de «Guardar y avisar al cliente»; solo el admin o el trainer vigente.
+ * Lo llama la web después de guardar el plan; solo el trainer vigente.
  */
 import { withSupabase } from 'npm:@supabase/server@1';
 import { sendPush } from '../_shared/fcm.ts';
@@ -24,9 +24,9 @@ export default {
       if (!lugar) throw new HttpError(400, 'Lugar inválido.');
       const resumen = requireText(body.resumen, 'el resumen').slice(0, MAX_BODY_LENGTH);
 
-      const { data: allowed, error: permissionError } = await ctx.supabase.rpc('puede_gestionar', { cliente: clienteId });
+      const { data: allowed, error: permissionError } = await ctx.supabase.rpc('es_trainer_de', { cliente: clienteId });
       if (permissionError) throw fromPostgres(permissionError);
-      if (!allowed) throw new HttpError(403, 'Solo el administrador o el trainer del cliente pueden avisarle.');
+      if (!allowed) throw new HttpError(403, 'Solo el trainer del cliente puede avisarle de su plan.');
 
       const { data: devices, error: devicesError } = await ctx.supabaseAdmin.from('dispositivos').select('token').eq('cliente_id', clienteId);
       if (devicesError) throw fromPostgres(devicesError);

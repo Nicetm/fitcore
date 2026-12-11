@@ -1,8 +1,10 @@
 import { ZONE_LABELS, type Zone } from '@fitcore/shared/catalog';
-import { membershipStatus, PLAN_LABELS } from '@fitcore/shared/membership';
-import { RENEWAL_CHANNEL_LABELS } from '@fitcore/shared/payments';
+import { membershipStatus, PLAN_LABELS, todayInChile } from '@fitcore/shared/membership';
+import { money, RENEWAL_CHANNEL_LABELS } from '@fitcore/shared/payments';
+import { whatsappUrl } from '@fitcore/shared/phone';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
+import { IconLink } from '../components/IconButton';
 import { MembershipBadge } from '../components/MembershipBadge';
 import { PageHeader } from '../components/PageHeader';
 import { useProfile } from '../lib/session';
@@ -15,37 +17,7 @@ const INACTIVE_DAYS = 7;
 /** Las vencidas hace más tiempo se consideran clientes que se fueron, no pendientes del día. */
 const RECENTLY_EXPIRED_DAYS = 30;
 
-interface Dashboard {
-  clients: ClientRow[];
-  activity: Map<string, Activity>;
-  withPlan: Set<string>;
-  notices: { id: number; cliente_id: string; zona: Zone; creado_en: string }[];
-  requests: RenewalRequest[];
-}
-
-async function loadDashboard(): Promise<Dashboard> {
-  const [clients, activity, plans, notices, requests] = await Promise.all([
-    supabase.from('vista_clientes').select('*').eq('activo', true).order('nombre').returns<ClientRow[]>(),
-    supabase.from('vista_actividad').select('*').returns<Activity[]>(),
-    supabase.from('planes').select('cliente_id').returns<{ cliente_id: string }[]>(),
-    supabase.from('avisos_zona').select('id, cliente_id, zona, creado_en').eq('estado', 'pendiente').order('creado_en').returns<Dashboard['notices']>(),
-    supabase
-      .from('solicitudes_renovacion')
-      .select('id, cliente_id, plan, medio, creada_en')
-      .is('atendida_en', null)
-      .order('creada_en')
-      .returns<RenewalRequest[]>(),
-  ]);
-  const failed = [clients, activity, plans, notices, requests].find((result) => result.error);
-  if (failed?.error) throw failed.error;
-  return {
-    clients: clients.data ?? [],
-    activity: new Map((activity.data ?? []).map((row) => [row.cliente_id, row])),
-    withPlan: new Set((plans.data ?? []).map((row) => row.cliente_id)),
-    notices: notices.data ?? [],
-    requests: requests.data ?? [],
-  };
-}
+const DEFAULT_OFFER = 'Hola {nombre}, te echamos de menos en FitCore. Vuelve este mes y retoma tu plan donde lo dejaste. ¿Te reservo un cupo?';
 
 function daysSince(timestamp: string): number {
   return Math.floor((Date.now() - Date.parse(timestamp)) / 86_400_000);
@@ -87,14 +59,198 @@ function Panel({ title, hint, empty, rows }: PanelProps) {
   );
 }
 
-/** Inicio del personal: lo que requiere atención hoy, sin entrar cliente por cliente. */
+function Stat({ label, value }: { label: string; value: ReactNode }) {
+  return (
+    <div className="stat">
+      <span className="muted small">{label}</span>
+      <strong className="stat-value">{value}</strong>
+    </div>
+  );
+}
+
+/** Inicio: lo que requiere atención hoy. El admin ve la caja y los clientes; el trainer, sus alumnos. */
 export function DashboardPage() {
   const profile = useProfile();
+  return profile.rol === 'admin' ? <AdminDashboard /> : <TrainerDashboard />;
+}
+
+// ---------------------------------------------------------------- Admin: caja y clientes
+
+interface Contact {
+  id: string;
+  telefono: string | null;
+  correo: string | null;
+}
+
+interface AdminData {
+  clients: ClientRow[];
+  contacts: Map<string, Contact>;
+  requests: RenewalRequest[];
+  /** Membresías registradas este mes (monto y cuándo se registraron). */
+  payments: { monto: number; registrado_en: string }[];
+}
+
+async function loadAdmin(): Promise<AdminData> {
+  const monthStart = `${todayInChile().slice(0, 8)}01`;
+  const [clients, contacts, requests, payments] = await Promise.all([
+    supabase.from('vista_clientes').select('*').eq('activo', true).order('nombre').returns<ClientRow[]>(),
+    supabase.from('clientes').select('id, telefono, correo').returns<Contact[]>(),
+    supabase
+      .from('solicitudes_renovacion')
+      .select('id, cliente_id, plan, medio, creada_en')
+      .is('atendida_en', null)
+      .order('creada_en')
+      .returns<RenewalRequest[]>(),
+    supabase.from('membresias').select('monto, registrado_en').gte('registrado_en', monthStart).returns<AdminData['payments']>(),
+  ]);
+  const failed = [clients, contacts, requests, payments].find((result) => result.error);
+  if (failed?.error) throw failed.error;
+  return {
+    clients: clients.data ?? [],
+    contacts: new Map((contacts.data ?? []).map((row) => [row.id, row])),
+    requests: requests.data ?? [],
+    payments: payments.data ?? [],
+  };
+}
+
+function AdminDashboard() {
+  const profile = useProfile();
   const toast = useToast();
-  const [data, setData] = useState<Dashboard>();
+  const [data, setData] = useState<AdminData>();
 
   useEffect(() => {
-    loadDashboard().then(setData, (caught: unknown) => toast.error(errorMessage(caught)));
+    loadAdmin().then(setData, (caught: unknown) => toast.error(errorMessage(caught)));
+  }, [toast]);
+
+  if (!data) return <p className="muted">Cargando…</p>;
+
+  const today = todayInChile();
+  const name = (id: string) => data.clients.find((client) => client.id === id)?.nombre ?? 'Cliente';
+  const collectedToday = data.payments.filter((payment) => todayInChile(new Date(payment.registrado_en)) === today).reduce((sum, payment) => sum + payment.monto, 0);
+  const collectedMonth = data.payments.reduce((sum, payment) => sum + payment.monto, 0);
+  const expiring = data.clients.filter((client) => membershipStatus(client.vence).kind === 'por-vencer');
+  const lapsed = data.clients.filter((client) => {
+    const kind = membershipStatus(client.vence).kind;
+    return kind === 'vencida' || kind === 'sin-membresia';
+  });
+  const current = data.clients.length - lapsed.length;
+
+  return (
+    <section>
+      <PageHeader title="Inicio" subtitle={`Hola, ${profile.nombre.split(' ')[0]}. La caja y los clientes de hoy.`} />
+
+      <div className="stat-row">
+        <Stat label="Cobrado hoy" value={money.format(collectedToday)} />
+        <Stat label="Cobrado este mes" value={money.format(collectedMonth)} />
+        <Stat label="Con membresía vigente" value={current} />
+        <Stat label="Solicitudes de renovación" value={data.requests.length} />
+      </div>
+
+      <div className="dashboard-grid">
+        <Panel
+          title="Solicitudes de renovación"
+          hint="Pidieron renovar desde la app. Al recibir el pago, regístralo en su ficha."
+          empty="No hay solicitudes pendientes."
+          rows={data.requests.map((request) => ({
+            id: request.cliente_id,
+            nombre: name(request.cliente_id),
+            detail: `${PLAN_LABELS[request.plan]} · ${RENEWAL_CHANNEL_LABELS[request.medio]} · ${new Date(request.creada_en).toLocaleDateString('es-CL')}`,
+          }))}
+        />
+        <Panel
+          title="Por vencer"
+          hint="Vencen en los próximos días: recuérdales renovar."
+          empty="Ninguna membresía vence esta semana."
+          rows={expiring.map((client) => ({ id: client.id, nombre: client.nombre, detail: <MembershipBadge lastDay={client.vence} /> }))}
+        />
+        <WinBackPanel clients={lapsed} contacts={data.contacts} />
+      </div>
+    </section>
+  );
+}
+
+/** Clientes sin membresía vigente: se les escribe con una oferta para que vuelvan. */
+function WinBackPanel({ clients, contacts }: { clients: ClientRow[]; contacts: Map<string, Contact> }) {
+  const [offer, setOffer] = useState(DEFAULT_OFFER);
+  const message = (nombre: string) => offer.replaceAll('{nombre}', nombre.split(' ')[0]);
+
+  return (
+    <article className="card win-back">
+      <div className="card-header">
+        <h2>Sin membresía</h2>
+        <span className={clients.length > 0 ? 'count-badge is-on' : 'count-badge'}>{clients.length}</span>
+      </div>
+      {clients.length === 0 ? (
+        <p className="muted small">Todos los clientes tienen su membresía al día.</p>
+      ) : (
+        <>
+          <label className="field">
+            <span>Mensaje de la oferta · {'{nombre}'} se reemplaza por el nombre</span>
+            <textarea rows={3} value={offer} onChange={(event) => setOffer(event.target.value)} />
+          </label>
+          <ul className="panel-list">
+            {clients.map((client) => {
+              const contact = contacts.get(client.id);
+              const status = membershipStatus(client.vence);
+              return (
+                <li key={client.id} className="panel-row">
+                  <Link to={`/clientes/${client.id}`} className="win-back-name">
+                    <strong>{client.nombre}</strong>
+                    <span className="muted small">{status.kind === 'vencida' ? `Venció hace ${status.daysAgo} días` : 'Nunca tuvo membresía'}</span>
+                  </Link>
+                  <span className="win-back-actions">
+                    {contact?.telefono && <IconLink icon="message" label="Enviar oferta por WhatsApp" href={whatsappUrl(contact.telefono, message(client.nombre))} />}
+                    {contact?.correo && (
+                      <IconLink
+                        icon="mail"
+                        label="Enviar oferta por correo"
+                        href={`mailto:${contact.correo}?subject=${encodeURIComponent('Vuelve a FitCore')}&body=${encodeURIComponent(message(client.nombre))}`}
+                      />
+                    )}
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+        </>
+      )}
+    </article>
+  );
+}
+
+// ---------------------------------------------------------------- Trainer: sus alumnos
+
+interface TrainerData {
+  clients: ClientRow[];
+  activity: Map<string, Activity>;
+  withPlan: Set<string>;
+  notices: { id: number; cliente_id: string; zona: Zone; creado_en: string }[];
+}
+
+async function loadTrainer(): Promise<TrainerData> {
+  const [clients, activity, plans, notices] = await Promise.all([
+    supabase.from('vista_clientes').select('*').eq('activo', true).order('nombre').returns<ClientRow[]>(),
+    supabase.from('vista_actividad').select('*').returns<Activity[]>(),
+    supabase.from('planes').select('cliente_id').returns<{ cliente_id: string }[]>(),
+    supabase.from('avisos_zona').select('id, cliente_id, zona, creado_en').eq('estado', 'pendiente').order('creado_en').returns<TrainerData['notices']>(),
+  ]);
+  const failed = [clients, activity, plans, notices].find((result) => result.error);
+  if (failed?.error) throw failed.error;
+  return {
+    clients: clients.data ?? [],
+    activity: new Map((activity.data ?? []).map((row) => [row.cliente_id, row])),
+    withPlan: new Set((plans.data ?? []).map((row) => row.cliente_id)),
+    notices: notices.data ?? [],
+  };
+}
+
+function TrainerDashboard() {
+  const profile = useProfile();
+  const toast = useToast();
+  const [data, setData] = useState<TrainerData>();
+
+  useEffect(() => {
+    loadTrainer().then(setData, (caught: unknown) => toast.error(errorMessage(caught)));
   }, [toast]);
 
   if (!data) return <p className="muted">Cargando…</p>;
@@ -120,41 +276,13 @@ export function DashboardPage() {
       <PageHeader title="Inicio" subtitle={`Hola, ${profile.nombre.split(' ')[0]}. Esto es lo que requiere atención hoy.`} />
 
       <div className="stat-row">
-        <div className="stat">
-          <span className="muted small">{profile.rol === 'trainer' ? 'Alumnos activos' : 'Clientes activos'}</span>
-          <strong className="stat-value">{data.clients.length}</strong>
-        </div>
-        <div className="stat">
-          <span className="muted small">Entrenaron hoy</span>
-          <strong className="stat-value">{trainedToday}</strong>
-        </div>
-        <div className="stat">
-          <span className="muted small">Membresías por revisar</span>
-          <strong className="stat-value">{memberships.length}</strong>
-        </div>
-        <div className="stat">
-          <span className="muted small">Avisos de zonas</span>
-          <strong className="stat-value">{data.notices.length}</strong>
-        </div>
+        <Stat label="Alumnos activos" value={data.clients.length} />
+        <Stat label="Entrenaron hoy" value={trainedToday} />
+        <Stat label="Membresías por revisar" value={memberships.length} />
+        <Stat label="Avisos de zonas" value={data.notices.length} />
       </div>
 
       <div className="dashboard-grid">
-        <Panel
-          title="Solicitudes de renovación"
-          hint="Pidieron renovar desde la app. Al recibir el pago, regístralo en su ficha."
-          empty="No hay solicitudes pendientes."
-          rows={data.requests.map((request) => ({
-            id: request.cliente_id,
-            nombre: name(request.cliente_id),
-            detail: `${PLAN_LABELS[request.plan]} · ${RENEWAL_CHANNEL_LABELS[request.medio]} · ${new Date(request.creada_en).toLocaleDateString('es-CL')}`,
-          }))}
-        />
-        <Panel
-          title="Membresías"
-          hint="Por vencer, vencidas en el último mes o sin membresía: coordina la renovación."
-          empty="Todas las membresías están al día."
-          rows={memberships.map((client) => ({ id: client.id, nombre: client.nombre, detail: <MembershipBadge lastDay={client.vence} /> }))}
-        />
         <Panel
           title="Avisos de zonas"
           hint="Avisaron desde la app que una zona a cuidar ya no les molesta. Revísalo en su ficha."
@@ -187,7 +315,13 @@ export function DashboardPage() {
           title="Sin plan"
           hint="Arma su plan para que puedan entrenar con la app."
           empty="Todos tienen plan."
-          rows={withoutPlan.map((client) => ({ id: client.id, nombre: client.nombre, detail: client.trainer_nombre ? `Trainer: ${client.trainer_nombre}` : 'Sin trainer' }))}
+          rows={withoutPlan.map((client) => ({ id: client.id, nombre: client.nombre, detail: 'Sin plan de entrenamiento' }))}
+        />
+        <Panel
+          title="Membresías"
+          hint="Por vencer, vencidas en el último mes o sin membresía: recuérdales renovar en recepción."
+          empty="Todas las membresías están al día."
+          rows={memberships.map((client) => ({ id: client.id, nombre: client.nombre, detail: <MembershipBadge lastDay={client.vence} /> }))}
         />
       </div>
     </section>

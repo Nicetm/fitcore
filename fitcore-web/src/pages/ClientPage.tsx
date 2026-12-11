@@ -1,6 +1,6 @@
 import { EQUIPMENT_LABELS, ZONE_LABELS, type Zone } from '@fitcore/shared/catalog';
 import { normalizeEmail } from '@fitcore/shared/email';
-import { formatLongDate, PLAN_LABELS, type MembershipPlan } from '@fitcore/shared/membership';
+import { formatLongDate, membershipStatus, PLAN_LABELS, type MembershipPlan } from '@fitcore/shared/membership';
 import { MANUAL_PAYMENT_METHODS, money, PAYMENT_METHOD_LABELS, type PaymentMethod } from '@fitcore/shared/payments';
 import { formatPhone, formatPhoneInput, INVALID_PHONE_MESSAGE, normalizePhone, PHONE_INPUT_MAX_LENGTH } from '@fitcore/shared/phone';
 import { GOAL_LABELS, PLACE_LABELS, type PlanPlace } from '@fitcore/shared/plan';
@@ -40,17 +40,22 @@ interface ClientData {
   nombre: string;
   activo: boolean;
   detail: ClientDetail;
-  sessions: TrainingSession[];
-  activity?: Activity;
   memberships: Membership[];
   assignments: Assignment[];
   companionships: Companionship[];
   staff: StaffMember[];
+  /** Solicitud de renovación abierta desde la app. */
+  request?: RenewalRequest;
+  /** Salud y entrenamiento: solo los carga el trainer (el admin lleva la parte comercial). */
+  health?: HealthData;
+}
+
+interface HealthData {
+  sessions: TrainingSession[];
+  activity?: Activity;
   evaluations: Evaluation[];
   plans: PlanSummary[];
   zoneNotices: ZoneNotice[];
-  /** Solicitud de renovación abierta desde la app. */
-  request?: RenewalRequest;
 }
 
 /** Aviso del cliente desde la app: una zona a cuidar ya no le molesta. */
@@ -60,19 +65,8 @@ interface ZoneNotice {
   creado_en: string;
 }
 
-async function loadClient(id: string): Promise<ClientData> {
-  const [profile, detail, memberships, assignments, companionships, staff, evaluations, plans, zoneNotices, sessions, activity, request] = await Promise.all([
-    supabase.from('perfiles').select('nombre, activo').eq('id', id).single<{ nombre: string; activo: boolean }>(),
-    supabase.from('clientes').select('id, rut, fecha_nacimiento, telefono, correo, consentimiento_en').eq('id', id).single<ClientDetail>(),
-    supabase
-      .from('membresias')
-      .select('id, plan, inicio, vence, monto, forma_pago, registrado_en')
-      .eq('cliente_id', id)
-      .order('vence', { ascending: false })
-      .returns<Membership[]>(),
-    supabase.from('asignaciones').select('id, trainer_id, desde, hasta').eq('cliente_id', id).order('desde', { ascending: false }).returns<Assignment[]>(),
-    supabase.from('acompanamientos').select('id, tipo, inicio, termino, monto').eq('cliente_id', id).order('termino', { ascending: false }).returns<Companionship[]>(),
-    supabase.from('perfiles').select('id, nombre, rol, activo').in('rol', ['admin', 'trainer']).returns<StaffMember[]>(),
+async function loadHealth(id: string): Promise<HealthData> {
+  const [evaluations, plans, zoneNotices, sessions, activity] = await Promise.all([
     supabase.from('evaluaciones').select('*').eq('cliente_id', id).order('fecha', { ascending: false }).order('id', { ascending: false }).returns<Evaluation[]>(),
     supabase.from('planes').select('lugar, actualizado_en, rutinas(id)').eq('cliente_id', id).returns<PlanSummary[]>(),
     supabase.from('avisos_zona').select('id, zona, creado_en').eq('cliente_id', id).eq('estado', 'pendiente').order('creado_en').returns<ZoneNotice[]>(),
@@ -84,31 +78,51 @@ async function loadClient(id: string): Promise<ClientData> {
       .limit(RECENT_SESSIONS)
       .returns<TrainingSession[]>(),
     supabase.from('vista_actividad').select('*').eq('cliente_id', id).maybeSingle<Activity>(),
+  ]);
+  const failed = [evaluations, plans, zoneNotices, sessions, activity].find((result) => result.error);
+  if (failed?.error) throw failed.error;
+  return {
+    sessions: sessions.data ?? [],
+    activity: activity.data ?? undefined,
+    evaluations: evaluations.data ?? [],
+    plans: plans.data ?? [],
+    zoneNotices: zoneNotices.data ?? [],
+  };
+}
+
+async function loadClient(id: string, withHealth: boolean): Promise<ClientData> {
+  const [profile, detail, memberships, assignments, companionships, staff, request, health] = await Promise.all([
+    supabase.from('perfiles').select('nombre, activo').eq('id', id).single<{ nombre: string; activo: boolean }>(),
+    supabase.from('clientes').select('id, rut, fecha_nacimiento, telefono, correo, consentimiento_en').eq('id', id).single<ClientDetail>(),
+    supabase
+      .from('membresias')
+      .select('id, plan, inicio, vence, monto, forma_pago, registrado_en')
+      .eq('cliente_id', id)
+      .order('vence', { ascending: false })
+      .returns<Membership[]>(),
+    supabase.from('asignaciones').select('id, trainer_id, desde, hasta').eq('cliente_id', id).order('desde', { ascending: false }).returns<Assignment[]>(),
+    supabase.from('acompanamientos').select('id, tipo, inicio, termino, monto').eq('cliente_id', id).order('termino', { ascending: false }).returns<Companionship[]>(),
+    supabase.from('perfiles').select('id, nombre, rol, activo').in('rol', ['admin', 'trainer']).returns<StaffMember[]>(),
     supabase
       .from('solicitudes_renovacion')
       .select('id, cliente_id, plan, medio, creada_en')
       .eq('cliente_id', id)
       .is('atendida_en', null)
       .maybeSingle<RenewalRequest>(),
+    withHealth ? loadHealth(id) : undefined,
   ]);
-  const failed = [profile, detail, memberships, assignments, companionships, staff, evaluations, plans, zoneNotices, sessions, activity, request].find(
-    (result) => result.error,
-  );
+  const failed = [profile, detail, memberships, assignments, companionships, staff, request].find((result) => result.error);
   if (failed?.error) throw failed.error;
   return {
     nombre: profile.data!.nombre,
     activo: profile.data!.activo,
     detail: detail.data!,
-    sessions: sessions.data ?? [],
-    activity: activity.data ?? undefined,
     memberships: memberships.data ?? [],
     assignments: assignments.data ?? [],
     companionships: companionships.data ?? [],
     staff: staff.data ?? [],
-    evaluations: evaluations.data ?? [],
-    plans: plans.data ?? [],
-    zoneNotices: zoneNotices.data ?? [],
     request: request.data ?? undefined,
+    health,
   };
 }
 
@@ -121,13 +135,15 @@ export function ClientPage() {
   const [confirmingReset, setConfirmingReset] = useState(false);
   const [confirmingStatus, setConfirmingStatus] = useState(false);
   const toast = useToast();
+  /** El trainer lleva la salud y el entrenamiento; el admin, la parte comercial. */
+  const isTrainer = profile.rol === 'trainer';
 
   const reload = useCallback(() => {
-    loadClient(id).then(setData, (caught: unknown) => {
+    loadClient(id, isTrainer).then(setData, (caught: unknown) => {
       setLoadFailed(true);
       toast.error(errorMessage(caught));
     });
-  }, [id, toast]);
+  }, [id, isTrainer, toast]);
 
   useEffect(reload, [reload]);
 
@@ -165,7 +181,6 @@ export function ClientPage() {
   if (!data) return <p className="muted">{loadFailed ? 'No se pudo cargar el cliente.' : 'Cargando…'}</p>;
 
   const staffName = (staffId: string) => data.staff.find((member) => member.id === staffId)?.nombre ?? '—';
-  const current = data.memberships[0];
   const currentAssignment = data.assignments.find((assignment) => assignment.hasta === null);
   const isAdmin = profile.rol === 'admin';
   /** El acompañamiento más reciente (la lista viene ordenada por término descendente). */
@@ -221,7 +236,7 @@ export function ClientPage() {
         />
       )}
 
-      {data.zoneNotices.map((notice) => (
+      {data.health?.zoneNotices.map((notice) => (
         <div key={notice.id} className="notice notice-actions">
           <span>
             El cliente avisó desde la app que <strong>{ZONE_LABELS[notice.zona].toLowerCase()}</strong> ya no le molesta (
@@ -238,55 +253,39 @@ export function ClientPage() {
         </div>
       ))}
 
-      {/* Lo que el trainer usa a diario (planes y evaluación) a la izquierda; los datos administrativos a la derecha. */}
+      {/*
+        Trainer: lo que usa a diario (planes, evaluación, entrenamientos) a la izquierda y lo administrativo a la derecha.
+        Admin: membresía y pagos primero; no ve salud ni entrenamiento.
+      */}
       <div className="client-layout">
         <div className="client-column">
-          <PlansCard clientId={id} plans={data.plans} hasEvaluation={data.evaluations.length > 0} />
+          {data.health ? (
+            <>
+              <PlansCard clientId={id} plans={data.health.plans} hasEvaluation={data.health.evaluations.length > 0} />
 
-          <article className="card">
-            <div className="card-header">
-              <h2>Evaluación</h2>
-              <Link to={`/clientes/${id}/evaluacion`} className="button secondary with-icon">
-                <Icon name="plus" />
-                Nueva evaluación
-              </Link>
-            </div>
-            <EvaluationSummary evaluations={data.evaluations} staffName={staffName} />
-          </article>
+              <article className="card">
+                <div className="card-header">
+                  <h2>Evaluación</h2>
+                  <Link to={`/clientes/${id}/evaluacion`} className="button secondary with-icon">
+                    <Icon name="plus" />
+                    Nueva evaluación
+                  </Link>
+                </div>
+                <EvaluationSummary evaluations={data.health.evaluations} staffName={staffName} />
+              </article>
 
-          <TrainingHistory sessions={data.sessions} activity={data.activity} />
+              <TrainingHistory sessions={data.health.sessions} activity={data.health.activity} />
+            </>
+          ) : (
+            <>
+              <MembershipCard clientId={id} memberships={data.memberships} request={data.request} editable onChanged={reload} />
+              <ClientDataCard name={data.nombre} detail={data.detail} onSaved={reload} />
+            </>
+          )}
         </div>
 
         <aside className="client-column">
-          <article className="card">
-            <h2>Membresía</h2>
-            {data.request && (
-              <p className="notice">
-                Pidió renovar desde la app: plan {PLAN_LABELS[data.request.plan].toLowerCase()}, pago{' '}
-                {data.request.medio === 'transferencia' ? 'por transferencia' : 'en el gimnasio'} (
-                {new Date(data.request.creada_en).toLocaleDateString('es-CL')}). Se cierra al registrar la renovación.
-              </p>
-            )}
-            {current ? (
-              <>
-                <p>
-                  <MembershipBadge lastDay={current.vence} /> {PLAN_LABELS[current.plan]} · vigente hasta el {formatLongDate(current.vence)}
-                  {current.forma_pago && ` · ${PAYMENT_METHOD_LABELS[current.forma_pago].toLowerCase()}`}
-                </p>
-                <History
-                  rows={data.memberships.map((membership) => [
-                    PLAN_LABELS[membership.plan],
-                    `${formatLongDate(membership.inicio)} – ${formatLongDate(membership.vence)}`,
-                    membership.forma_pago ? PAYMENT_METHOD_LABELS[membership.forma_pago] : '—',
-                    money.format(membership.monto),
-                  ])}
-                />
-              </>
-            ) : (
-              <p className="muted">Sin membresía registrada.</p>
-            )}
-            {isAdmin && <RenewForm key={data.request?.id ?? 'sin-solicitud'} clientId={id} request={data.request} onDone={reload} />}
-          </article>
+          {data.health && <MembershipCard clientId={id} memberships={data.memberships} request={data.request} onChanged={reload} />}
 
           <article className="card">
             <h2>Personal trainer</h2>
@@ -323,7 +322,7 @@ export function ClientPage() {
             />
           </article>
 
-          <ClientDataCard name={data.nombre} detail={data.detail} onSaved={reload} />
+          {data.health && <ClientDataCard name={data.nombre} detail={data.detail} onSaved={reload} />}
         </aside>
       </div>
 
@@ -568,6 +567,161 @@ function History({ rows }: { rows: string[][] }) {
 interface ActionProps {
   clientId: string;
   onDone: () => void;
+}
+
+interface MembershipCardProps {
+  clientId: string;
+  /** Ordenadas por vencimiento, la más reciente primero. */
+  memberships: Membership[];
+  request?: RenewalRequest;
+  /** Admin: registra renovaciones y corrige la última membresía. */
+  editable?: boolean;
+  onChanged: () => void;
+}
+
+function MembershipCard({ clientId, memberships, request, editable = false, onChanged }: MembershipCardProps) {
+  const [correcting, setCorrecting] = useState(false);
+  const [current, previous] = memberships;
+  const canCorrect = editable && current !== undefined && current.forma_pago !== 'en_linea';
+
+  return (
+    <article className="card">
+      <div className="card-header">
+        <h2>Membresía</h2>
+        {canCorrect && !correcting && (
+          <button type="button" className="link" onClick={() => setCorrecting(true)}>
+            Corregir
+          </button>
+        )}
+      </div>
+      {request && (
+        <p className="notice">
+          Pidió renovar desde la app: plan {PLAN_LABELS[request.plan].toLowerCase()}, pago {request.medio === 'transferencia' ? 'por transferencia' : 'en el gimnasio'} (
+          {new Date(request.creada_en).toLocaleDateString('es-CL')}). Se cierra al registrar la renovación.
+        </p>
+      )}
+      {current ? (
+        <>
+          <p>
+            <MembershipBadge lastDay={current.vence} /> {PLAN_LABELS[current.plan]} · {membershipStatus(current.vence).kind === 'vencida' ? 'venció el' : 'vigente hasta el'}{' '}
+            {formatLongDate(current.vence)}
+            {current.forma_pago && ` · ${PAYMENT_METHOD_LABELS[current.forma_pago].toLowerCase()}`}
+          </p>
+          <History
+            rows={memberships.map((membership) => [
+              PLAN_LABELS[membership.plan],
+              `${formatLongDate(membership.inicio)} – ${formatLongDate(membership.vence)}`,
+              membership.forma_pago ? PAYMENT_METHOD_LABELS[membership.forma_pago] : '—',
+              money.format(membership.monto),
+            ])}
+          />
+        </>
+      ) : (
+        <p className="muted">Sin membresía registrada.</p>
+      )}
+      {correcting && current && (
+        <CorrectMembershipForm
+          membership={current}
+          previousLastDay={previous?.vence}
+          onCancel={() => setCorrecting(false)}
+          onDone={() => {
+            setCorrecting(false);
+            onChanged();
+          }}
+        />
+      )}
+      {editable && !correcting && <RenewForm key={request?.id ?? 'sin-solicitud'} clientId={clientId} request={request} onDone={onChanged} />}
+    </article>
+  );
+}
+
+/** «AAAA-MM-DD» del día siguiente. */
+function nextDay(isoDate: string): string {
+  return new Date(Date.parse(`${isoDate}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
+}
+
+/** Corrige la última membresía (plan, inicio, monto o forma de pago); el vencimiento se recalcula. */
+function CorrectMembershipForm({
+  membership,
+  previousLastDay,
+  onCancel,
+  onDone,
+}: {
+  membership: Membership;
+  previousLastDay?: string;
+  onCancel: () => void;
+  onDone: () => void;
+}) {
+  const [plan, setPlan] = useState(membership.plan);
+  const [inicio, setInicio] = useState(membership.inicio);
+  const [monto, setMonto] = useState(String(membership.monto));
+  const [formaPago, setFormaPago] = useState<PaymentMethod>(membership.forma_pago ?? 'efectivo');
+  const [saving, setSaving] = useState(false);
+  const toast = useToast();
+
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
+    setSaving(true);
+    const { error } = await supabase.rpc('corregir_membresia', {
+      p_membresia: membership.id,
+      p_plan: plan,
+      p_inicio: inicio,
+      p_monto: Number(monto),
+      p_forma_pago: formaPago,
+    });
+    setSaving(false);
+    if (error) {
+      toast.error(errorMessage(error));
+      return;
+    }
+    toast.success('Membresía corregida.');
+    onDone();
+  };
+
+  return (
+    <form className="form-card" onSubmit={(event) => void submit(event)}>
+      <h3>Corregir membresía</h3>
+      <div className="grid-2">
+        <label className="field">
+          <span>Plan</span>
+          <select value={plan} onChange={(event) => setPlan(event.target.value as MembershipPlan)}>
+            {PLANS.map((value) => (
+              <option key={value} value={value}>
+                {PLAN_LABELS[value]}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="field">
+          <span>Inicio</span>
+          <input type="date" value={inicio} min={previousLastDay && nextDay(previousLastDay)} onChange={(event) => setInicio(event.target.value)} required />
+        </label>
+        <label className="field">
+          <span>Monto (CLP)</span>
+          <input type="number" min={0} step={1} value={monto} onChange={(event) => setMonto(event.target.value)} required />
+        </label>
+        <label className="field">
+          <span>Forma de pago</span>
+          <select value={formaPago} onChange={(event) => setFormaPago(event.target.value as PaymentMethod)}>
+            {MANUAL_PAYMENT_METHODS.map((method) => (
+              <option key={method} value={method}>
+                {PAYMENT_METHOD_LABELS[method]}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+      <p className="muted small">El vencimiento se recalcula según el plan y el inicio.</p>
+      <div className="actions">
+        <button type="button" className="button secondary" onClick={onCancel}>
+          Cancelar
+        </button>
+        <button type="submit" className="button" disabled={saving}>
+          {saving ? 'Guardando…' : 'Guardar'}
+        </button>
+      </div>
+    </form>
+  );
 }
 
 /** Renovación pagada en el gimnasio o por transferencia. Parte con la solicitud de la app, si hay una. */

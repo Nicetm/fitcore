@@ -814,6 +814,30 @@ textarea:focus {
   gap: 16px;
 }
 
+/* Inicio del admin: clientes sin membresía, con la oferta y los botones para escribirles. */
+.win-back {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.win-back-name {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.win-back-name:hover strong {
+  color: var(--accent);
+}
+
+.win-back-actions {
+  display: flex;
+  flex-shrink: 0;
+  gap: 6px;
+}
+
 /* Inicio: paneles de pendientes. */
 .dashboard-grid {
   display: grid;

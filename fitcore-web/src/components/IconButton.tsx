@@ -17,3 +17,12 @@ export function IconButton({ icon, label, danger, disabled, onClick }: IconButto
     </button>
   );
 }
+
+/** Enlace con forma de botón de ícono (WhatsApp, correo): abre fuera de la web. */
+export function IconLink({ icon, label, href }: { icon: IconName; label: string; href: string }) {
+  return (
+    <a className="icon-button" href={href} target="_blank" rel="noopener noreferrer" aria-label={label} data-tooltip={label}>
+      <Icon name={icon} />
+    </a>
+  );
+}

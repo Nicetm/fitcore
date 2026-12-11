@@ -28,8 +28,9 @@ export function App() {
         <Route path="clientes" element={<ClientsPage />} />
         <Route path="clientes/nuevo" element={<NewClientPage />} />
         <Route path="clientes/:id" element={<ClientPage />} />
-        <Route path="clientes/:id/evaluacion" element={<EvaluationPage />} />
-        <Route path="clientes/:id/plan/:lugar" element={<PlanEditorPage />} />
+        {/* Salud y entrenamiento: solo el trainer; el admin lleva la parte comercial. */}
+        {profile.rol === 'trainer' && <Route path="clientes/:id/evaluacion" element={<EvaluationPage />} />}
+        {profile.rol === 'trainer' && <Route path="clientes/:id/plan/:lugar" element={<PlanEditorPage />} />}
         <Route path="perfil" element={<ProfilePage />} />
         {profile.rol === 'admin' && <Route path="personal" element={<StaffPage />} />}
         {profile.rol === 'admin' && <Route path="ingresos" element={<FinancePage />} />}
