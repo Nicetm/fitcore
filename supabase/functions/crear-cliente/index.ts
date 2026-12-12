@@ -63,7 +63,7 @@ export default {
 
       const { data: role, error: roleError } = await ctx.supabase.rpc('mi_rol');
       if (roleError) throw fromPostgres(roleError);
-      if (role !== 'admin' && role !== 'trainer') throw new HttpError(403, 'Solo el personal del gimnasio puede crear clientes.');
+      if (role !== 'admin' && role !== 'recepcion' && role !== 'trainer') throw new HttpError(403, 'Solo el personal del gimnasio puede crear clientes.');
       const trainerId = role === 'trainer' ? callerId : requireText(body.trainerId, 'el trainer');
 
       const password = temporaryPassword();
