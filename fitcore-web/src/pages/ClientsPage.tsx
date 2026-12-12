@@ -173,6 +173,7 @@ export function ClientsPage() {
           empty={emptyText()}
           columns={columns}
           rows={result?.clients ?? []}
+          offset={page * PAGE_SIZE}
           rowKey={(client) => client.id}
           sort={sort}
           onSort={(column) => {

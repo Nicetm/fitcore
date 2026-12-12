@@ -648,9 +648,9 @@ input[aria-invalid='true'] {
   background: var(--surface-2);
 }
 
+/* Mismo tamaño de texto que el resto de la tarjeta; solo los encabezados van más chicos. */
 .table.compact td {
-  padding: 6px 0;
-  font-size: 0.85rem;
+  padding: 6px 12px 6px 0;
 }
 
 .history {
@@ -675,14 +675,26 @@ input[aria-invalid='true'] {
   vertical-align: top;
 }
 
-/* Fechas y montos en una sola línea; el nombre del trainer es lo que se ajusta. */
-.history-table td:first-child,
-.history-table td:last-child {
+/* Los montos (última columna) y las columnas marcadas `nowrap` en una sola línea; el resto se ajusta. */
+.history-table td:last-child,
+.table td.nowrap {
   white-space: nowrap;
 }
 
 .history-table tbody tr {
   cursor: default;
+}
+
+/* Correlativo de la fila: angosto, alineado a la derecha y en gris para no competir con los datos.
+   Va después de las tablas compactas para que su separación no quede en cero. */
+.table th.row-number,
+.table td.row-number {
+  width: 1%;
+  padding-right: 12px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
 }
 
 /* Membresía: estado y hasta cuándo puede entrenar, y debajo la tabla de pagos. */

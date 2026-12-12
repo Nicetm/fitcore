@@ -23,7 +23,8 @@ export interface Column<T> {
   className?: string;
 }
 
-export const PAGE_SIZE = 25;
+/** Filas por página en todas las tablas. */
+export const PAGE_SIZE = 10;
 
 const collator = new Intl.Collator('es', { numeric: true, sensitivity: 'base' });
 
@@ -52,14 +53,20 @@ interface TableViewProps<T> {
   rowClassName?: (row: T) => string | undefined;
   /** Texto centrado bajo los encabezados cuando no hay filas (sin datos, cargando). */
   empty?: string;
+  /** Cuántas filas hay en las páginas anteriores, para que el correlativo siga de una página a otra. */
+  offset?: number;
 }
 
-/** Tabla con encabezados que ordenan al hacer clic. Recibe las filas ya ordenadas y paginadas. */
-export function TableView<T>({ columns, rows, rowKey, sort, onSort, className = 'table', onRowClick, rowClassName, empty }: TableViewProps<T>) {
+/**
+ * Tabla con encabezados que ordenan al hacer clic y un correlativo en la primera columna.
+ * Recibe las filas ya ordenadas y paginadas.
+ */
+export function TableView<T>({ columns, rows, rowKey, sort, onSort, className = 'table', onRowClick, rowClassName, empty, offset = 0 }: TableViewProps<T>) {
   return (
     <table className={className}>
       <thead>
         <tr>
+          <th className="row-number">N°</th>
           {columns.map((column) => {
             const sortable = column.sortable ?? column.sortValue !== undefined;
             const active = sort.column === column.key;
@@ -84,13 +91,14 @@ export function TableView<T>({ columns, rows, rowKey, sort, onSort, className = 
       <tbody>
         {rows.length === 0 && empty && (
           <tr className="static-row empty-row">
-            <td colSpan={columns.length}>{empty}</td>
+            <td colSpan={columns.length + 1}>{empty}</td>
           </tr>
         )}
-        {rows.map((row) => {
+        {rows.map((row, index) => {
           const classes = [onRowClick ? undefined : 'static-row', rowClassName?.(row)].filter(Boolean).join(' ');
           return (
             <tr key={rowKey(row)} className={classes || undefined} onClick={onRowClick && (() => onRowClick(row))}>
+              <td className="row-number">{offset + index + 1}</td>
               {columns.map((column) => (
                 <td key={column.key} className={column.className}>
                   {column.render(row)}
@@ -112,9 +120,9 @@ interface PaginationProps {
   onPage: (page: number) => void;
 }
 
-/** «26–50 de 312» con anterior y siguiente. No se muestra si todo cabe en una página. */
+/** «11–20 de 312» con anterior y siguiente. Siempre visible si hay filas, aunque quepan en una página. */
 export function Pagination({ page, pageSize, total, onPage }: PaginationProps) {
-  if (total <= pageSize) return null;
+  if (total === 0) return null;
   const lastPage = Math.ceil(total / pageSize) - 1;
   const first = page * pageSize + 1;
   const last = Math.min(total, first + pageSize - 1);
@@ -132,34 +140,35 @@ export function Pagination({ page, pageSize, total, onPage }: PaginationProps) {
   );
 }
 
-interface DataTableProps<T> extends Omit<TableViewProps<T>, 'sort' | 'onSort'> {
+interface DataTableProps<T> extends Omit<TableViewProps<T>, 'sort' | 'onSort' | 'offset'> {
   initialSort: Sort;
-  pageSize?: number;
 }
 
 /** Tabla que ordena y pagina en el navegador: para listados que llegan completos (de un día, de un cliente, del inventario). */
-export function DataTable<T>({ rows, columns, initialSort, pageSize = PAGE_SIZE, ...props }: DataTableProps<T>) {
+export function DataTable<T>({ rows, columns, initialSort, ...props }: DataTableProps<T>) {
   const [sort, setSort] = useState(initialSort);
   const [page, setPage] = useState(0);
 
   const sortValue = columns.find((item) => item.key === sort.column)?.sortValue;
   const sorted = sortValue ? [...rows].sort((a, b) => compare(sortValue(a), sortValue(b), sort.direction)) : rows;
   /** Si un filtro deja menos filas, se queda en la última página que existe. */
-  const current = Math.min(page, Math.max(0, Math.ceil(rows.length / pageSize) - 1));
+  const current = Math.min(page, Math.max(0, Math.ceil(rows.length / PAGE_SIZE) - 1));
+  const offset = current * PAGE_SIZE;
 
   return (
     <>
       <TableView
         {...props}
         columns={columns}
-        rows={sorted.slice(current * pageSize, (current + 1) * pageSize)}
+        rows={sorted.slice(offset, offset + PAGE_SIZE)}
+        offset={offset}
         sort={sort}
         onSort={(key) => {
           setSort(nextSort(sort, key));
           setPage(0);
         }}
       />
-      <Pagination page={current} pageSize={pageSize} total={rows.length} onPage={setPage} />
+      <Pagination page={current} pageSize={PAGE_SIZE} total={rows.length} onPage={setPage} />
     </>
   );
 }

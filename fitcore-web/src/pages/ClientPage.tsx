@@ -338,10 +338,37 @@ export function ClientPage() {
             />
           )}
 
+          {/* Un solo lugar para el trainer: quién le arma el plan y si lo acompaña en el gimnasio. */}
           <article className="card">
             <h2>Personal trainer</h2>
-            <p>{currentAssignment ? <strong>{staffName(currentAssignment.trainer_id)}</strong> : <span className="muted">Sin trainer asignado</span>}</p>
+            <dl className="details">
+              <Detail label="Trainer asignado · le arma el plan en la app" value={currentAssignment ? staffName(currentAssignment.trainer_id) : 'Sin trainer asignado'} />
+              <div>
+                <dt>Acompañamiento en el gimnasio</dt>
+                <dd>
+                  {companionship && companionship.termino >= todayInChile() ? (
+                    <span className="membership-current">
+                      <span className="badge ok">{companionship.inicio > todayInChile() ? 'Pagado, por empezar' : 'Vigente'}</span>
+                      <span>
+                        Hasta el {formatShortDate(companionship.termino)}
+                        {companionship.trainer_id !== currentAssignment?.trainer_id && ` con ${staffName(companionship.trainer_id)}`}
+                        {companionship.tipo === 'incluido' && ' · incluido con el alta'}
+                      </span>
+                    </span>
+                  ) : (
+                    <span className="muted">
+                      Sin acompañamiento vigente
+                      {companionship && ` · el último terminó el ${formatShortDate(companionship.termino)}`}
+                    </span>
+                  )}
+                </dd>
+              </div>
+              {companionship && companionship.termino >= todayInChile() && companionBlocks(companionship.id).length > 0 && (
+                <Detail label="Horarios en el gimnasio" value={describeBlocks(companionBlocks(companionship.id))} />
+              )}
+            </dl>
             <History
+              title="Historial de trainers"
               rows={data.assignments}
               columns={[
                 { key: 'desde', header: 'Desde', sortValue: (assignment) => assignment.desde, render: (assignment) => formatShortDate(assignment.desde) },
@@ -359,40 +386,8 @@ export function ClientPage() {
                 },
               ]}
             />
-            {isAdmin && (
-              <ReassignForm
-                clientId={id}
-                trainers={data.staff.filter((member) => member.rol === 'trainer' && member.activo)}
-                currentId={currentAssignment?.trainer_id}
-                onDone={reload}
-              />
-            )}
-          </article>
-
-          <article className="card">
-            <h2>Acompañamiento personal</h2>
-            {companionship && companionship.termino >= todayInChile() ? (
-              <>
-                <p className="membership-current">
-                  <span className="badge ok">{companionship.inicio > todayInChile() ? 'Pagado, por empezar' : 'Vigente'}</span>
-                  <span>
-                    Con <strong>{staffName(companionship.trainer_id)}</strong> hasta el {formatShortDate(companionship.termino)}
-                    {companionship.tipo === 'incluido' && ' (incluido con el alta)'}
-                  </span>
-                </p>
-                {companionBlocks(companionship.id).length > 0 && (
-                  <dl className="details">
-                    <Detail label="Horarios en el gimnasio" value={describeBlocks(companionBlocks(companionship.id))} />
-                  </dl>
-                )}
-              </>
-            ) : (
-              <p className="muted">
-                Sin acompañamiento vigente
-                {companionship && ` · el último terminó el ${formatShortDate(companionship.termino)}`}.
-              </p>
-            )}
             <History
+              title="Historial de acompañamiento"
               rows={data.companionships}
               columns={[
                 {
@@ -405,6 +400,14 @@ export function ClientPage() {
                 { key: 'pago', header: 'Pago', sortValue: (item) => item.monto, render: (item) => (item.monto === null ? 'Incluido' : money.format(item.monto)) },
               ]}
             />
+            {isAdmin && (
+              <ReassignForm
+                clientId={id}
+                trainers={data.staff.filter((member) => member.rol === 'trainer' && member.activo)}
+                currentId={currentAssignment?.trainer_id}
+                onDone={reload}
+              />
+            )}
           </article>
 
           {data.health && <ClientDataCard name={data.nombre} detail={data.detail} editable onSaved={reload} />}
@@ -632,22 +635,20 @@ function Detail({ label, value, wide }: { label: string; value: string | null; w
   );
 }
 
-/** Filas por página en los historiales de la ficha, que van en columnas angostas. */
-const HISTORY_PAGE_SIZE = 10;
-
 /** Historial plegable: una tabla con encabezado, ordenada por la primera columna, lo más reciente primero. */
-function History<T extends { id: number }>({ columns, rows }: { columns: Column<T>[]; rows: T[] }) {
+function History<T extends { id: number }>({ columns, rows, title = 'Historial' }: { columns: Column<T>[]; rows: T[]; title?: string }) {
   if (rows.length < 2) return null;
   return (
     <details className="history">
-      <summary className="muted small">Historial ({rows.length})</summary>
+      <summary className="muted small">
+        {title} ({rows.length})
+      </summary>
       <DataTable
         className="table compact history-table"
         rows={rows}
         rowKey={(row) => row.id}
         columns={columns}
         initialSort={{ column: columns[0].key, direction: 'desc' }}
-        pageSize={HISTORY_PAGE_SIZE}
       />
     </details>
   );
@@ -776,10 +777,15 @@ function MembershipCard({
                 rows={payments}
                 rowKey={(sale) => sale.id}
                 initialSort={{ column: 'fecha', direction: 'desc' }}
-                pageSize={HISTORY_PAGE_SIZE}
                 rowClassName={(sale) => (sale.anulada_en ? 'is-cancelled' : undefined)}
                 columns={[
-                  { key: 'fecha', header: 'Fecha', sortValue: (sale) => sale.creada_en, render: (sale) => formatShortDate(todayInChile(new Date(sale.creada_en))) },
+                  {
+                    key: 'fecha',
+                    header: 'Fecha',
+                    className: 'nowrap',
+                    sortValue: (sale) => sale.creada_en,
+                    render: (sale) => formatShortDate(todayInChile(new Date(sale.creada_en))),
+                  },
                   {
                     key: 'detalle',
                     header: 'Qué pagó',
