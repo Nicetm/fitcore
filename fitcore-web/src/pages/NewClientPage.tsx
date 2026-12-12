@@ -185,7 +185,7 @@ export function NewClientPage() {
             {plans?.length === 0 && <p className="muted small">No hay planes a la venta. El admin los arma en Configuración.</p>}
             <div className="tile-grid tile-grid-3">
               {plans?.map((value) => (
-                <PlanTile key={value.id} plan={value} start={inicio} selected={plan?.id === value.id} onSelect={() => setChosenPlanId(value.id)} />
+                <PlanTile key={value.id} plan={value} start={inicio} signup selected={plan?.id === value.id} onSelect={() => setChosenPlanId(value.id)} />
               ))}
             </div>
           </article>

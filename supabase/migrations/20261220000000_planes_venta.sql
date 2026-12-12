@@ -14,7 +14,8 @@ create table public.planes_venta (
   meses smallint not null check (meses between 1 and 24),
   -- Al inscribirse con este plan, el primer mes lo acompaña su trainer sin costo.
   coach_primer_mes boolean not null default false,
-  -- Lo que incluye, en el orden en que se muestra.
+  -- Lo que incluye, en el orden en que se muestra. El primer mes con coach no va aquí: sale de `coach_primer_mes`
+  -- y se muestra solo al inscribirse, porque al renovar no se repite.
   incluye text[] not null default '{}',
   a_la_venta boolean not null default true,
   -- Nulo: creado por esta migración.
@@ -33,7 +34,7 @@ grant select on public.planes_venta to authenticated;
 insert into public.planes_venta (nombre, descripcion, precio, meses, coach_primer_mes, incluye, a_la_venta)
 select 'Mensual', 'Entrena en la sala de máquinas con un plan armado por tu coach.',
   coalesce((select monto from public.precios_planes where plan = 'mensual'), 35000), 1, true,
-  array['Sala de máquinas', 'Primer mes acompañado de un coach', 'Evaluaciones con tu coach'], true
+  array['Sala de máquinas', 'Evaluaciones con tu coach'], true
 union all
 select 'Semestral', null, coalesce((select monto from public.precios_planes where plan = 'semestral'), 180000), 6, false, '{}', false
 union all

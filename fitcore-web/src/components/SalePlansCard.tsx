@@ -219,7 +219,10 @@ function PlanDialog({ initial, onClose, onDone }: { initial: Draft; onClose: () 
         </label>
         <fieldset className="field">
           <span>Lo que incluye</span>
-          <small className="muted">Una línea por cosa, en el orden en que se muestra. Es texto para el cliente y la caja: el sistema no lo controla.</small>
+          <small className="muted">
+            Una línea por cosa, en el orden en que se muestra. Es texto para el cliente y la caja: el sistema no lo controla. No pongas aquí el primer
+            mes con coach: lo agrega la casilla de arriba, solo al inscribir, porque al renovar no se repite.
+          </small>
           {draft.incluye.map((item, index) => (
             <div key={index} className="list-editor-row">
               <input value={item} onChange={(event) => setItem(index, event.target.value)} placeholder="Ej.: 4 clases grupales al mes" aria-label={`Incluye, línea ${index + 1}`} />
