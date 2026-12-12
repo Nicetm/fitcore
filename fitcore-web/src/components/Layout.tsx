@@ -1,25 +1,39 @@
 import { NavLink, Outlet } from 'react-router';
 import { NoticesProvider } from '../lib/notices';
 import { useProfile, useSession } from '../lib/session';
+import { ROLE_LABELS, type Role } from '../lib/types';
 import { Brand } from './Brand';
 import { Icon, type IconName } from './Icon';
 import { NoticesButton } from './NoticesButton';
 
-const ROLE_LABELS = { admin: 'Administrador', trainer: 'Personal trainer', cliente: 'Cliente' } as const;
+type NavItem = { to: string; icon: IconName; label: string };
+
+/** Navegación por perfil: recepción trabaja en la caja; el admin, en lo comercial; el trainer, con sus alumnos. */
+function navigation(rol: Role): NavItem[] {
+  const home: NavItem = { to: '/inicio', icon: 'home', label: 'Inicio' };
+  const cashier: NavItem = { to: '/caja', icon: 'cash', label: 'Caja' };
+  const clients: NavItem = { to: '/clientes', icon: 'users', label: 'Clientes' };
+  switch (rol) {
+    case 'admin':
+      return [
+        home,
+        cashier,
+        { to: '/ventas', icon: 'receipt', label: 'Ventas' },
+        clients,
+        { to: '/personal', icon: 'badge', label: 'Personal' },
+        { to: '/ingresos', icon: 'chart', label: 'Ingresos' },
+      ];
+    case 'recepcion':
+      return [cashier, clients];
+    default:
+      return [home, { ...clients, label: 'Mis alumnos' }];
+  }
+}
 
 export function Layout() {
   const profile = useProfile();
   const { signOut } = useSession();
-  const links: { to: string; icon: IconName; label: string }[] = [
-    { to: '/inicio', icon: 'home', label: 'Inicio' },
-    { to: '/clientes', icon: 'users', label: profile.rol === 'trainer' ? 'Mis alumnos' : 'Clientes' },
-    ...(profile.rol === 'admin'
-      ? [
-          { to: '/personal', icon: 'badge' as const, label: 'Personal' },
-          { to: '/ingresos', icon: 'chart' as const, label: 'Ingresos' },
-        ]
-      : []),
-  ];
+  const links = navigation(profile.rol);
 
   return (
     <NoticesProvider>

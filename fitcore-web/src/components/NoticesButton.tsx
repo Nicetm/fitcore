@@ -58,7 +58,7 @@ export function NoticesButton() {
                 return (
                   <li key={notice.key}>
                     {notice.canOpen ? (
-                      <Link to={`/clientes/${notice.clientId}`} className="panel-row notice-row" onClick={() => setOpen(false)}>
+                      <Link to={notice.to ?? `/clientes/${notice.clientId}`} className="panel-row notice-row" onClick={() => setOpen(false)}>
                         {content}
                       </Link>
                     ) : (

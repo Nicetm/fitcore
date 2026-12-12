@@ -29,8 +29,8 @@ interface PanelProps {
   /** Qué hacer con los clientes de la lista. */
   hint: string;
   empty: string;
-  /** `key` si un mismo cliente puede aparecer más de una vez. */
-  rows: { id: string; key?: string; nombre: string; detail: ReactNode }[];
+  /** `key` si un mismo cliente puede aparecer más de una vez; `to` si la fila no lleva a la ficha. */
+  rows: { id: string; key?: string; to?: string; nombre: string; detail: ReactNode }[];
 }
 
 function Panel({ title, hint, empty, rows }: PanelProps) {
@@ -48,7 +48,7 @@ function Panel({ title, hint, empty, rows }: PanelProps) {
           <ul className="panel-list">
             {rows.map((row) => (
               <li key={row.key ?? row.id}>
-                <Link to={`/clientes/${row.id}`} className="panel-row">
+                <Link to={row.to ?? `/clientes/${row.id}`} className="panel-row">
                   <strong>{row.nombre}</strong>
                   <span className="muted small">{row.detail}</span>
                 </Link>
@@ -88,13 +88,13 @@ interface AdminData {
   clients: ClientRow[];
   contacts: Map<string, Contact>;
   requests: RenewalRequest[];
-  /** Membresías y acompañamientos pagados registrados este mes (monto y cuándo se registraron). */
-  payments: { monto: number; registrado_en: string }[];
+  /** Ventas no anuladas de este mes (caja, altas y pagos en línea). */
+  payments: { total: number; creada_en: string }[];
 }
 
 async function loadAdmin(): Promise<AdminData> {
   const monthStart = `${todayInChile().slice(0, 8)}01`;
-  const [clients, contacts, requests, payments, companionships] = await Promise.all([
+  const [clients, contacts, requests, payments] = await Promise.all([
     supabase.from('vista_clientes').select('*').eq('activo', true).order('nombre').returns<ClientRow[]>(),
     supabase.from('clientes').select('id, telefono, correo').returns<Contact[]>(),
     supabase
@@ -103,21 +103,15 @@ async function loadAdmin(): Promise<AdminData> {
       .is('atendida_en', null)
       .order('creada_en')
       .returns<RenewalRequest[]>(),
-    supabase.from('membresias').select('monto, registrado_en').gte('registrado_en', monthStart).returns<AdminData['payments']>(),
-    supabase
-      .from('acompanamientos')
-      .select('monto, registrado_en')
-      .eq('tipo', 'pagado')
-      .gte('registrado_en', monthStart)
-      .returns<AdminData['payments']>(),
+    supabase.from('ventas').select('total, creada_en').is('anulada_en', null).gte('creada_en', monthStart).returns<AdminData['payments']>(),
   ]);
-  const failed = [clients, contacts, requests, payments, companionships].find((result) => result.error);
+  const failed = [clients, contacts, requests, payments].find((result) => result.error);
   if (failed?.error) throw failed.error;
   return {
     clients: clients.data ?? [],
     contacts: new Map((contacts.data ?? []).map((row) => [row.id, row])),
     requests: requests.data ?? [],
-    payments: [...(payments.data ?? []), ...(companionships.data ?? [])],
+    payments: payments.data ?? [],
   };
 }
 
@@ -134,8 +128,8 @@ function AdminDashboard() {
 
   const today = todayInChile();
   const name = (id: string) => data.clients.find((client) => client.id === id)?.nombre ?? 'Cliente';
-  const collectedToday = data.payments.filter((payment) => todayInChile(new Date(payment.registrado_en)) === today).reduce((sum, payment) => sum + payment.monto, 0);
-  const collectedMonth = data.payments.reduce((sum, payment) => sum + payment.monto, 0);
+  const collectedToday = data.payments.filter((sale) => todayInChile(new Date(sale.creada_en)) === today).reduce((sum, sale) => sum + sale.total, 0);
+  const collectedMonth = data.payments.reduce((sum, sale) => sum + sale.total, 0);
   const expiring = data.clients.filter((client) => membershipStatus(client.vence).kind === 'por-vencer');
   const lapsed = data.clients.filter((client) => {
     const kind = membershipStatus(client.vence).kind;
@@ -157,10 +151,11 @@ function AdminDashboard() {
       <div className="dashboard-grid">
         <Panel
           title="Solicitudes de renovación"
-          hint="Pidieron renovar desde la app. Al recibir el pago, regístralo en su ficha."
+          hint="Avisaron por la app que vienen a pagar o que transfirieron. Se atienden en la caja."
           empty="No hay solicitudes pendientes."
           rows={data.requests.map((request) => ({
             id: request.cliente_id,
+            to: `/caja?cliente=${request.cliente_id}`,
             nombre: name(request.cliente_id),
             detail: `${PLAN_LABELS[request.plan]}${request.acompanamiento_trainer ? ' + acompañamiento' : ''} · ${RENEWAL_CHANNEL_LABELS[request.medio]} · ${new Date(request.creada_en).toLocaleDateString('es-CL')}`,
           }))}

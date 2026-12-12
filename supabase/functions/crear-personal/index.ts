@@ -1,9 +1,9 @@
-/** Alta de personal del gimnasio (administrador o trainer) con correo y clave temporal. Solo admin. */
+/** Alta de personal del gimnasio (administrador, recepción o trainer) con correo y clave temporal. Solo admin. */
 import { withSupabase } from 'npm:@supabase/server@1';
 import { errorResponse, fromPostgres, HttpError, json, readJson, requireText } from '../_shared/http.ts';
 import { temporaryPassword } from '../_shared/password.ts';
 
-const STAFF_ROLES = ['admin', 'trainer'] as const;
+const STAFF_ROLES = ['admin', 'recepcion', 'trainer'] as const;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 interface Body {

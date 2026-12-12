@@ -6,14 +6,14 @@ import { TemporaryPassword } from '../components/TemporaryPassword';
 import { useProfile } from '../lib/session';
 import { errorMessage, invoke, supabase } from '../lib/supabase';
 import { useToast } from '../lib/toast';
-import type { StaffMember } from '../lib/types';
+import { ROLE_LABELS, type Role, type StaffMember } from '../lib/types';
 
 /** Persona del personal con su WhatsApp, el que usan sus alumnos para escribirle desde la app. */
 type StaffRow = StaffMember & { telefono: string | null };
 
-type StaffRole = 'trainer' | 'admin';
+type StaffRole = Exclude<Role, 'cliente'>;
 
-const ROLE_LABELS: Record<StaffRole, string> = { trainer: 'Personal trainer', admin: 'Administrador' };
+const STAFF_ROLES: StaffRole[] = ['trainer', 'recepcion', 'admin'];
 
 interface Created {
   correo: string;
@@ -48,7 +48,7 @@ export function StaffPage() {
     supabase
       .from('perfiles')
       .select('id, nombre, rol, activo, telefono')
-      .in('rol', ['admin', 'trainer'])
+      .in('rol', STAFF_ROLES)
       .order('nombre')
       .returns<StaffRow[]>()
       .then(({ data, error: loadError }) => (loadError ? toast.error(errorMessage(loadError)) : setStaff(data)));
@@ -81,7 +81,7 @@ export function StaffPage() {
         <input placeholder="Nombre completo" value={nombre} onChange={(event) => setNombre(event.target.value)} required aria-label="Nombre" />
         <input type="email" placeholder="Correo" value={correo} onChange={(event) => setCorreo(event.target.value)} required aria-label="Correo" />
         <select value={rol} onChange={(event) => setRol(event.target.value as StaffRole)} aria-label="Rol">
-          {(Object.keys(ROLE_LABELS) as StaffRole[]).map((value) => (
+          {STAFF_ROLES.map((value) => (
             <option key={value} value={value}>
               {ROLE_LABELS[value]}
             </option>
@@ -107,7 +107,7 @@ export function StaffPage() {
               {staff.map((member) => (
                 <tr key={member.id}>
                   <td>{member.nombre}</td>
-                  <td>{ROLE_LABELS[member.rol as StaffRole]}</td>
+                  <td>{ROLE_LABELS[member.rol]}</td>
                   <td>
                     <PhoneCell member={member} onSaved={reload} />
                   </td>

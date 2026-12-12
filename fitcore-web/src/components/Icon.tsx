@@ -36,6 +36,14 @@ const PATHS = {
     </>
   ),
   chart: <path d="M4.5 19.5h15M7 16V11M12 16V6.5M17 16v-7" />,
+  cash: (
+    <>
+      <rect x="3.5" y="6.5" width="17" height="11" rx="2" />
+      <circle cx="12" cy="12" r="2.5" />
+      <path d="M6.5 9.5v.01M17.5 14.5v.01" />
+    </>
+  ),
+  receipt: <path d="M6 3.5h12v17l-2-1.5-2 1.5-2-1.5-2 1.5-2-1.5-2 1.5zM9 8h6M9 11.5h6M9 15h3.5" />,
   copy: (
     <>
       <rect x="8.5" y="8.5" width="11" height="11" rx="2" />

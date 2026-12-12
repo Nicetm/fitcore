@@ -1686,3 +1686,271 @@ img.picker-thumb {
     transform: translateY(8px);
   }
 }
+
+/* ---------- Punto de venta (Caja) ---------- */
+
+.pos-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  gap: 20px;
+  align-items: start;
+}
+
+.pos-side {
+  position: sticky;
+  top: 24px;
+}
+
+.pos-sale h2 {
+  margin: 22px 0 10px;
+  font-size: 1rem;
+}
+
+.pos-sale h2:first-child {
+  margin-top: 0;
+}
+
+.pos-search {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.pos-search .search {
+  width: 100%;
+}
+
+.pos-result {
+  width: 100%;
+  border-right: 0;
+  border-bottom: 0;
+  border-left: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.pos-client {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.pos-client-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.pos-client .membership-current {
+  margin-bottom: 0;
+}
+
+.pos-add {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.pos-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 0;
+  list-style: none;
+}
+
+.pos-line {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface-2);
+}
+
+.pos-line-main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.pos-line-side {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 8px;
+  white-space: nowrap;
+}
+
+.pos-product {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.pos-quantity,
+.pos-discount {
+  max-width: 180px;
+}
+
+.pos-companion {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.slot-days {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.slot-day {
+  display: grid;
+  grid-template-columns: 90px 1fr;
+  align-items: center;
+  gap: 10px;
+}
+
+.slot-day-name::first-letter {
+  text-transform: uppercase;
+}
+
+.chip:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.pos-total {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-bottom: 10px;
+  font-size: 1.1rem;
+}
+
+.pos-total strong {
+  font-size: 1.6rem;
+}
+
+.pos-payments {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.pos-payment {
+  display: grid;
+  grid-template-columns: auto repeat(auto-fit, minmax(150px, 1fr));
+  align-items: end;
+  gap: 12px;
+}
+
+.pos-payment .segmented {
+  align-self: end;
+}
+
+.pos-change {
+  display: block;
+  margin-top: 4px;
+  font-size: 1.1rem;
+}
+
+.pos-receipt {
+  max-width: 360px;
+  margin-bottom: 12px;
+}
+
+.pos-payments > .link,
+.pos-payment > .link {
+  align-self: flex-start;
+}
+
+.sale-done {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 14px;
+}
+
+.sale-done-icon {
+  display: grid;
+  width: 56px;
+  height: 56px;
+  place-items: center;
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  color: var(--accent);
+}
+
+.sale-change {
+  font-size: 1.6rem;
+}
+
+.open-shift {
+  max-width: 480px;
+}
+
+.shift-details {
+  gap: 10px;
+}
+
+.shift-movements {
+  margin: 12px 0 0;
+  padding-left: 18px;
+}
+
+.notice-warning {
+  border-left-color: var(--warning);
+}
+
+@media (max-width: 1100px) {
+  .pos-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .pos-side {
+    position: static;
+  }
+}
+
+/* Ventas: filas que no se abren al hacer clic; las anuladas quedan tachadas en gris. */
+.table tbody tr.static-row {
+  cursor: default;
+}
+
+.table tbody tr.static-row td:first-child {
+  white-space: nowrap;
+}
+
+.table tbody tr.is-cancelled td {
+  color: var(--muted);
+}
+
+.table tbody tr.is-cancelled td strong {
+  text-decoration: line-through;
+}
+
+/* Productos de la caja: ocupa el ancho completo de la grilla de ajustes. */
+.products-card {
+  grid-column: 1 / -1;
+}
+
+.product-form {
+  align-items: end;
+}
+
+.span-all {
+  grid-column: 1 / -1;
+}

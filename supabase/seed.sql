@@ -3,6 +3,7 @@
 --
 -- Cuentas (clave de todas: fitcore2026, solo para el entorno local):
 --   Administrador: admin@fitcore.local
+--   Recepción:     recepcion@fitcore.local (caja del mesón)
 --   Trainers:      camila@, matias@, valentina@, diego@, francisca@fitcore.local
 --   Clientes:      entran a la app con su RUT (ver la tabla `alumnos` más abajo).
 
@@ -61,8 +62,44 @@ language sql immutable
 as $$ select ('20000000-0000-4000-8000-0000000000' || lpad(n::text, 2, '0'))::uuid $$;
 
 /**
- * Membresías consecutivas desde el alta, una por plan de la lista, con el precio vigente.
- * Cada renovación se registra dos días antes de que parta.
+ * Venta de un ítem (plan, acompañamiento o producto) pagada con una sola forma. En línea no tiene cajero;
+ * en el mesón la registra recepción. Devuelve la venta.
+ */
+create function pg_temp.venta(
+  p_cliente uuid, p_tipo public.item_venta, p_descripcion text, p_monto integer, p_forma public.forma_pago,
+  p_fecha timestamptz, p_membresia bigint, p_acompanamiento bigint, p_producto bigint, p_cantidad integer, p_turno bigint
+) returns bigint
+language plpgsql
+as $$
+declare
+  v_venta bigint;
+  v_en_linea boolean := p_forma = 'en_linea';
+begin
+  insert into public.ventas (cliente_id, canal, cajero, turno_id, total, boleta, creada_en)
+  values (
+    p_cliente,
+    (case when v_en_linea then 'en_linea' else 'caja' end)::public.canal_venta,
+    case when v_en_linea then null else '30000000-0000-4000-8000-000000000001'::uuid end,
+    p_turno, p_monto,
+    case when p_forma in ('efectivo', 'transferencia') then 'B-' || lpad((10000 + floor(random() * 89999))::text, 5, '0') end,
+    p_fecha
+  )
+  returning id into v_venta;
+  insert into public.venta_items (venta_id, tipo, descripcion, cantidad, precio_unitario, monto, membresia_id, acompanamiento_id, producto_id)
+  values (v_venta, p_tipo, p_descripcion, p_cantidad, p_monto / p_cantidad, p_monto, p_membresia, p_acompanamiento, p_producto);
+  insert into public.venta_pagos (venta_id, forma, monto, recibido, voucher)
+  values (
+    v_venta, p_forma, p_monto,
+    case when p_forma = 'efectivo' then ceil(p_monto / 10000.0) * 10000 end,
+    case when p_forma in ('debito', 'credito') then lpad((100000 + floor(random() * 899999))::text, 6, '0') end
+  );
+  return v_venta;
+end
+$$;
+
+/**
+ * Membresías consecutivas desde el alta, una por plan de la lista, con el precio vigente. Cada una con su
+ * venta; las renovaciones se pagan dos días antes de que partan.
  */
 create function pg_temp.membresias(p_cliente uuid, p_alta date, p_planes public.plan_membresia[], p_formas public.forma_pago[]) returns void
 language plpgsql
@@ -70,17 +107,25 @@ as $$
 declare
   v_inicio date := p_alta;
   v_vence date;
+  v_fecha timestamptz;
+  v_monto integer;
+  v_id bigint;
   i integer;
 begin
   for i in 1 .. array_length(p_planes, 1) loop
     v_vence := public.ultimo_dia(p_planes[i], v_inicio);
+    v_fecha := pg_temp.mediodia(case when i = 1 then v_inicio else v_inicio - 2 end);
+    v_monto := (select monto from public.precios_planes where plan = p_planes[i]);
     insert into public.membresias (cliente_id, plan, inicio, vence, monto, forma_pago, registrado_por, registrado_en)
     values (
-      p_cliente, p_planes[i], v_inicio, v_vence,
-      (select monto from public.precios_planes where plan = p_planes[i]),
-      p_formas[i],
-      case when p_formas[i] = 'en_linea' then p_cliente else '00000000-0000-4000-8000-000000000001'::uuid end,
-      pg_temp.mediodia(case when i = 1 then v_inicio else v_inicio - 2 end)
+      p_cliente, p_planes[i], v_inicio, v_vence, v_monto, p_formas[i],
+      case when p_formas[i] = 'en_linea' then p_cliente else '30000000-0000-4000-8000-000000000001'::uuid end,
+      v_fecha
+    )
+    returning id into v_id;
+    perform pg_temp.venta(
+      p_cliente, 'plan', 'Plan ' || p_planes[i] || ' (' || to_char(v_inicio, 'DD-MM-YYYY') || ' – ' || to_char(v_vence, 'DD-MM-YYYY') || ')',
+      v_monto, p_formas[i], v_fecha, v_id, null, null, 1, null
     );
     v_inicio := v_vence + 1;
   end loop;
@@ -92,6 +137,10 @@ $$;
 select pg_temp.usuario('00000000-0000-4000-8000-000000000001', 'admin@fitcore.local');
 insert into public.perfiles (id, rol, nombre, debe_cambiar_clave, telefono)
 values ('00000000-0000-4000-8000-000000000001', 'admin', 'Administrador Demo', false, '+56922223333');
+
+select pg_temp.usuario('30000000-0000-4000-8000-000000000001', 'recepcion@fitcore.local');
+insert into public.perfiles (id, rol, nombre, debe_cambiar_clave, telefono)
+values ('30000000-0000-4000-8000-000000000001', 'recepcion', 'Daniela Pino', false, '+56933334444');
 
 create temporary table trainers (n integer, nombre text, correo text, telefono text, disponibilidad jsonb);
 insert into trainers values
@@ -165,6 +214,48 @@ select pg_temp.membresias(pg_temp.alumno(n), alta, planes, formas) from alumnos;
 -- Ignacio renovó hoy en línea (plan y acompañamiento): su última membresía se registró ahora.
 update public.membresias set registrado_en = now()
 where id = (select max(id) from public.membresias where cliente_id = pg_temp.alumno(7));
+update public.ventas set creada_en = now()
+where id = (select max(id) from public.ventas where cliente_id = pg_temp.alumno(7));
+
+-- ---------------------------------------------------------------- Caja
+
+insert into public.productos (nombre, precio, stock, actualizado_por) values
+  ('Pase diario', 6000, null, '00000000-0000-4000-8000-000000000001'),
+  ('Agua 600 ml', 1000, 48, '00000000-0000-4000-8000-000000000001'),
+  ('Bebida isotónica', 1800, 24, '00000000-0000-4000-8000-000000000001'),
+  ('Proteína en sachet', 2500, 30, '00000000-0000-4000-8000-000000000001'),
+  ('Toalla FitCore', 8000, 10, '00000000-0000-4000-8000-000000000001');
+
+-- Turno de ayer, cerrado con $500 de menos, y el de hoy abierto con algunas ventas.
+do $$
+declare
+  v_ayer bigint;
+  v_hoy bigint;
+  v_agua bigint := (select id from public.productos where nombre = 'Agua 600 ml');
+  v_pase bigint := (select id from public.productos where nombre = 'Pase diario');
+  v_proteina bigint := (select id from public.productos where nombre = 'Proteína en sachet');
+begin
+  insert into public.turnos_caja (cajero, abierto_en, fondo_inicial)
+  values ('30000000-0000-4000-8000-000000000001', pg_temp.mediodia(public.hoy_chile() - 1) - interval '4 hours', 20000)
+  returning id into v_ayer;
+  perform pg_temp.venta(null, 'producto', 'Pase diario', 6000, 'efectivo', pg_temp.mediodia(public.hoy_chile() - 1), null, null, v_pase, 1, v_ayer);
+  perform pg_temp.venta(null, 'producto', 'Agua 600 ml', 2000, 'efectivo', pg_temp.mediodia(public.hoy_chile() - 1) + interval '2 hours', null, null, v_agua, 2, v_ayer);
+  insert into public.movimientos_caja (turno_id, tipo, monto, motivo, creado_en)
+  values (v_ayer, 'retiro', 5000, 'Compra de artículos de aseo', pg_temp.mediodia(public.hoy_chile() - 1) + interval '3 hours');
+  update public.turnos_caja
+  set cerrado_en = pg_temp.mediodia(public.hoy_chile() - 1) + interval '8 hours',
+      efectivo_esperado = public.efectivo_esperado(v_ayer), efectivo_contado = public.efectivo_esperado(v_ayer) - 500,
+      notas = 'Faltan $500; posible vuelto mal entregado.'
+  where id = v_ayer;
+
+  insert into public.turnos_caja (cajero, abierto_en, fondo_inicial)
+  values ('30000000-0000-4000-8000-000000000001', now() - interval '3 hours', 20000)
+  returning id into v_hoy;
+  perform pg_temp.venta(null, 'producto', 'Proteína en sachet', 5000, 'debito', now() - interval '2 hours', null, null, v_proteina, 2, v_hoy);
+  perform pg_temp.venta(null, 'producto', 'Pase diario', 6000, 'efectivo', now() - interval '90 minutes', null, null, v_pase, 1, v_hoy);
+  update public.productos set stock = stock - 2 where id in (v_agua, v_proteina);
+end
+$$;
 
 -- Trainer vigente y, para Sebastián, el que tuvo al comienzo.
 insert into public.asignaciones (cliente_id, trainer_id, desde, hasta)
@@ -181,28 +272,48 @@ from alumnos;
 -- ---------------------------------------------------------------- Acompañamiento pagado
 
 /** `inicio`: días desde hoy. `bloques`: [[día, hora], …] con el trainer vigente del alumno. */
-create temporary table acompanamientos_pagados (n integer, inicio integer, registrado integer, bloques jsonb);
+create temporary table acompanamientos_pagados (n integer, inicio integer, registrado integer, bloques jsonb, forma public.forma_pago);
 insert into acompanamientos_pagados values
-  (1, -10, -11, '[[1,19],[3,19]]'),
-  (3, -20, -21, '[[1,7],[2,7],[4,7]]'),
-  (6, 0, 0, '[[1,12],[3,12]]'),
-  (7, 0, 0, '[[2,20],[4,20]]');
+  (1, -10, -11, '[[1,19],[3,19]]', 'debito'),
+  (3, -20, -21, '[[1,7],[2,7],[4,7]]', 'transferencia'),
+  (6, 0, 0, '[[1,12],[3,12]]', 'efectivo'),
+  (7, 0, 0, '[[2,20],[4,20]]', 'en_linea');
 
 do $$
 declare
   a record;
   v_inicio date;
   v_id bigint;
+  v_venta bigint;
+  v_descripcion text;
 begin
   for a in select p.*, al.trainer from acompanamientos_pagados p join alumnos al using (n) loop
     v_inicio := public.hoy_chile() + a.inicio;
-    insert into public.acompanamientos (cliente_id, trainer_id, tipo, inicio, termino, monto, registrado_en)
-    values (pg_temp.alumno(a.n), pg_temp.trainer(a.trainer), 'pagado', v_inicio, public.ultimo_dia('mensual', v_inicio), 40000,
+    insert into public.acompanamientos (cliente_id, trainer_id, tipo, inicio, termino, monto, forma_pago, registrado_en)
+    values (pg_temp.alumno(a.n), pg_temp.trainer(a.trainer), 'pagado', v_inicio, public.ultimo_dia('mensual', v_inicio), 40000, a.forma,
             case when a.registrado = 0 then now() else pg_temp.mediodia(public.hoy_chile() + a.registrado) end)
     returning id into v_id;
     insert into public.bloques_acompanamiento (cliente_id, trainer_id, dia, hora, inicio, termino, acompanamiento_id)
     select pg_temp.alumno(a.n), pg_temp.trainer(a.trainer), (b ->> 0)::smallint, (b ->> 1)::smallint, v_inicio, public.ultimo_dia('mensual', v_inicio), v_id
     from jsonb_array_elements(a.bloques) b;
+
+    v_descripcion := 'Acompañamiento con ' || (select nombre from trainers where n = a.trainer)
+      || ' (' || to_char(v_inicio, 'DD-MM-YYYY') || ' – ' || to_char(public.ultimo_dia('mensual', v_inicio), 'DD-MM-YYYY') || ')';
+    if a.forma = 'en_linea' then
+      -- Ignacio lo pagó en línea junto con el plan: es parte de la misma venta.
+      v_venta := (select max(id) from public.ventas where cliente_id = pg_temp.alumno(a.n));
+      insert into public.venta_items (venta_id, tipo, descripcion, precio_unitario, monto, acompanamiento_id)
+      values (v_venta, 'acompanamiento', v_descripcion, 40000, 40000, v_id);
+      update public.ventas set total = total + 40000 where id = v_venta;
+      update public.venta_pagos set monto = monto + 40000 where venta_id = v_venta;
+    else
+      perform pg_temp.venta(
+        pg_temp.alumno(a.n), 'acompanamiento', v_descripcion, 40000, a.forma,
+        case when a.registrado = 0 then now() - interval '30 minutes' else pg_temp.mediodia(public.hoy_chile() + a.registrado) end,
+        null, v_id, null, 1,
+        case when a.registrado = 0 then (select id from public.turnos_caja where cerrado_en is null) end
+      );
+    end if;
   end loop;
 end
 $$;

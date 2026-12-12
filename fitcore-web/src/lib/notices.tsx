@@ -33,6 +33,8 @@ export interface Notice {
   createdAt: string;
   /** El trainer no puede abrir la ficha de alguien que aún no es su alumno. */
   canOpen: boolean;
+  /** A dónde lleva; si no, a la ficha del cliente. */
+  to?: string;
 }
 
 function toNotice(row: NoticeRow): Notice {
@@ -43,7 +45,8 @@ function toNotice(row: NoticeRow): Notice {
       return {
         ...base,
         key: `renovacion:${row.cliente_id}`,
-        title: 'Quiere renovar',
+        to: `/caja?cliente=${row.cliente_id}`,
+        title: 'Viene a renovar',
         detail: [
           `Plan ${PLAN_LABELS[row.plan!].toLowerCase()} · ${RENEWAL_CHANNEL_LABELS[row.medio!].toLowerCase()}`,
           row.acompanamiento_trainer && `con acompañamiento de ${row.acompanamiento_trainer}${slots ? ` (${slots})` : ''}`,

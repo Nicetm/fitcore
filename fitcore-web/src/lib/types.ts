@@ -3,7 +3,41 @@ import type { MembershipPlan } from '@fitcore/shared/membership';
 import type { PaymentMethod, RenewalChannel } from '@fitcore/shared/payments';
 import type { Goal, PlanPlace, Weekday } from '@fitcore/shared/plan';
 
-export type Role = 'admin' | 'trainer' | 'cliente';
+export type Role = 'admin' | 'recepcion' | 'trainer' | 'cliente';
+
+export const ROLE_LABELS: Record<Role, string> = {
+  admin: 'Administrador',
+  recepcion: 'Recepción',
+  trainer: 'Personal trainer',
+  cliente: 'Cliente',
+};
+
+export type SaleItemKind = 'plan' | 'acompanamiento' | 'producto';
+
+/** Producto del mesón. `stock` nulo: no se controla (p. ej. pase diario). */
+export interface Product {
+  id: number;
+  nombre: string;
+  precio: number;
+  stock: number | null;
+  activo: boolean;
+}
+
+/** Venta con sus ítems y pagos (`ventas`, `venta_items`, `venta_pagos`). */
+export interface Sale {
+  id: number;
+  cliente_id: string | null;
+  canal: 'caja' | 'en_linea';
+  cajero: string | null;
+  turno_id: number | null;
+  total: number;
+  boleta: string | null;
+  creada_en: string;
+  anulada_en: string | null;
+  motivo_anulacion: string | null;
+  venta_items: { tipo: SaleItemKind; descripcion: string; cantidad: number; monto: number; descuento: number }[];
+  venta_pagos: { forma: PaymentMethod; monto: number; recibido: number | null; voucher: string | null }[];
+}
 
 export interface Profile {
   id: string;

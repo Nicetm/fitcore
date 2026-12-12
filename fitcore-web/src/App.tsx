@@ -10,7 +10,9 @@ import { FinancePage } from './pages/FinancePage';
 import { LoginPage } from './pages/LoginPage';
 import { NewClientPage } from './pages/NewClientPage';
 import { PlanEditorPage } from './pages/PlanEditorPage';
+import { PosPage } from './pages/PosPage';
 import { ProfilePage } from './pages/ProfilePage';
+import { SalesPage } from './pages/SalesPage';
 import { StaffPage } from './pages/StaffPage';
 
 export function App() {
@@ -24,7 +26,9 @@ export function App() {
     <Routes>
       <Route element={<Layout />}>
         <Route index element={<Navigate to="/inicio" replace />} />
-        <Route path="inicio" element={<DashboardPage />} />
+        <Route path="inicio" element={profile.rol === 'recepcion' ? <Navigate to="/caja" replace /> : <DashboardPage />} />
+        {(profile.rol === 'admin' || profile.rol === 'recepcion') && <Route path="caja" element={<PosPage />} />}
+        {profile.rol === 'admin' && <Route path="ventas" element={<SalesPage />} />}
         <Route path="clientes" element={<ClientsPage />} />
         <Route path="clientes/nuevo" element={<NewClientPage />} />
         <Route path="clientes/:id" element={<ClientPage />} />

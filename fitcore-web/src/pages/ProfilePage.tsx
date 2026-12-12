@@ -6,8 +6,7 @@ import { PageHeader } from '../components/PageHeader';
 import { useProfile, useSession } from '../lib/session';
 import { errorMessage, supabase } from '../lib/supabase';
 import { useToast } from '../lib/toast';
-
-const ROLE_LABELS = { admin: 'Administrador', trainer: 'Personal trainer', cliente: 'Cliente' } as const;
+import { ROLE_LABELS } from '../lib/types';
 
 /** Datos propios de la persona del personal: nombre, WhatsApp, clave y, el trainer, su disponibilidad. */
 export function ProfilePage() {

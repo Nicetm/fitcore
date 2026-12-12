@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { loadCompanionPrice, loadPlanPrices, type PlanPrices } from '../lib/prices';
 import { errorMessage, supabase } from '../lib/supabase';
 import { useToast } from '../lib/toast';
+import type { Product } from '../lib/types';
 
 const PLANS = Object.keys(PLAN_LABELS) as MembershipPlan[];
 
@@ -58,7 +59,128 @@ export function PaymentSettings() {
     <div className="settings-grid">
       <PricesCard prices={prices} onSaved={reload} />
       <TransferCard initial={transfer} onSaved={reload} />
+      <ProductsCard />
     </div>
+  );
+}
+
+type ProductDraft = { id: number | null; nombre: string; precio: string; stock: string; activo: boolean };
+
+const toDraft = (product: Product): ProductDraft => ({
+  id: product.id,
+  nombre: product.nombre,
+  precio: String(product.precio),
+  stock: product.stock === null ? '' : String(product.stock),
+  activo: product.activo,
+});
+
+/** Lo que se vende en la caja además de planes y acompañamiento: pase diario, bebidas, suplementos… */
+function ProductsCard() {
+  const toast = useToast();
+  const [products, setProducts] = useState<Product[]>();
+  const [draft, setDraft] = useState<ProductDraft>();
+  const [saving, setSaving] = useState(false);
+
+  const reload = useCallback(() => {
+    supabase
+      .from('productos')
+      .select('id, nombre, precio, stock, activo')
+      .order('nombre')
+      .returns<Product[]>()
+      .then(({ data, error }) => (error ? toast.error(errorMessage(error)) : setProducts(data)));
+  }, [toast]);
+
+  useEffect(reload, [reload]);
+
+  const save = async (event: FormEvent) => {
+    event.preventDefault();
+    if (!draft) return;
+    setSaving(true);
+    const { error } = await supabase.rpc('guardar_producto', {
+      p_producto: draft.id,
+      p_nombre: draft.nombre,
+      p_precio: Number(draft.precio),
+      p_stock: draft.stock === '' ? null : Number(draft.stock),
+      p_activo: draft.activo,
+    });
+    setSaving(false);
+    if (error) {
+      toast.error(errorMessage(error));
+      return;
+    }
+    toast.success('Producto guardado.');
+    setDraft(undefined);
+    reload();
+  };
+
+  return (
+    <article className="card form-card products-card">
+      <div className="card-header">
+        <h2>Productos de la caja</h2>
+        {!draft && (
+          <button type="button" className="link" onClick={() => setDraft({ id: null, nombre: '', precio: '', stock: '', activo: true })}>
+            Agregar producto
+          </button>
+        )}
+      </div>
+      <p className="muted small">Se venden en la caja junto con los planes. Sin stock indicado, no se controla (por ejemplo, el pase diario).</p>
+      {draft && (
+        <form className="grid-4 product-form" onSubmit={(event) => void save(event)}>
+          <label className="field">
+            <span>Nombre</span>
+            <input value={draft.nombre} onChange={(event) => setDraft({ ...draft, nombre: event.target.value })} required />
+          </label>
+          <label className="field">
+            <span>Precio (CLP)</span>
+            <input type="number" min={1} step={1} value={draft.precio} onChange={(event) => setDraft({ ...draft, precio: event.target.value })} required />
+          </label>
+          <label className="field">
+            <span>Stock</span>
+            <input type="number" min={0} step={1} value={draft.stock} onChange={(event) => setDraft({ ...draft, stock: event.target.value })} placeholder="Sin control" />
+          </label>
+          <label className="checkbox">
+            <input type="checkbox" checked={draft.activo} onChange={(event) => setDraft({ ...draft, activo: event.target.checked })} />
+            <span>A la venta</span>
+          </label>
+          <div className="actions span-all">
+            <button type="button" className="button secondary" onClick={() => setDraft(undefined)}>
+              Cancelar
+            </button>
+            <button type="submit" className="button" disabled={saving}>
+              {saving ? 'Guardando…' : 'Guardar producto'}
+            </button>
+          </div>
+        </form>
+      )}
+      {products && products.length > 0 && (
+        <table className="table compact history-table">
+          <thead>
+            <tr>
+              <th>Producto</th>
+              <th>Precio</th>
+              <th>Stock</th>
+              <th>Estado</th>
+              <th aria-label="Acciones" />
+            </tr>
+          </thead>
+          <tbody>
+            {products.map((product) => (
+              <tr key={product.id}>
+                <td>{product.nombre}</td>
+                <td>{money.format(product.precio)}</td>
+                <td>{product.stock ?? '—'}</td>
+                <td>{product.activo ? 'A la venta' : 'Oculto'}</td>
+                <td>
+                  <button type="button" className="link" onClick={() => setDraft(toDraft(product))}>
+                    Editar
+                  </button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </article>
   );
 }
 

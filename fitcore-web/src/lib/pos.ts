@@ -1,0 +1,155 @@
+import type { WeeklySlot } from '@fitcore/shared/companionship';
+import type { MembershipPlan } from '@fitcore/shared/membership';
+import type { PaymentMethod, RenewalChannel } from '@fitcore/shared/payments';
+import type { Weekday } from '@fitcore/shared/plan';
+import { supabase } from './supabase';
+import type { ClientRow, Product, Sale } from './types';
+
+/** Turno de caja abierto de quien atiende. */
+export interface Shift {
+  id: number;
+  abierto_en: string;
+  fondo_inicial: number;
+  efectivo_esperado: number;
+}
+
+export interface CashMovement {
+  id: number;
+  tipo: 'ingreso' | 'retiro';
+  monto: number;
+  motivo: string;
+  creado_en: string;
+}
+
+export interface TrainerSchedule {
+  id: string;
+  name: string;
+  slots: (WeeklySlot & { taken: boolean })[];
+}
+
+/** Lo que ve la caja de un cliente: su aviso desde la app y los horarios para el próximo mes de acompañamiento. */
+export interface ClientContext {
+  request?: { plan: MembershipPlan; medio: RenewalChannel; trainerId: string | null; slots: WeeklySlot[]; creadaEn: string };
+  companion: { start: string; end: string; trainers: TrainerSchedule[] } | undefined;
+}
+
+/** Línea de la venta. Los precios los pone la base de datos; aquí solo se muestran. */
+export type SaleLine =
+  | { kind: 'plan'; plan: MembershipPlan; discount: number }
+  | { kind: 'acompanamiento'; trainerId: string; slots: WeeklySlot[]; discount: number }
+  | { kind: 'producto'; productId: number; quantity: number; discount: number };
+
+export interface SalePayment {
+  forma: PaymentMethod;
+  monto: number;
+  /** Efectivo: lo que entregó el cliente. */
+  recibido?: number;
+  /** Débito o crédito: número del voucher. */
+  voucher?: string;
+}
+
+export interface TransferAccount {
+  banco: string;
+  tipo_cuenta: string;
+  numero_cuenta: string;
+  titular: string;
+  rut_titular: string;
+  correo: string;
+}
+
+export const SALE_SELECT =
+  'id, cliente_id, canal, cajero, turno_id, total, boleta, creada_en, anulada_en, motivo_anulacion, venta_items(tipo, descripcion, cantidad, monto, descuento), venta_pagos(forma, monto, recibido, voucher)';
+
+export async function loadShift(): Promise<{ shift?: Shift; sales: Sale[]; movements: CashMovement[] }> {
+  const { data, error } = await supabase.rpc('mi_turno').maybeSingle<Shift>();
+  if (error) throw error;
+  if (!data) return { sales: [], movements: [] };
+  const [sales, movements] = await Promise.all([
+    supabase.from('ventas').select(SALE_SELECT).eq('turno_id', data.id).order('creada_en', { ascending: false }).returns<Sale[]>(),
+    supabase.from('movimientos_caja').select('id, tipo, monto, motivo, creado_en').eq('turno_id', data.id).order('creado_en').returns<CashMovement[]>(),
+  ]);
+  const failed = sales.error ?? movements.error;
+  if (failed) throw failed;
+  return { shift: data, sales: sales.data ?? [], movements: movements.data ?? [] };
+}
+
+export async function loadCatalog(): Promise<{ clients: ClientRow[]; products: Product[]; transfer?: TransferAccount }> {
+  const [clients, products, transfer] = await Promise.all([
+    supabase.from('vista_clientes').select('*').eq('activo', true).order('nombre').returns<ClientRow[]>(),
+    supabase.from('productos').select('id, nombre, precio, stock, activo').eq('activo', true).order('nombre').returns<Product[]>(),
+    supabase.from('datos_transferencia').select('banco, tipo_cuenta, numero_cuenta, titular, rut_titular, correo').maybeSingle<TransferAccount>(),
+  ]);
+  const failed = clients.error ?? products.error ?? transfer.error;
+  if (failed) throw failed;
+  return { clients: clients.data ?? [], products: products.data ?? [], transfer: transfer.data ?? undefined };
+}
+
+interface ScheduleRow {
+  trainer_id: string;
+  trainer: string;
+  dia: Weekday;
+  hora: number;
+  tomado: boolean;
+  inicio: string;
+  termino: string;
+}
+
+export async function loadClientContext(clientId: string): Promise<ClientContext> {
+  const [request, schedule] = await Promise.all([
+    supabase
+      .from('solicitudes_renovacion')
+      .select('plan, medio, creada_en, acompanamiento_trainer, bloques_acompanamiento(dia, hora)')
+      .eq('cliente_id', clientId)
+      .is('atendida_en', null)
+      .maybeSingle<{
+        plan: MembershipPlan;
+        medio: RenewalChannel;
+        creada_en: string;
+        acompanamiento_trainer: string | null;
+        bloques_acompanamiento: { dia: Weekday; hora: number }[];
+      }>(),
+    // Sin tipos generados de la base de datos: se declara la forma de las filas.
+    supabase.rpc('horarios_acompanamiento_de', { p_cliente: clientId }) as PromiseLike<{ data: ScheduleRow[] | null; error: Error | null }>,
+  ]);
+  const failed = request.error ?? schedule.error;
+  if (failed) throw failed;
+
+  const rows = schedule.data ?? [];
+  const trainers = new Map<string, TrainerSchedule>();
+  for (const row of rows) {
+    const trainer = trainers.get(row.trainer_id) ?? { id: row.trainer_id, name: row.trainer, slots: [] };
+    trainer.slots.push({ day: row.dia, hour: row.hora, taken: row.tomado });
+    trainers.set(row.trainer_id, trainer);
+  }
+  return {
+    request: request.data
+      ? {
+          plan: request.data.plan,
+          medio: request.data.medio,
+          trainerId: request.data.acompanamiento_trainer,
+          slots: request.data.bloques_acompanamiento.map((block) => ({ day: block.dia, hour: block.hora })),
+          creadaEn: request.data.creada_en,
+        }
+      : undefined,
+    companion: rows[0] ? { start: rows[0].inicio, end: rows[0].termino, trainers: [...trainers.values()] } : undefined,
+  };
+}
+
+function toItem(line: SaleLine): object {
+  switch (line.kind) {
+    case 'plan':
+      return { tipo: 'plan', plan: line.plan, descuento: line.discount };
+    case 'acompanamiento':
+      return { tipo: 'acompanamiento', trainer: line.trainerId, bloques: line.slots.map((slot) => ({ dia: slot.day, hora: slot.hour })), descuento: line.discount };
+    case 'producto':
+      return { tipo: 'producto', producto: line.productId, cantidad: line.quantity, descuento: line.discount };
+  }
+}
+
+export async function registerSale(clientId: string | null, lines: SaleLine[], payments: SalePayment[], receipt: string): Promise<{ venta: number; vence: string | null }> {
+  const { data, error } = await supabase
+    .rpc('registrar_venta', { p_cliente: clientId, p_items: lines.map(toItem), p_pagos: payments, p_boleta: receipt })
+    .single<{ venta: number; vence: string | null }>();
+  if (error) throw error;
+  return data;
+}

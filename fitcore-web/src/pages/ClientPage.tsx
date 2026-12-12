@@ -1,22 +1,13 @@
 import { EQUIPMENT_LABELS, ZONE_LABELS, type Zone } from '@fitcore/shared/catalog';
 import { normalizeEmail } from '@fitcore/shared/email';
-import {
-  formatLongDate,
-  formatShortDate,
-  membershipStatus,
-  PLAN_LABELS,
-  planLastDay,
-  renewalStart,
-  todayInChile,
-  type MembershipPlan,
-} from '@fitcore/shared/membership';
-import { MANUAL_PAYMENT_METHODS, money, PAYMENT_METHOD_LABELS, type PaymentMethod } from '@fitcore/shared/payments';
+import { formatLongDate, formatShortDate, membershipStatus, PLAN_LABELS, todayInChile } from '@fitcore/shared/membership';
+import { money, PAYMENT_METHOD_LABELS } from '@fitcore/shared/payments';
 import { formatPhone, formatPhoneInput, INVALID_PHONE_MESSAGE, normalizePhone, PHONE_INPUT_MAX_LENGTH } from '@fitcore/shared/phone';
 import { GOAL_LABELS, PLACE_LABELS, type PlanPlace } from '@fitcore/shared/plan';
 import { formatRut, formatRutInput, normalizeRut } from '@fitcore/shared/rut';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router';
-import { ConfirmDialog, Dialog } from '../components/Dialog';
+import { ConfirmDialog } from '../components/Dialog';
 import { Icon } from '../components/Icon';
 import { MembershipBadge } from '../components/MembershipBadge';
 import { PageHeader } from '../components/PageHeader';
@@ -24,7 +15,6 @@ import { TemporaryPassword } from '../components/TemporaryPassword';
 import { TrainingHistory } from '../components/TrainingHistory';
 import { describeBlocks } from '../lib/companion';
 import { useNotices } from '../lib/notices';
-import { useCompanionPrice, usePlanPrices } from '../lib/prices';
 import { useProfile } from '../lib/session';
 import { errorMessage, invoke, supabase } from '../lib/supabase';
 import { useToast } from '../lib/toast';
@@ -41,8 +31,6 @@ import type {
   StaffMember,
   TrainingSession,
 } from '../lib/types';
-
-const PLANS = Object.keys(PLAN_LABELS) as MembershipPlan[];
 
 const PLACES: PlanPlace[] = ['gimnasio', 'casa'];
 /** Sesiones de la app que se muestran en la ficha, las más recientes primero. */
@@ -235,9 +223,11 @@ export function ClientPage() {
                 {data.activo ? 'Desactivar cuenta' : 'Activar cuenta'}
               </button>
             )}
-            <button type="button" className="button secondary" onClick={() => setConfirmingReset(true)}>
-              Restablecer clave
-            </button>
+            {profile.rol !== 'recepcion' && (
+              <button type="button" className="button secondary" onClick={() => setConfirmingReset(true)}>
+                Restablecer clave
+              </button>
+            )}
           </>
         }
       />
@@ -315,10 +305,9 @@ export function ClientPage() {
                 request={data.request}
                 requestBlocks={requestBlocks}
                 staffName={staffName}
-                editable
-                onChanged={reload}
+                canSell
               />
-              <ClientDataCard name={data.nombre} detail={data.detail} onSaved={reload} />
+              <ClientDataCard name={data.nombre} detail={data.detail} editable={isAdmin} onSaved={reload} />
             </>
           )}
         </div>
@@ -331,7 +320,6 @@ export function ClientPage() {
               request={data.request}
               requestBlocks={requestBlocks}
               staffName={staffName}
-              onChanged={reload}
             />
           )}
 
@@ -379,7 +367,7 @@ export function ClientPage() {
             />
           </article>
 
-          {data.health && <ClientDataCard name={data.nombre} detail={data.detail} onSaved={reload} />}
+          {data.health && <ClientDataCard name={data.nombre} detail={data.detail} editable onSaved={reload} />}
         </aside>
       </div>
 
@@ -433,7 +421,7 @@ function PlansCard({ clientId, plans, hasEvaluation }: { clientId: string; plans
  * Datos personales y de contacto. El correo es por donde el cliente recupera su clave desde la app.
  * El RUT es su usuario para entrar: lo cambia `cambiar-rut`, que actualiza también el acceso.
  */
-function ClientDataCard({ name, detail, onSaved }: { name: string; detail: ClientDetail; onSaved: () => void }) {
+function ClientDataCard({ name, detail, editable, onSaved }: { name: string; detail: ClientDetail; editable: boolean; onSaved: () => void }) {
   const [editing, setEditing] = useState(false);
   const [rut, setRut] = useState(formatRut(detail.rut));
   const [nombre, setNombre] = useState(name);
@@ -489,7 +477,7 @@ function ClientDataCard({ name, detail, onSaved }: { name: string; detail: Clien
     <article className="card">
       <div className="card-header">
         <h2>Datos del cliente</h2>
-        {!editing && (
+        {editable && !editing && (
           <button type="button" className="link" onClick={() => setEditing(true)}>
             Editar
           </button>
@@ -644,33 +632,25 @@ interface MembershipCardProps {
   /** Horarios que reservó la solicitud si pidió acompañamiento. */
   requestBlocks: CompanionBlock[];
   staffName: (id: string) => string;
-  /** Admin: registra renovaciones y corrige la última membresía. */
-  editable?: boolean;
-  onChanged: () => void;
+  /** Admin o recepción: la renovación se cobra en la caja. */
+  canSell?: boolean;
 }
 
-function MembershipCard({ clientId, memberships, request, requestBlocks, staffName, editable = false, onChanged }: MembershipCardProps) {
-  const [correcting, setCorrecting] = useState(false);
-  const [registering, setRegistering] = useState(false);
-  const [current, previous] = memberships;
-  const canCorrect = editable && current !== undefined && current.forma_pago !== 'en_linea';
+/** Hasta cuándo puede entrenar y lo que ha pagado. Se cobra solo en la caja, así hay un único camino. */
+function MembershipCard({ clientId, memberships, request, requestBlocks, staffName, canSell = false }: MembershipCardProps) {
+  const [current] = memberships;
   const status = current && membershipStatus(current.vence);
+  const sellLink = `/caja?cliente=${clientId}`;
 
   return (
     <article className="card">
       <div className="card-header">
         <h2>Membresía</h2>
-        {editable && (
-          <div className="actions">
-            {canCorrect && !correcting && (
-              <button type="button" className="link" onClick={() => setCorrecting(true)}>
-                Corregir último pago
-              </button>
-            )}
-            <button type="button" className="button" onClick={() => setRegistering(true)}>
-              Registrar pago
-            </button>
-          </div>
+        {canSell && (
+          <Link to={sellLink} className="button with-icon">
+            <Icon name="cash" />
+            Renovar en la caja
+          </Link>
         )}
       </div>
 
@@ -683,10 +663,10 @@ function MembershipCard({ clientId, memberships, request, requestBlocks, staffNa
               ` + acompañamiento con ${staffName(request.acompanamiento_trainer)}${requestBlocks.length > 0 ? ` (${describeBlocks(requestBlocks)})` : ''}`}
             .
           </span>
-          {editable && (
-            <button type="button" className="button" onClick={() => setRegistering(true)}>
-              Registrar su pago
-            </button>
+          {canSell && (
+            <Link to={sellLink} className="button">
+              Atender en la caja
+            </Link>
           )}
         </div>
       )}
@@ -729,246 +709,7 @@ function MembershipCard({ clientId, memberships, request, requestBlocks, staffNa
       ) : (
         <p className="muted">Sin membresía registrada.</p>
       )}
-
-      {correcting && current && (
-        <CorrectMembershipForm
-          membership={current}
-          previousLastDay={previous?.vence}
-          onCancel={() => setCorrecting(false)}
-          onDone={() => {
-            setCorrecting(false);
-            onChanged();
-          }}
-        />
-      )}
-      {registering && (
-        <RegisterPaymentDialog
-          clientId={clientId}
-          lastDay={current?.vence ?? null}
-          request={request}
-          companion={
-            request?.acompanamiento_trainer && requestBlocks.length > 0
-              ? { trainer: staffName(request.acompanamiento_trainer), slots: describeBlocks(requestBlocks) }
-              : undefined
-          }
-          onClose={() => setRegistering(false)}
-          onDone={() => {
-            setRegistering(false);
-            onChanged();
-          }}
-        />
-      )}
     </article>
-  );
-}
-
-/** «AAAA-MM-DD» del día siguiente. */
-function nextDay(isoDate: string): string {
-  return new Date(Date.parse(`${isoDate}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
-}
-
-/** Corrige la última membresía (plan, inicio, monto o forma de pago); el vencimiento se recalcula. */
-function CorrectMembershipForm({
-  membership,
-  previousLastDay,
-  onCancel,
-  onDone,
-}: {
-  membership: Membership;
-  previousLastDay?: string;
-  onCancel: () => void;
-  onDone: () => void;
-}) {
-  const [plan, setPlan] = useState(membership.plan);
-  const [inicio, setInicio] = useState(membership.inicio);
-  const [monto, setMonto] = useState(String(membership.monto));
-  const [formaPago, setFormaPago] = useState<PaymentMethod>(membership.forma_pago ?? 'efectivo');
-  const [saving, setSaving] = useState(false);
-  const toast = useToast();
-
-  const submit = async (event: FormEvent) => {
-    event.preventDefault();
-    setSaving(true);
-    const { error } = await supabase.rpc('corregir_membresia', {
-      p_membresia: membership.id,
-      p_plan: plan,
-      p_inicio: inicio,
-      p_monto: Number(monto),
-      p_forma_pago: formaPago,
-    });
-    setSaving(false);
-    if (error) {
-      toast.error(errorMessage(error));
-      return;
-    }
-    toast.success('Membresía corregida.');
-    onDone();
-  };
-
-  return (
-    <form className="form-card" onSubmit={(event) => void submit(event)}>
-      <h3>Corregir membresía</h3>
-      <div className="grid-2">
-        <label className="field">
-          <span>Plan</span>
-          <select value={plan} onChange={(event) => setPlan(event.target.value as MembershipPlan)}>
-            {PLANS.map((value) => (
-              <option key={value} value={value}>
-                {PLAN_LABELS[value]}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="field">
-          <span>Inicio</span>
-          <input type="date" value={inicio} min={previousLastDay && nextDay(previousLastDay)} onChange={(event) => setInicio(event.target.value)} required />
-        </label>
-        <label className="field">
-          <span>Monto (CLP)</span>
-          <input type="number" min={0} step={1} value={monto} onChange={(event) => setMonto(event.target.value)} required />
-        </label>
-        <label className="field">
-          <span>Forma de pago</span>
-          <select value={formaPago} onChange={(event) => setFormaPago(event.target.value as PaymentMethod)}>
-            {MANUAL_PAYMENT_METHODS.map((method) => (
-              <option key={method} value={method}>
-                {PAYMENT_METHOD_LABELS[method]}
-              </option>
-            ))}
-          </select>
-        </label>
-      </div>
-      <p className="muted small">El vencimiento se recalcula según el plan y el inicio.</p>
-      <div className="actions">
-        <button type="button" className="button secondary" onClick={onCancel}>
-          Cancelar
-        </button>
-        <button type="submit" className="button" disabled={saving}>
-          {saving ? 'Guardando…' : 'Guardar'}
-        </button>
-      </div>
-    </form>
-  );
-}
-
-interface RegisterPaymentDialogProps extends ActionProps {
-  /** Último día vigente; si aún no vence, la renovación se suma a continuación. */
-  lastDay: string | null;
-  request?: RenewalRequest;
-  /** Acompañamiento que pidió desde la app, con sus horarios aún reservados. */
-  companion?: { trainer: string; slots: string };
-  onClose: () => void;
-}
-
-/**
- * El cliente pagó en el gimnasio o por transferencia y el admin lo registra para extender su plan.
- * Si avisó desde la app, parte con lo que pidió. (Los pagos en línea se anotan solos.)
- */
-function RegisterPaymentDialog({ clientId, lastDay, request, companion, onClose, onDone }: RegisterPaymentDialogProps) {
-  const [plan, setPlan] = useState<MembershipPlan>(request?.plan ?? 'mensual');
-  const [formaPago, setFormaPago] = useState<PaymentMethod>(request?.medio === 'transferencia' ? 'transferencia' : 'efectivo');
-  const [monto, setMonto] = useState('');
-  const [includeCompanion, setIncludeCompanion] = useState(companion !== undefined);
-  const [companionAmount, setCompanionAmount] = useState('');
-  const [sending, setSending] = useState(false);
-  const prices = usePlanPrices();
-  const price = prices[plan];
-  const companionPrice = useCompanionPrice();
-  const toast = useToast();
-
-  // Los montos parten con los precios vigentes; se pueden ajustar (p. ej. un descuento).
-  useEffect(() => {
-    if (price !== undefined) setMonto(String(price));
-  }, [price]);
-  useEffect(() => {
-    if (companionPrice !== undefined) setCompanionAmount(String(companionPrice));
-  }, [companionPrice]);
-
-  const submit = async (event: FormEvent) => {
-    event.preventDefault();
-    setSending(true);
-    const { error } = await supabase.rpc('renovar_membresia', {
-      p_cliente: clientId,
-      p_plan: plan,
-      p_monto: Number(monto),
-      p_forma_pago: formaPago,
-      p_monto_acompanamiento: includeCompanion ? Number(companionAmount) : null,
-    });
-    setSending(false);
-    if (error) {
-      toast.error(errorMessage(error));
-      return;
-    }
-    toast.success('Pago registrado. El plan quedó renovado.');
-    onDone();
-  };
-
-  const newLastDay = planLastDay(plan, renewalStart(lastDay));
-  const total = Number(monto || 0) + (includeCompanion ? Number(companionAmount || 0) : 0);
-
-  return (
-    <Dialog
-      title="Registrar pago"
-      onClose={onClose}
-      actions={
-        <>
-          <button type="button" className="button secondary" onClick={onClose}>
-            Cancelar
-          </button>
-          <button type="submit" form="register-payment" className="button" disabled={sending}>
-            {sending ? 'Guardando…' : `Registrar pago de ${money.format(total)}`}
-          </button>
-        </>
-      }
-    >
-      <form id="register-payment" className="form-card" onSubmit={(event) => void submit(event)}>
-        <label className="field">
-          <span>Plan</span>
-          <select value={plan} onChange={(event) => setPlan(event.target.value as MembershipPlan)}>
-            {PLANS.map((value) => (
-              <option key={value} value={value}>
-                {PLAN_LABELS[value]}
-              </option>
-            ))}
-          </select>
-        </label>
-        <div className="grid-2">
-          <label className="field">
-            <span>Monto (CLP)</span>
-            <input type="number" min={0} step={1} value={monto} onChange={(event) => setMonto(event.target.value)} required />
-          </label>
-          <label className="field">
-            <span>Cómo pagó</span>
-            <select value={formaPago} onChange={(event) => setFormaPago(event.target.value as PaymentMethod)}>
-              {MANUAL_PAYMENT_METHODS.map((method) => (
-                <option key={method} value={method}>
-                  {PAYMENT_METHOD_LABELS[method]}
-                </option>
-              ))}
-            </select>
-          </label>
-        </div>
-        {companion && (
-          <>
-            <label className="checkbox">
-              <input type="checkbox" checked={includeCompanion} onChange={(event) => setIncludeCompanion(event.target.checked)} />
-              <span>
-                Acompañamiento con {companion.trainer} ({companion.slots})
-              </span>
-            </label>
-            {includeCompanion && (
-              <label className="field">
-                <span>Monto acompañamiento (CLP)</span>
-                <input type="number" min={0} step={1} value={companionAmount} onChange={(event) => setCompanionAmount(event.target.value)} required />
-              </label>
-            )}
-          </>
-        )}
-        <p className="notice">
-          Podrá entrenar hasta el <strong>{formatLongDate(newLastDay)}</strong>.
-        </p>
-      </form>
-    </Dialog>
   );
 }
 
