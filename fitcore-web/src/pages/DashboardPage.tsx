@@ -1,10 +1,10 @@
 import { ZONE_LABELS, type Zone } from '@fitcore/shared/catalog';
-import { formatLongDate, membershipStatus, PLAN_LABELS, todayInChile } from '@fitcore/shared/membership';
+import { formatLongDate, formatShortDate, membershipStatus, PLAN_LABELS, todayInChile } from '@fitcore/shared/membership';
 import { money, RENEWAL_CHANNEL_LABELS } from '@fitcore/shared/payments';
 import { whatsappUrl } from '@fitcore/shared/phone';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
-import { IconLink } from '../components/IconButton';
+import { IconButton, IconLink } from '../components/IconButton';
 import { MembershipBadge } from '../components/MembershipBadge';
 import { PageHeader } from '../components/PageHeader';
 import { describeBlocks } from '../lib/companion';
@@ -24,37 +24,85 @@ function daysSince(timestamp: string): number {
   return Math.floor((Date.now() - Date.parse(timestamp)) / 86_400_000);
 }
 
+/** Filas que muestra cada panel antes de «Ver los N», para que los paneles queden parejos. */
+const PANEL_ROWS = 5;
+
+/** Las primeras filas y el botón para ver el resto en el mismo panel. */
+function useShowMore<T>(items: T[]) {
+  const [expanded, setExpanded] = useState(false);
+  const visible = expanded ? items : items.slice(0, PANEL_ROWS);
+  const toggle = items.length > PANEL_ROWS && (
+    <button type="button" className="link-muted panel-more" onClick={() => setExpanded(!expanded)}>
+      {expanded ? 'Ver menos' : `Ver los ${items.length}`}
+    </button>
+  );
+  return { visible, toggle };
+}
+
+interface PanelRow {
+  id: string;
+  /** Si un mismo cliente puede aparecer más de una vez. */
+  key?: string;
+  /** Si la fila no lleva a la ficha del cliente. */
+  to?: string;
+  nombre: string;
+  /** Segunda línea, bajo el nombre. */
+  detail: string;
+  /** A la derecha: estado o fecha. */
+  aside?: ReactNode;
+}
+
 interface PanelProps {
   title: string;
   /** Qué hacer con los clientes de la lista. */
   hint: string;
   empty: string;
-  /** `key` si un mismo cliente puede aparecer más de una vez; `to` si la fila no lleva a la ficha. */
-  rows: { id: string; key?: string; to?: string; nombre: string; detail: ReactNode }[];
+  rows: PanelRow[];
+}
+
+function PanelHeader({ title, count, action }: { title: string; count: number; action?: ReactNode }) {
+  return (
+    <div className="card-header">
+      <h2>{title}</h2>
+      <span className="panel-header-end">
+        {action}
+        <span className={count > 0 ? 'count-badge is-on' : 'count-badge'}>{count}</span>
+      </span>
+    </div>
+  );
+}
+
+/** Nombre arriba y detalle abajo, para que los nombres largos no se partan en columnas angostas. */
+function RowText({ nombre, detail }: { nombre: string; detail: string }) {
+  return (
+    <span className="panel-row-text">
+      <strong>{nombre}</strong>
+      <span className="muted small">{detail}</span>
+    </span>
+  );
 }
 
 function Panel({ title, hint, empty, rows }: PanelProps) {
+  const { visible, toggle } = useShowMore(rows);
   return (
-    <article className="card">
-      <div className="card-header">
-        <h2>{title}</h2>
-        <span className={rows.length > 0 ? 'count-badge is-on' : 'count-badge'}>{rows.length}</span>
-      </div>
+    <article className="card dashboard-panel">
+      <PanelHeader title={title} count={rows.length} />
       {rows.length === 0 ? (
         <p className="muted small">{empty}</p>
       ) : (
         <>
           <p className="muted small hint-below">{hint}</p>
           <ul className="panel-list">
-            {rows.map((row) => (
+            {visible.map((row) => (
               <li key={row.key ?? row.id}>
                 <Link to={row.to ?? `/clientes/${row.id}`} className="panel-row">
-                  <strong>{row.nombre}</strong>
-                  <span className="muted small">{row.detail}</span>
+                  <RowText nombre={row.nombre} detail={row.detail} />
+                  {row.aside}
                 </Link>
               </li>
             ))}
           </ul>
+          {toggle}
         </>
       )}
     </article>
@@ -141,30 +189,35 @@ function AdminDashboard() {
     <section>
       <PageHeader title="Inicio" subtitle={`Hola, ${profile.nombre.split(' ')[0]}. La caja y los clientes de hoy.`} />
 
-      <div className="stat-row">
+      <div className="stat-row dashboard-stats">
         <Stat label="Cobrado hoy" value={money.format(collectedToday)} />
         <Stat label="Cobrado este mes" value={money.format(collectedMonth)} />
         <Stat label="Con membresía vigente" value={current} />
-        <Stat label="Solicitudes de renovación" value={data.requests.length} />
       </div>
 
       <div className="dashboard-grid">
         <Panel
           title="Solicitudes de renovación"
-          hint="Quien viene a pagar se atiende en la caja; las transferencias se confirman en la ficha, después de revisar el banco."
+          hint="Si viene a pagar, atiéndelo en la caja. Si transfirió, revisa el banco y confírmalo en su ficha."
           empty="No hay solicitudes pendientes."
           rows={data.requests.map((request) => ({
             id: request.cliente_id,
             to: request.medio === 'en_gimnasio' ? `/caja?cliente=${request.cliente_id}` : undefined,
             nombre: name(request.cliente_id),
-            detail: `${PLAN_LABELS[request.plan]}${request.acompanamiento_trainer ? ' + acompañamiento' : ''} · ${RENEWAL_CHANNEL_LABELS[request.medio]} · ${new Date(request.creada_en).toLocaleDateString('es-CL')}`,
+            detail: `${PLAN_LABELS[request.plan]}${request.acompanamiento_trainer ? ' + acompañamiento' : ''} · ${RENEWAL_CHANNEL_LABELS[request.medio]}`,
+            aside: <span className="muted small">{formatShortDate(todayInChile(new Date(request.creada_en)))}</span>,
           }))}
         />
         <Panel
           title="Por vencer"
           hint="Vencen en los próximos días: recuérdales renovar."
           empty="Ninguna membresía vence esta semana."
-          rows={expiring.map((client) => ({ id: client.id, nombre: client.nombre, detail: <MembershipBadge lastDay={client.vence} /> }))}
+          rows={expiring.map((client) => ({
+            id: client.id,
+            nombre: client.nombre,
+            detail: client.plan ? `Plan ${PLAN_LABELS[client.plan].toLowerCase()}` : '',
+            aside: <MembershipBadge lastDay={client.vence} />,
+          }))}
         />
         <WinBackPanel clients={lapsed} contacts={data.contacts} />
       </div>
@@ -175,31 +228,41 @@ function AdminDashboard() {
 /** Clientes sin membresía vigente: se les escribe con una oferta para que vuelvan. */
 function WinBackPanel({ clients, contacts }: { clients: ClientRow[]; contacts: Map<string, Contact> }) {
   const [offer, setOffer] = useState(DEFAULT_OFFER);
+  const [editingOffer, setEditingOffer] = useState(false);
+  const { visible, toggle } = useShowMore(clients);
   const message = (nombre: string) => offer.replaceAll('{nombre}', nombre.split(' ')[0]);
 
   return (
-    <article className="card win-back">
-      <div className="card-header">
-        <h2>Sin membresía</h2>
-        <span className={clients.length > 0 ? 'count-badge is-on' : 'count-badge'}>{clients.length}</span>
-      </div>
+    <article className="card dashboard-panel">
+      <PanelHeader
+        title="Sin membresía"
+        count={clients.length}
+        action={
+          clients.length > 0 && (
+            <IconButton icon={editingOffer ? 'check' : 'edit'} label={editingOffer ? 'Listo' : 'Editar el mensaje de la oferta'} onClick={() => setEditingOffer(!editingOffer)} />
+          )
+        }
+      />
       {clients.length === 0 ? (
         <p className="muted small">Todos los clientes tienen su membresía al día.</p>
       ) : (
         <>
-          <label className="field">
-            <span>Mensaje de la oferta · {'{nombre}'} se reemplaza por el nombre</span>
-            <textarea rows={3} value={offer} onChange={(event) => setOffer(event.target.value)} />
-          </label>
+          {editingOffer ? (
+            <label className="field hint-below">
+              <span>Mensaje de la oferta · {'{nombre}'} se reemplaza por el nombre</span>
+              <textarea rows={4} value={offer} onChange={(event) => setOffer(event.target.value)} autoFocus />
+            </label>
+          ) : (
+            <p className="muted small hint-below">Escríbeles por WhatsApp o correo con una oferta para que vuelvan.</p>
+          )}
           <ul className="panel-list">
-            {clients.map((client) => {
+            {visible.map((client) => {
               const contact = contacts.get(client.id);
               const status = membershipStatus(client.vence);
               return (
                 <li key={client.id} className="panel-row">
                   <Link to={`/clientes/${client.id}`} className="win-back-name">
-                    <strong>{client.nombre}</strong>
-                    <span className="muted small">{status.kind === 'vencida' ? `Venció hace ${status.daysAgo} días` : 'Nunca tuvo membresía'}</span>
+                    <RowText nombre={client.nombre} detail={status.kind === 'vencida' ? `Venció hace ${status.daysAgo} días` : 'Nunca tuvo membresía'} />
                   </Link>
                   <span className="win-back-actions">
                     {contact?.telefono && <IconLink icon="message" label="Enviar oferta por WhatsApp" href={whatsappUrl(contact.telefono, message(client.nombre))} />}
@@ -215,6 +278,7 @@ function WinBackPanel({ clients, contacts }: { clients: ClientRow[]; contacts: M
               );
             })}
           </ul>
+          {toggle}
         </>
       )}
     </article>
@@ -304,11 +368,10 @@ function TrainerDashboard() {
     <section>
       <PageHeader title="Inicio" subtitle={`Hola, ${profile.nombre.split(' ')[0]}. Esto es lo que requiere atención hoy.`} />
 
-      <div className="stat-row">
+      <div className="stat-row dashboard-stats">
         <Stat label="Alumnos activos" value={data.clients.length} />
         <Stat label="Entrenaron hoy" value={trainedToday} />
-        <Stat label="Membresías por revisar" value={memberships.length} />
-        <Stat label="Avisos de zonas" value={data.notices.length} />
+        <Stat label="Con acompañamiento" value={new Set(data.agenda.map((block) => block.cliente_id)).size} />
       </div>
 
       <div className="dashboard-grid">
@@ -325,7 +388,8 @@ function TrainerDashboard() {
           rows={data.notices.map((notice) => ({
             id: notice.cliente_id,
             nombre: name(notice.cliente_id),
-            detail: `${ZONE_LABELS[notice.zona]} · ${new Date(notice.creado_en).toLocaleDateString('es-CL')}`,
+            detail: ZONE_LABELS[notice.zona],
+            aside: <span className="muted small">{formatShortDate(todayInChile(new Date(notice.creado_en)))}</span>,
           }))}
         />
         <Panel
@@ -356,7 +420,12 @@ function TrainerDashboard() {
           title="Membresías"
           hint="Por vencer, vencidas en el último mes o sin membresía: recuérdales renovar en recepción."
           empty="Todas las membresías están al día."
-          rows={memberships.map((client) => ({ id: client.id, nombre: client.nombre, detail: <MembershipBadge lastDay={client.vence} /> }))}
+          rows={memberships.map((client) => ({
+            id: client.id,
+            nombre: client.nombre,
+            detail: client.plan ? `Plan ${PLAN_LABELS[client.plan].toLowerCase()}` : 'Nunca tuvo membresía',
+            aside: <MembershipBadge lastDay={client.vence} />,
+          }))}
         />
       </div>
     </section>

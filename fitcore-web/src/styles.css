@@ -942,17 +942,8 @@ textarea:focus {
   gap: 16px;
 }
 
-/* Inicio del admin: clientes sin membresía, con la oferta y los botones para escribirles. */
-.win-back {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
+/* Inicio del admin: clientes sin membresía, con los botones para escribirles. */
 .win-back-name {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
   min-width: 0;
 }
 
@@ -962,16 +953,54 @@ textarea:focus {
 
 .win-back-actions {
   display: flex;
-  flex-shrink: 0;
   gap: 6px;
 }
 
-/* Inicio: paneles de pendientes. */
+/* Inicio: cifras y paneles en las mismas tres columnas, para que todo quede alineado. */
+.dashboard-stats,
 .dashboard-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
-  align-items: start;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 16px;
+}
+
+.dashboard-stats {
+  margin-bottom: 16px;
+}
+
+.dashboard-panel {
+  display: flex;
+  flex-direction: column;
+}
+
+/* Misma altura con o sin botón, para que los encabezados de los paneles queden a la misma línea. */
+.panel-header-end {
+  display: flex;
+  height: 28px;
+  align-items: center;
+  gap: 8px;
+}
+
+.panel-header-end .icon-button {
+  width: 28px;
+  height: 28px;
+}
+
+.panel-row-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+/* Lo de la derecha (estado, fecha, botones) no se achica ni se parte. */
+.panel-row > :not(.panel-row-text, .win-back-name) {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.panel-more {
+  margin-top: 8px;
 }
 
 .count-badge {
@@ -992,10 +1021,9 @@ textarea:focus {
 
 .panel-list {
   display: flex;
-  max-height: 320px;
   flex-direction: column;
+  margin: 0;
   padding: 0;
-  overflow-y: auto;
   list-style: none;
 }
 
@@ -1636,6 +1664,7 @@ img.picker-thumb {
     width: 100%;
   }
 
+  .dashboard-stats,
   .dashboard-grid {
     grid-template-columns: 1fr;
   }
