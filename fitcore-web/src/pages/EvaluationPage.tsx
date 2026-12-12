@@ -183,7 +183,7 @@ export function EvaluationPage() {
         </fieldset>
 
         <label className="field">
-          <span>Notas (solo las ve el personal)</span>
+          <span>Observaciones para el seguimiento (solo las ve el personal)</span>
           <textarea rows={3} value={notas} onChange={(event) => setNotas(event.target.value)} />
         </label>
 

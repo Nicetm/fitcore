@@ -685,8 +685,24 @@ input[aria-invalid='true'] {
   white-space: nowrap;
 }
 
-.history-table tbody tr {
+.history-table tbody tr.static-row {
   cursor: default;
+}
+
+/* Tabla dentro de una tarjeta que no es `table-card`: si no cabe, se desplaza ahí mismo. */
+.table-scroll {
+  overflow-x: auto;
+}
+
+/* Series de un ejercicio: cada una entera, y pasan a la línea siguiente si no caben. */
+.set-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 14px;
+}
+
+.set-list > span {
+  white-space: nowrap;
 }
 
 /* Correlativo de la fila: angosto, alineado a la derecha y en gris para no competir con los datos.
@@ -782,6 +798,10 @@ input[aria-invalid='true'] {
   background: var(--surface);
   box-shadow: 0 24px 60px rgb(0 0 0 / 55%);
   animation: dialog-in 160ms ease-out;
+}
+
+.dialog.dialog-wide {
+  width: min(680px, 100%);
 }
 
 .dialog-header {
@@ -1122,53 +1142,6 @@ span.notice-row:hover strong {
 
 .finance-table tr.is-empty td {
   color: var(--muted);
-}
-
-/* Sesiones de la app: una fila por sesión, se despliega con sus series. */
-.session-list {
-  display: flex;
-  flex-direction: column;
-  padding: 0;
-  list-style: none;
-}
-
-.session {
-  border-top: 1px solid var(--border);
-}
-
-.session summary {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 16px;
-  padding: 12px 0;
-  cursor: pointer;
-  list-style: none;
-}
-
-.session summary::-webkit-details-marker {
-  display: none;
-}
-
-.session summary:hover strong {
-  color: var(--accent);
-}
-
-.session-main {
-  display: flex;
-  flex: 1;
-  min-width: 200px;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.session-table {
-  margin-bottom: 12px;
-}
-
-.session-table td {
-  padding: 6px 12px 6px 0;
-  vertical-align: top;
 }
 
 /* Detalles en columnas (evaluación). */

@@ -34,12 +34,9 @@ import type {
   RenewalRequest,
   Sale,
   StaffMember,
-  TrainingSession,
 } from '../lib/types';
 
 const PLACES: PlanPlace[] = ['gimnasio', 'casa'];
-/** Sesiones de la app que se muestran en la ficha, las más recientes primero. */
-const RECENT_SESSIONS = 15;
 
 interface ClientData {
   nombre: string;
@@ -60,7 +57,6 @@ interface ClientData {
 }
 
 interface HealthData {
-  sessions: TrainingSession[];
   activity?: Activity;
   evaluations: Evaluation[];
   plans: PlanSummary[];
@@ -75,23 +71,15 @@ interface ZoneNotice {
 }
 
 async function loadHealth(id: string): Promise<HealthData> {
-  const [evaluations, plans, zoneNotices, sessions, activity] = await Promise.all([
+  const [evaluations, plans, zoneNotices, activity] = await Promise.all([
     supabase.from('evaluaciones').select('*').eq('cliente_id', id).order('fecha', { ascending: false }).order('id', { ascending: false }).returns<Evaluation[]>(),
     supabase.from('planes').select('lugar, actualizado_en, rutinas(id)').eq('cliente_id', id).returns<PlanSummary[]>(),
     supabase.from('avisos_zona').select('id, zona, creado_en').eq('cliente_id', id).eq('estado', 'pendiente').order('creado_en').returns<ZoneNotice[]>(),
-    supabase
-      .from('sesiones_entrenamiento')
-      .select('id, rutina, lugar, iniciada_en, duracion_seg, series_hechas, series_totales, volumen_kg, energia_baja, molestias, ejercicios')
-      .eq('cliente_id', id)
-      .order('iniciada_en', { ascending: false })
-      .limit(RECENT_SESSIONS)
-      .returns<TrainingSession[]>(),
     supabase.from('vista_actividad').select('*').eq('cliente_id', id).maybeSingle<Activity>(),
   ]);
-  const failed = [evaluations, plans, zoneNotices, sessions, activity].find((result) => result.error);
+  const failed = [evaluations, plans, zoneNotices, activity].find((result) => result.error);
   if (failed?.error) throw failed.error;
   return {
-    sessions: sessions.data ?? [],
     activity: activity.data ?? undefined,
     evaluations: evaluations.data ?? [],
     plans: plans.data ?? [],
@@ -304,7 +292,7 @@ export function ClientPage() {
                 <EvaluationSummary evaluations={data.health.evaluations} staffName={staffName} />
               </article>
 
-              <TrainingHistory sessions={data.health.sessions} activity={data.health.activity} />
+              <TrainingHistory clientId={id} activity={data.health.activity} />
             </>
           ) : (
             <>
@@ -605,7 +593,7 @@ function EvaluationSummary({ evaluations, staffName }: { evaluations: Evaluation
         <Detail label="Disponibilidad" value={`${latest.dias_semana} días por semana${latest.horarios ? ` · ${latest.horarios}` : ''}`} />
         <Detail label="Equipo en casa" value={latest.equipo_casa.map((item) => EQUIPMENT_LABELS[item]).join(', ') || 'Sin equipo'} />
         <Detail label="Próxima evaluación" value={`Cada ${latest.horas_reevaluacion} horas entrenadas`} />
-        {latest.notas && <Detail label="Notas" value={latest.notas} wide />}
+        {latest.notas && <Detail label={`Observaciones de ${staffName(latest.evaluado_por)} en la evaluación`} value={latest.notas} wide />}
       </dl>
       <History
         rows={evaluations}

@@ -8,10 +8,12 @@ interface DialogProps {
   /** Botones al pie, la acción principal al final. */
   actions: ReactNode;
   onClose: () => void;
+  /** Más ancha, para tablas (el detalle de un entrenamiento). */
+  wide?: boolean;
 }
 
 /** Ventana modal: se cierra con Escape, con la × o tocando fuera. */
-export function Dialog({ title, children, actions, onClose }: DialogProps) {
+export function Dialog({ title, children, actions, onClose, wide = false }: DialogProps) {
   useEffect(() => {
     const close = (event: KeyboardEvent) => event.key === 'Escape' && onClose();
     window.addEventListener('keydown', close);
@@ -21,7 +23,7 @@ export function Dialog({ title, children, actions, onClose }: DialogProps) {
   // Se monta en <body> para no heredar estilos de donde se abre (p. ej. los enlaces de la barra lateral).
   return createPortal(
     <div className="dialog-backdrop" onClick={onClose}>
-      <div className="dialog" role="dialog" aria-modal="true" aria-label={title} onClick={(event) => event.stopPropagation()}>
+      <div className={wide ? 'dialog dialog-wide' : 'dialog'} role="dialog" aria-modal="true" aria-label={title} onClick={(event) => event.stopPropagation()}>
         <header className="dialog-header">
           <h2>{title}</h2>
           <button type="button" className="dialog-close" aria-label="Cerrar" onClick={onClose}>
