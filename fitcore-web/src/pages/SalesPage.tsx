@@ -44,9 +44,10 @@ function DifferenceBadge({ difference }: { difference: number | null }) {
   );
 }
 
-/** Con tarjeta o en línea el comprobante es el voucher; en efectivo o transferencia, la boleta si se anotó. */
-function receiptLabel(sale: Sale): string {
-  return sale.boleta ?? (sale.venta_pagos.every((payment) => payment.forma !== 'efectivo' && payment.forma !== 'transferencia') ? 'Voucher' : '—');
+/** Códigos de voucher de los pagos con tarjeta, en el orden en que se pagó; `null` si no hay. */
+function vouchers(sale: Sale): string | null {
+  const codes = sale.venta_pagos.flatMap((payment) => (payment.voucher ? [payment.voucher] : []));
+  return codes.length > 0 ? codes.join(' · ') : null;
 }
 
 interface DayData {
@@ -216,11 +217,11 @@ export function SalesPage() {
                   sale.venta_pagos.map((payment, index) => (
                     <span key={index} className="block">
                       {PAYMENT_METHOD_LABELS[payment.forma]} {sale.venta_pagos.length > 1 && money.format(payment.monto)}
-                      {payment.voucher && <span className="muted"> · voucher {payment.voucher}</span>}
                     </span>
                   )),
               },
-              { key: 'boleta', header: 'Boleta', className: 'small', sortValue: (sale) => sale.boleta, render: receiptLabel },
+              { key: 'voucher', header: 'Voucher', className: 'small', sortValue: vouchers, render: (sale) => vouchers(sale) ?? '—' },
+              { key: 'boleta', header: 'Boleta', className: 'small', sortValue: (sale) => sale.boleta, render: (sale) => sale.boleta ?? '—' },
               { key: 'atendio', header: 'Atendió', className: 'small', sortValue: attendedBy, render: attendedBy },
               { key: 'total', header: 'Total', sortValue: (sale) => sale.total, render: (sale) => <strong>{money.format(sale.total)}</strong> },
               {
