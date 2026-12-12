@@ -1,4 +1,4 @@
-import { formatHour, sameSlot, type WeeklySlot } from '@fitcore/shared/companionship';
+import { canPickSlot, formatHour, MAX_COMPANION_DAYS, sameSlot, toggleSlot, type WeeklySlot } from '@fitcore/shared/companionship';
 import { formatShortDate } from '@fitcore/shared/membership';
 import { WEEKDAY_LABELS, WEEKDAYS } from '@fitcore/shared/plan';
 import type { CompanionSchedule } from '../lib/pos';
@@ -11,16 +11,11 @@ interface CompanionPickerProps {
 }
 
 /**
- * Trainer y un horario por día (se repite cada semana) para un mes de acompañamiento. Solo aparecen los
+ * Trainer y hasta `MAX_COMPANION_DAYS` días por semana, un horario por día, para un mes. Solo aparecen los
  * horarios que el trainer publicó; los que ya tomó otro alumno se ven tachados y no se pueden elegir.
  */
 export function CompanionPicker({ schedule, trainerId, slots, onChange }: CompanionPickerProps) {
   const trainer = schedule.trainers.find((candidate) => candidate.id === trainerId);
-  const pick = (slot: WeeklySlot) => {
-    const sameDay = slots.find((current) => current.day === slot.day);
-    const others = slots.filter((current) => current.day !== slot.day);
-    onChange(trainerId, sameDay && sameSlot(sameDay, slot) ? others : [...others, slot]);
-  };
 
   if (schedule.trainers.length === 0) {
     return <p className="muted small">Ningún trainer ha publicado horarios. Pídele al administrador que los revise.</p>;
@@ -50,6 +45,11 @@ export function CompanionPicker({ schedule, trainerId, slots, onChange }: Compan
         })}
       </div>
       {trainer && (
+        <p className="muted small">
+          Hasta {MAX_COMPANION_DAYS} días por semana, un horario por día · elegidos {slots.length} de {MAX_COMPANION_DAYS}.
+        </p>
+      )}
+      {trainer && (
         <div className="slot-days">
           {WEEKDAYS.filter((day) => trainer.slots.some((slot) => slot.day === day)).map((day) => (
             <div key={day} className="slot-day">
@@ -59,15 +59,16 @@ export function CompanionPicker({ schedule, trainerId, slots, onChange }: Compan
                   .filter((slot) => slot.day === day)
                   .map((slot) => {
                     const on = slots.some((current) => sameSlot(current, slot));
+                    const full = !canPickSlot(slots, slot);
                     return (
                       <button
                         key={slot.hour}
                         type="button"
                         className={on ? 'chip is-on' : 'chip'}
                         aria-pressed={on}
-                        disabled={slot.taken}
-                        title={slot.taken ? 'Lo tomó otro alumno' : undefined}
-                        onClick={() => pick(slot)}
+                        disabled={slot.taken || full}
+                        title={slot.taken ? 'Lo tomó otro alumno' : full ? `Ya eligió ${MAX_COMPANION_DAYS} días: quita uno para cambiar` : undefined}
+                        onClick={() => onChange(trainerId, toggleSlot(slots, slot))}
                       >
                         {slot.taken ? <s>{formatHour(slot.hour)}</s> : formatHour(slot.hour)}
                       </button>

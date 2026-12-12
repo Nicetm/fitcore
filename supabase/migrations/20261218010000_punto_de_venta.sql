@@ -272,6 +272,10 @@ begin
   if (select count(distinct item ->> 'dia') from jsonb_array_elements(p_bloques) item) <> jsonb_array_length(p_bloques) then
     raise exception 'Elige un solo horario por día' using errcode = '22023';
   end if;
+  -- Igual que MAX_COMPANION_DAYS en packages/shared/src/companionship.ts.
+  if jsonb_array_length(p_bloques) > 3 then
+    raise exception 'El acompañamiento es de máximo 3 días por semana' using errcode = '22023';
+  end if;
 
   delete from public.bloques_acompanamiento b2 where public.reserva_vencida(b2);
 

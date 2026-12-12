@@ -1,4 +1,4 @@
-import { formatHour, sameSlot, type WeeklySlot } from '@fitcore/shared/companionship';
+import { canPickSlot, formatHour, MAX_COMPANION_DAYS, sameSlot, toggleSlot, type WeeklySlot } from '@fitcore/shared/companionship';
 import { formatLongDate, PLAN_LABELS, type MembershipPlan } from '@fitcore/shared/membership';
 import { money, RENEWAL_CHANNEL_LABELS, type RenewalChannel } from '@fitcore/shared/payments';
 import { WEEKDAY_LABELS, WEEKDAYS } from '@fitcore/shared/plan';
@@ -259,14 +259,8 @@ interface CompanionPickerProps {
   onSlots: (slots: WeeklySlot[]) => void;
 }
 
-/** Acompañamiento en el gimnasio: trainer y un bloque por día, entre los que el trainer publicó y nadie tomó. */
+/** Acompañamiento en el gimnasio: trainer y hasta tres días por semana, entre los bloques que el trainer publicó y nadie tomó. */
 function CompanionPicker({ options, enabled, trainer, slots, onToggle, onTrainer, onSlots }: CompanionPickerProps) {
-  const pick = (slot: WeeklySlot) => {
-    const sameDay = slots.find((current) => current.day === slot.day);
-    const others = slots.filter((current) => current.day !== slot.day);
-    onSlots(sameDay && sameSlot(sameDay, slot) ? others : [...others, slot]);
-  };
-
   return (
     <>
       <p className="eyebrow sheet-label">Acompañamiento personal</p>
@@ -309,7 +303,9 @@ function CompanionPicker({ options, enabled, trainer, slots, onToggle, onTrainer
 
       {enabled && trainer && (
         <>
-          <p className="eyebrow sheet-label">Horarios · uno por día, cada semana</p>
+          <p className="eyebrow sheet-label">
+            Horarios · hasta {MAX_COMPANION_DAYS} días por semana · {slots.length} de {MAX_COMPANION_DAYS}
+          </p>
           <div className="slot-days">
             {WEEKDAYS.filter((day) => trainer.slots.some((slot) => slot.day === day)).map((day) => (
               <div key={day} className="slot-day">
@@ -326,8 +322,8 @@ function CompanionPicker({ options, enabled, trainer, slots, onToggle, onTrainer
                           className={on ? 'mini-button is-selected' : 'mini-button'}
                           aria-pressed={on}
                           aria-label={`${WEEKDAY_LABELS[day]} ${formatHour(slot.hour)}${slot.taken ? ', tomado' : ''}`}
-                          disabled={slot.taken}
-                          onClick={() => pick(slot)}
+                          disabled={slot.taken || !canPickSlot(slots, slot)}
+                          onClick={() => onSlots(toggleSlot(slots, slot))}
                         >
                           {slot.taken ? <s>{formatHour(slot.hour)}</s> : formatHour(slot.hour)}
                         </button>
