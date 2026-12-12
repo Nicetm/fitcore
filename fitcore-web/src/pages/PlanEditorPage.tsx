@@ -254,10 +254,13 @@ export function PlanEditorPage() {
         }
         actions={
           <>
-            <button type="button" className="button secondary with-icon" onClick={() => setCopying(true)}>
-              <Icon name="copy" />
-              Copiar de otro plan
-            </button>
+            {/* Sin rutinas, «Copiar de otro plan» está en la tarjeta vacía: no se repite aquí. */}
+            {routines.length > 0 && (
+              <button type="button" className="button secondary with-icon" onClick={() => setCopying(true)}>
+                <Icon name="copy" />
+                Copiar de otro plan
+              </button>
+            )}
             <button type="button" className="button" disabled={saving || !dirty} onClick={() => void save()}>
               {saving ? 'Guardando…' : dirty ? 'Guardar plan' : 'Guardado'}
             </button>
@@ -427,11 +430,32 @@ export function PlanEditorPage() {
         </article>
       ))}
 
-      <button type="button" className="button secondary with-icon" onClick={addRoutine}>
-        <Icon name="plus" />
-        Agregar rutina
-      </button>
-      {routines.length === 0 && <p className="muted small hint">Sin rutinas el cliente no tiene plan {PLACE_LABELS[place].toLowerCase()}. Guardar sin rutinas elimina el plan.</p>}
+      {routines.length === 0 ? (
+        // Sin rutinas el plan queda vacío: se explica en una tarjeta, con las dos formas de empezar.
+        <article className="card empty-state">
+          <Icon name="list" size={28} />
+          <h2>{context.nombre.split(' ')[0]} aún no tiene plan {PLACE_LABELS[place].toLowerCase()}</h2>
+          <p className="muted">
+            Agrega una rutina por cada tipo de día (por ejemplo Torso, Pierna) y márcale los días en que la hace, o parte copiando el plan de otro alumno.
+            {dirty && ' Si guardas así, el plan se elimina.'}
+          </p>
+          <div className="actions">
+            <button type="button" className="button secondary with-icon" onClick={() => setCopying(true)}>
+              <Icon name="copy" />
+              Copiar de otro plan
+            </button>
+            <button type="button" className="button with-icon" onClick={addRoutine}>
+              <Icon name="plus" />
+              Agregar rutina
+            </button>
+          </div>
+        </article>
+      ) : (
+        <button type="button" className="button secondary with-icon" onClick={addRoutine}>
+          <Icon name="plus" />
+          Agregar otra rutina
+        </button>
+      )}
 
       {removing !== undefined && routines[removing] && (
         <ConfirmDialog
