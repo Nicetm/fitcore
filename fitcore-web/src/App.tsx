@@ -11,8 +11,10 @@ import { LoginPage } from './pages/LoginPage';
 import { NewClientPage } from './pages/NewClientPage';
 import { PlanEditorPage } from './pages/PlanEditorPage';
 import { PosPage } from './pages/PosPage';
+import { ProductsPage } from './pages/ProductsPage';
 import { ProfilePage } from './pages/ProfilePage';
 import { SalesPage } from './pages/SalesPage';
+import { SettingsPage } from './pages/SettingsPage';
 import { StaffPage } from './pages/StaffPage';
 
 export function App() {
@@ -29,6 +31,8 @@ export function App() {
         <Route path="inicio" element={profile.rol === 'recepcion' ? <Navigate to="/caja" replace /> : <DashboardPage />} />
         {(profile.rol === 'admin' || profile.rol === 'recepcion') && <Route path="caja" element={<PosPage />} />}
         {profile.rol === 'admin' && <Route path="ventas" element={<SalesPage />} />}
+        {profile.rol === 'admin' && <Route path="productos" element={<ProductsPage />} />}
+        {profile.rol === 'admin' && <Route path="configuracion" element={<SettingsPage />} />}
         <Route path="clientes" element={<ClientsPage />} />
         <Route path="clientes/nuevo" element={<NewClientPage />} />
         <Route path="clientes/:id" element={<ClientPage />} />

@@ -19,9 +19,11 @@ function navigation(rol: Role): NavItem[] {
         home,
         cashier,
         { to: '/ventas', icon: 'receipt', label: 'Ventas' },
+        { to: '/productos', icon: 'box', label: 'Productos' },
         clients,
         { to: '/personal', icon: 'badge', label: 'Personal' },
         { to: '/ingresos', icon: 'chart', label: 'Ingresos' },
+        { to: '/configuracion', icon: 'settings', label: 'Configuración' },
       ];
     case 'recepcion':
       return [cashier, clients];

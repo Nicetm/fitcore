@@ -2167,16 +2167,3 @@ button.shift-figure:hover strong {
   text-decoration: line-through;
 }
 
-/* Productos de la caja: ocupa el ancho completo de la grilla de ajustes. */
-.products-card {
-  grid-column: 1 / -1;
-}
-
-.product-form {
-  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
-  align-items: end;
-}
-
-.span-all {
-  grid-column: 1 / -1;
-}

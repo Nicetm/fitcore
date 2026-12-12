@@ -58,6 +58,8 @@ const PATHS = {
     </>
   ),
   check: <path d="M4.5 12.5l5 5 10-11" />,
+  settings: <path d="M4.5 7h9M17.5 7h2M4.5 17h2M10.5 17h9M15.5 4.5v5M8.5 14.5v5" />,
+  box: <path d="M12 3.5l8.5 4.25v8.5L12 20.5l-8.5-4.25v-8.5zM3.5 7.75L12 12l8.5-4.25M12 12v8.5" />,
   minus: <path d="M5 12h14" />,
   card: (
     <>

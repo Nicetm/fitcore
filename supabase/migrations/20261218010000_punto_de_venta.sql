@@ -838,6 +838,29 @@ begin
 end
 $$;
 
+/** Llegó mercadería: se suman unidades al stock de un producto que lo controla. Devuelve el stock nuevo. */
+create function public.reponer_stock(p_producto bigint, p_cantidad integer) returns integer
+language plpgsql security definer set search_path = ''
+as $$
+declare
+  v_stock integer;
+begin
+  if not public.es_admin() then
+    raise exception 'Solo el administrador repone stock' using errcode = '42501';
+  end if;
+  if p_cantidad is null or p_cantidad <= 0 then
+    raise exception 'Indica cuántas unidades llegaron' using errcode = '22023';
+  end if;
+  update public.productos set stock = stock + p_cantidad, actualizado_por = auth.uid(), actualizado_en = now()
+  where id = p_producto and stock is not null
+  returning stock into v_stock;
+  if v_stock is null then
+    raise exception 'Ese producto no controla stock' using errcode = '22023';
+  end if;
+  return v_stock;
+end
+$$;
+
 -- ---------------------------------------------------------------- Pagos en línea y alta como ventas
 
 drop function public.agregar_acompanamiento(uuid, uuid, integer, bigint, uuid);
@@ -1056,10 +1079,10 @@ revoke execute on function
 revoke execute on function
   public.es_caja, public.turno_abierto, public.puede_ver_venta, public.horarios_acompanamiento_de, public.caja_abierta,
   public.abrir_turno, public.registrar_movimiento_caja, public.cerrar_turno, public.registrar_venta, public.anular_venta,
-  public.confirmar_transferencia, public.rechazar_transferencia, public.guardar_producto, public.mis_avisos
+  public.confirmar_transferencia, public.rechazar_transferencia, public.guardar_producto, public.reponer_stock, public.mis_avisos
   from public, anon;
 grant execute on function
   public.es_caja, public.turno_abierto, public.puede_ver_venta, public.horarios_acompanamiento_de, public.caja_abierta,
   public.abrir_turno, public.registrar_movimiento_caja, public.cerrar_turno, public.registrar_venta, public.anular_venta,
-  public.confirmar_transferencia, public.rechazar_transferencia, public.guardar_producto, public.mis_avisos
+  public.confirmar_transferencia, public.rechazar_transferencia, public.guardar_producto, public.reponer_stock, public.mis_avisos
   to authenticated;
