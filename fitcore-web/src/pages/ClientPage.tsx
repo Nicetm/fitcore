@@ -165,7 +165,7 @@ export function ClientPage() {
 
   const { reload: reloadNotices } = useNotices();
 
-  // Al cobrar una renovación o revisar un aviso de zona, la campana también se actualiza.
+  // Al registrar un pago o revisar un aviso de zona, la campana también se actualiza.
   const reload = useCallback(() => {
     loadClient(id, isTrainer).then(setData, (caught: unknown) => {
       setLoadFailed(true);
@@ -651,7 +651,7 @@ interface MembershipCardProps {
 
 function MembershipCard({ clientId, memberships, request, requestBlocks, staffName, editable = false, onChanged }: MembershipCardProps) {
   const [correcting, setCorrecting] = useState(false);
-  const [charging, setCharging] = useState(false);
+  const [registering, setRegistering] = useState(false);
   const [current, previous] = memberships;
   const canCorrect = editable && current !== undefined && current.forma_pago !== 'en_linea';
   const status = current && membershipStatus(current.vence);
@@ -667,8 +667,8 @@ function MembershipCard({ clientId, memberships, request, requestBlocks, staffNa
                 Corregir último pago
               </button>
             )}
-            <button type="button" className="button" onClick={() => setCharging(true)}>
-              Cobrar renovación
+            <button type="button" className="button" onClick={() => setRegistering(true)}>
+              Registrar pago
             </button>
           </div>
         )}
@@ -684,8 +684,8 @@ function MembershipCard({ clientId, memberships, request, requestBlocks, staffNa
             .
           </span>
           {editable && (
-            <button type="button" className="button" onClick={() => setCharging(true)}>
-              Cobrar
+            <button type="button" className="button" onClick={() => setRegistering(true)}>
+              Registrar su pago
             </button>
           )}
         </div>
@@ -741,8 +741,8 @@ function MembershipCard({ clientId, memberships, request, requestBlocks, staffNa
           }}
         />
       )}
-      {charging && (
-        <ChargeRenewalDialog
+      {registering && (
+        <RegisterPaymentDialog
           clientId={clientId}
           lastDay={current?.vence ?? null}
           request={request}
@@ -751,9 +751,9 @@ function MembershipCard({ clientId, memberships, request, requestBlocks, staffNa
               ? { trainer: staffName(request.acompanamiento_trainer), slots: describeBlocks(requestBlocks) }
               : undefined
           }
-          onClose={() => setCharging(false)}
+          onClose={() => setRegistering(false)}
           onDone={() => {
-            setCharging(false);
+            setRegistering(false);
             onChanged();
           }}
         />
@@ -851,7 +851,7 @@ function CorrectMembershipForm({
   );
 }
 
-interface ChargeRenewalDialogProps extends ActionProps {
+interface RegisterPaymentDialogProps extends ActionProps {
   /** Último día vigente; si aún no vence, la renovación se suma a continuación. */
   lastDay: string | null;
   request?: RenewalRequest;
@@ -861,10 +861,10 @@ interface ChargeRenewalDialogProps extends ActionProps {
 }
 
 /**
- * Caja: el cliente paga en el gimnasio o por transferencia y el admin lo anota para extender su plan.
+ * El cliente pagó en el gimnasio o por transferencia y el admin lo registra para extender su plan.
  * Si avisó desde la app, parte con lo que pidió. (Los pagos en línea se anotan solos.)
  */
-function ChargeRenewalDialog({ clientId, lastDay, request, companion, onClose, onDone }: ChargeRenewalDialogProps) {
+function RegisterPaymentDialog({ clientId, lastDay, request, companion, onClose, onDone }: RegisterPaymentDialogProps) {
   const [plan, setPlan] = useState<MembershipPlan>(request?.plan ?? 'mensual');
   const [formaPago, setFormaPago] = useState<PaymentMethod>(request?.medio === 'transferencia' ? 'transferencia' : 'efectivo');
   const [monto, setMonto] = useState('');
@@ -899,7 +899,7 @@ function ChargeRenewalDialog({ clientId, lastDay, request, companion, onClose, o
       toast.error(errorMessage(error));
       return;
     }
-    toast.success('Cobro anotado. El plan quedó renovado.');
+    toast.success('Pago registrado. El plan quedó renovado.');
     onDone();
   };
 
@@ -908,20 +908,20 @@ function ChargeRenewalDialog({ clientId, lastDay, request, companion, onClose, o
 
   return (
     <Dialog
-      title="Cobrar renovación"
+      title="Registrar pago"
       onClose={onClose}
       actions={
         <>
           <button type="button" className="button secondary" onClick={onClose}>
             Cancelar
           </button>
-          <button type="submit" form="charge-renewal" className="button" disabled={sending}>
-            {sending ? 'Guardando…' : `Cobrar ${money.format(total)}`}
+          <button type="submit" form="register-payment" className="button" disabled={sending}>
+            {sending ? 'Guardando…' : `Registrar pago de ${money.format(total)}`}
           </button>
         </>
       }
     >
-      <form id="charge-renewal" className="form-card" onSubmit={(event) => void submit(event)}>
+      <form id="register-payment" className="form-card" onSubmit={(event) => void submit(event)}>
         <label className="field">
           <span>Plan</span>
           <select value={plan} onChange={(event) => setPlan(event.target.value as MembershipPlan)}>
