@@ -5,6 +5,7 @@ import { Dialog } from '../components/Dialog';
 import { Icon } from '../components/Icon';
 import { IconButton } from '../components/IconButton';
 import { PageHeader } from '../components/PageHeader';
+import { StatusMessage } from '../components/StatusMessage';
 import { errorMessage, supabase } from '../lib/supabase';
 import { useToast } from '../lib/toast';
 import type { Product } from '../lib/types';
@@ -51,7 +52,7 @@ export function ProductsPage() {
 
   useEffect(reload, [reload]);
 
-  if (!products) return <p className="muted">Cargando…</p>;
+  if (!products) return <StatusMessage text="Cargando…" />;
 
   const onSale = products.filter((product) => product.activo);
   const low = onSale.filter((product) => product.stock !== null && product.stock > 0 && product.stock <= LOW_STOCK);
@@ -90,11 +91,9 @@ export function ProductsPage() {
         </div>
       </div>
 
-      {products.length === 0 ? (
-        <p className="muted">Aún no hay productos. Agrega el primero con «Nuevo producto».</p>
-      ) : (
-        <div className="card table-card">
+      <div className="card table-card">
           <DataTable
+            empty="Aún no hay productos. Agrega el primero con «Nuevo producto»."
             rows={products}
             rowKey={(product) => product.id}
             initialSort={{ column: 'nombre', direction: 'asc' }}
@@ -122,8 +121,7 @@ export function ProductsPage() {
               },
             ]}
           />
-        </div>
-      )}
+      </div>
 
       {editing && <ProductDialog initial={editing} onClose={() => setEditing(undefined)} onDone={done} />}
       {restocking && <RestockDialog product={restocking} onClose={() => setRestocking(undefined)} onDone={done} />}

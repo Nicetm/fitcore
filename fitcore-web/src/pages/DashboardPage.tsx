@@ -7,6 +7,7 @@ import { Link } from 'react-router';
 import { IconButton, IconLink } from '../components/IconButton';
 import { MembershipBadge } from '../components/MembershipBadge';
 import { PageHeader } from '../components/PageHeader';
+import { StatusMessage } from '../components/StatusMessage';
 import { describeBlocks } from '../lib/companion';
 import { useProfile } from '../lib/session';
 import { errorMessage, supabase } from '../lib/supabase';
@@ -172,7 +173,7 @@ function AdminDashboard() {
     loadAdmin().then(setData, (caught: unknown) => toast.error(errorMessage(caught)));
   }, [toast]);
 
-  if (!data) return <p className="muted">Cargando…</p>;
+  if (!data) return <StatusMessage text="Cargando…" />;
 
   const today = todayInChile();
   const name = (id: string) => data.clients.find((client) => client.id === id)?.nombre ?? 'Cliente';
@@ -346,7 +347,7 @@ function TrainerDashboard() {
     loadTrainer(profile.id).then(setData, (caught: unknown) => toast.error(errorMessage(caught)));
   }, [profile.id, toast]);
 
-  if (!data) return <p className="muted">Cargando…</p>;
+  if (!data) return <StatusMessage text="Cargando…" />;
 
   const name = (id: string) => data.clients.find((client) => client.id === id)?.nombre ?? 'Cliente';
   const memberships = data.clients.filter((client) => {

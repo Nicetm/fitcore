@@ -540,6 +540,26 @@ input[aria-invalid='true'] {
   border-bottom: 1px solid var(--border);
 }
 
+/* Tabla sin filas: el mensaje va centrado bajo los encabezados. */
+.table tbody tr.empty-row td {
+  padding: 28px 12px;
+  color: var(--muted);
+  text-align: center;
+}
+
+.table tbody tr.empty-row:hover,
+.table-card .table tbody tr.empty-row:hover {
+  background: none;
+}
+
+/* Cargando o error de la página entera. */
+.status-message {
+  margin: 0;
+  padding: 28px;
+  color: var(--muted);
+  text-align: center;
+}
+
 /* Encabezado que ordena: el ícono tenue indica que se puede ordenar; el activo marca el sentido. */
 .sort-header {
   display: inline-flex;

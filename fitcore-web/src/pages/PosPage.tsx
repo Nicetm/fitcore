@@ -20,6 +20,7 @@ import { IconButton } from '../components/IconButton';
 import { MembershipBadge } from '../components/MembershipBadge';
 import { PageHeader } from '../components/PageHeader';
 import { OpenShiftCard, ShiftBar } from '../components/ShiftBar';
+import { StatusMessage } from '../components/StatusMessage';
 import { useNotices } from '../lib/notices';
 import {
   loadCatalog,
@@ -93,7 +94,7 @@ export function PosPage() {
   useEffect(reloadShift, [reloadShift]);
   useEffect(reloadCatalog, [reloadCatalog]);
 
-  if (!shift || !catalog) return <p className="muted">Cargando…</p>;
+  if (!shift || !catalog) return <StatusMessage text="Cargando…" />;
 
   const clientId = searchParams.get('cliente');
   const client = catalog.clients.find((candidate) => candidate.id === clientId);

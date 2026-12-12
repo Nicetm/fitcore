@@ -13,6 +13,7 @@ import { Icon } from '../components/Icon';
 import { IconButton } from '../components/IconButton';
 import { MembershipBadge } from '../components/MembershipBadge';
 import { PageHeader } from '../components/PageHeader';
+import { StatusMessage } from '../components/StatusMessage';
 import { TemporaryPassword } from '../components/TemporaryPassword';
 import { TrainingHistory } from '../components/TrainingHistory';
 import { describeBlocks } from '../lib/companion';
@@ -203,7 +204,7 @@ export function ClientPage() {
     reload();
   };
 
-  if (!data) return <p className="muted">{loadFailed ? 'No se pudo cargar el cliente.' : 'Cargando…'}</p>;
+  if (!data) return <StatusMessage text={loadFailed ? 'No se pudo cargar el cliente.' : 'Cargando…'} />;
 
   const staffName = (staffId: string) => data.staff.find((member) => member.id === staffId)?.nombre ?? '—';
   const currentAssignment = data.assignments.find((assignment) => assignment.hasta === null);

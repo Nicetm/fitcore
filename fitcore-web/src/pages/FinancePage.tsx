@@ -2,6 +2,7 @@ import { todayInChile } from '@fitcore/shared/membership';
 import { money, PAYMENT_METHOD_LABELS, type PaymentMethod } from '@fitcore/shared/payments';
 import { useEffect, useMemo, useState } from 'react';
 import { PageHeader } from '../components/PageHeader';
+import { StatusMessage } from '../components/StatusMessage';
 import { errorMessage, supabase } from '../lib/supabase';
 import { useToast } from '../lib/toast';
 import type { SaleItemKind } from '../lib/types';
@@ -75,7 +76,7 @@ export function FinancePage() {
     return totals;
   }, [yearSales]);
 
-  if (!sales) return <p className="muted">Cargando…</p>;
+  if (!sales) return <StatusMessage text="Cargando…" />;
 
   const total = months.reduce((sum, row) => sum + row.total, 0);
   const count = months.reduce((sum, row) => sum + row.count, 0);

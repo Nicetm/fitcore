@@ -18,6 +18,7 @@ import { ExercisePicker } from '../components/ExercisePicker';
 import { Icon } from '../components/Icon';
 import { IconButton } from '../components/IconButton';
 import { PageHeader } from '../components/PageHeader';
+import { StatusMessage } from '../components/StatusMessage';
 import { errorMessage, invoke, supabase } from '../lib/supabase';
 import { useToast } from '../lib/toast';
 import type { PlanExerciseRow, PlanRoutineRow } from '../lib/types';
@@ -237,8 +238,8 @@ export function PlanEditorPage() {
     }
   };
 
-  if (loadFailed) return <p className="muted">No se pudo cargar el plan.</p>;
-  if (!context) return <p className="muted">Cargando…</p>;
+  if (loadFailed) return <StatusMessage text="No se pudo cargar el plan." />;
+  if (!context) return <StatusMessage text="Cargando…" />;
 
   return (
     <section>

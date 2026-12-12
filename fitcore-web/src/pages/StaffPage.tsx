@@ -94,10 +94,10 @@ export function StaffPage() {
         </button>
       </form>
 
-      {staff && (
-        <div className="card table-card">
+      <div className="card table-card">
           <DataTable
-            rows={staff}
+            empty="Cargando…"
+            rows={staff ?? []}
             rowKey={(member) => member.id}
             initialSort={{ column: 'nombre', direction: 'asc' }}
             columns={[
@@ -128,8 +128,7 @@ export function StaffPage() {
               },
             ]}
           />
-        </div>
-      )}
+      </div>
 
       {changingStatus && (
         <ConfirmDialog

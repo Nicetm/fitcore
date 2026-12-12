@@ -6,6 +6,7 @@ import { DataTable } from '../components/DataTable';
 import { Dialog } from '../components/Dialog';
 import { IconButton } from '../components/IconButton';
 import { PageHeader } from '../components/PageHeader';
+import { StatusMessage } from '../components/StatusMessage';
 import { SALE_SELECT, timeOnDay } from '../lib/pos';
 import { errorMessage, supabase } from '../lib/supabase';
 import { useToast } from '../lib/toast';
@@ -104,7 +105,7 @@ export function SalesPage() {
     return { total: valid.reduce((sum, sale) => sum + sale.total, 0), count: valid.length, byMethod };
   }, [data]);
 
-  if (!data) return <p className="muted">Cargando…</p>;
+  if (!data) return <StatusMessage text="Cargando…" />;
   const name = (id: string | null) => (id ? (data.names.get(id) ?? '—') : '—');
   const attendedBy = (sale: Sale) => (sale.canal === 'en_linea' ? 'App' : sale.turno_id === null ? `${name(sale.cajero)} (sin caja)` : name(sale.cajero));
 
@@ -134,11 +135,9 @@ export function SalesPage() {
       </div>
 
       <h2 className="section-heading">Cuadres de caja</h2>
-      {data.shifts.length === 0 ? (
-        <p className="muted">No hubo caja abierta este día.</p>
-      ) : (
-        <div className="card table-card">
+      <div className="card table-card">
           <DataTable
+            empty="No hubo caja abierta este día."
             rows={data.shifts}
             rowKey={(shift) => shift.id}
             initialSort={{ column: 'horario', direction: 'asc' }}
@@ -173,15 +172,12 @@ export function SalesPage() {
               { key: 'notas', header: 'Notas', className: 'muted small', render: (shift) => shift.notas ?? '' },
             ]}
           />
-        </div>
-      )}
+      </div>
 
       <h2 className="section-heading">Ventas</h2>
-      {data.sales.length === 0 ? (
-        <p className="muted">Sin ventas este día.</p>
-      ) : (
-        <div className="card table-card">
+      <div className="card table-card">
           <DataTable
+            empty="Sin ventas este día."
             rows={data.sales}
             rowKey={(sale) => sale.id}
             initialSort={{ column: 'hora', direction: 'desc' }}
@@ -236,8 +232,7 @@ export function SalesPage() {
               },
             ]}
           />
-        </div>
-      )}
+      </div>
 
       {cancelling && (
         <CancelSaleDialog

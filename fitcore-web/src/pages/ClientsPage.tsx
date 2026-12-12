@@ -101,6 +101,11 @@ export function ClientsPage() {
     };
   }, [filter, query, sort, page, toast]);
 
+  const emptyText = () => {
+    if (!result) return loadFailed ? 'No se pudo cargar la lista.' : 'Cargando…';
+    return counts?.total === 0 ? 'Aún no hay clientes. Crea el primero con «Nuevo cliente».' : 'Ningún cliente coincide con la búsqueda.';
+  };
+
   const columns: Column<ClientRow>[] = [
     {
       key: 'nombre',
@@ -159,27 +164,21 @@ export function ClientsPage() {
         </div>
       </div>
 
-      {!result && <p className="muted">{loadFailed ? 'No se pudo cargar la lista.' : 'Cargando…'}</p>}
-      {result && result.total === 0 && (
-        <p className="muted">{counts?.total === 0 ? 'Aún no hay clientes. Crea el primero.' : 'Ningún cliente coincide.'}</p>
-      )}
-
-      {result && result.total > 0 && (
-        <div className="card table-card">
-          <TableView
-            columns={columns}
-            rows={result.clients}
-            rowKey={(client) => client.id}
-            sort={sort}
-            onSort={(column) => {
-              setSort(nextSort(sort, column));
-              setPage(0);
-            }}
-            onRowClick={(client) => navigate(`/clientes/${client.id}`)}
-          />
-          <Pagination page={page} pageSize={PAGE_SIZE} total={result.total} onPage={setPage} />
-        </div>
-      )}
+      <div className="card table-card">
+        <TableView
+          empty={emptyText()}
+          columns={columns}
+          rows={result?.clients ?? []}
+          rowKey={(client) => client.id}
+          sort={sort}
+          onSort={(column) => {
+            setSort(nextSort(sort, column));
+            setPage(0);
+          }}
+          onRowClick={(client) => navigate(`/clientes/${client.id}`)}
+        />
+        <Pagination page={page} pageSize={PAGE_SIZE} total={result?.total ?? 0} onPage={setPage} />
+      </div>
     </section>
   );
 }

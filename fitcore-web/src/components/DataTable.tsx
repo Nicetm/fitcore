@@ -50,10 +50,12 @@ interface TableViewProps<T> {
   className?: string;
   onRowClick?: (row: T) => void;
   rowClassName?: (row: T) => string | undefined;
+  /** Texto centrado bajo los encabezados cuando no hay filas (sin datos, cargando). */
+  empty?: string;
 }
 
 /** Tabla con encabezados que ordenan al hacer clic. Recibe las filas ya ordenadas y paginadas. */
-export function TableView<T>({ columns, rows, rowKey, sort, onSort, className = 'table', onRowClick, rowClassName }: TableViewProps<T>) {
+export function TableView<T>({ columns, rows, rowKey, sort, onSort, className = 'table', onRowClick, rowClassName, empty }: TableViewProps<T>) {
   return (
     <table className={className}>
       <thead>
@@ -80,6 +82,11 @@ export function TableView<T>({ columns, rows, rowKey, sort, onSort, className = 
         </tr>
       </thead>
       <tbody>
+        {rows.length === 0 && empty && (
+          <tr className="static-row empty-row">
+            <td colSpan={columns.length}>{empty}</td>
+          </tr>
+        )}
         {rows.map((row) => {
           const classes = [onRowClick ? undefined : 'static-row', rowClassName?.(row)].filter(Boolean).join(' ');
           return (
