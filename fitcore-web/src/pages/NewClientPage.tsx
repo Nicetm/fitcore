@@ -1,5 +1,5 @@
 import { PLAN_LABELS, todayInChile, type MembershipPlan } from '@fitcore/shared/membership';
-import { MANUAL_PAYMENT_METHODS, PAYMENT_METHOD_LABELS, type PaymentMethod } from '@fitcore/shared/payments';
+import { MANUAL_PAYMENT_METHODS, money, PAYMENT_METHOD_LABELS, type PaymentMethod } from '@fitcore/shared/payments';
 import { formatPhoneInput, INVALID_PHONE_MESSAGE, normalizePhone, PHONE_INPUT_MAX_LENGTH } from '@fitcore/shared/phone';
 import { formatRut, formatRutInput, normalizeRut } from '@fitcore/shared/rut';
 import { useEffect, useState, type FormEvent } from 'react';
@@ -7,7 +7,6 @@ import { useNavigate } from 'react-router';
 import { PageHeader } from '../components/PageHeader';
 import { TemporaryPassword } from '../components/TemporaryPassword';
 import { usePlanPrices } from '../lib/prices';
-import { useProfile } from '../lib/session';
 import { errorMessage, invoke, supabase } from '../lib/supabase';
 import { useToast } from '../lib/toast';
 import type { StaffMember } from '../lib/types';
@@ -24,8 +23,8 @@ interface Created {
   claveTemporal: string;
 }
 
+/** Inscripción en el mesón (solo recepción): es una venta del plan al precio de la lista, en la caja abierta. */
 export function NewClientPage() {
-  const profile = useProfile();
   const navigate = useNavigate();
   const [trainers, setTrainers] = useState<StaffMember[]>([]);
   const [rut, setRut] = useState('');
@@ -35,18 +34,16 @@ export function NewClientPage() {
   const [correo, setCorreo] = useState('');
   const [plan, setPlan] = useState<MembershipPlan>('mensual');
   const [inicio, setInicio] = useState(todayInChile());
-  const [monto, setMonto] = useState('');
   const [formaPago, setFormaPago] = useState<PaymentMethod>('efectivo');
   const prices = usePlanPrices();
   const price = prices[plan];
-  const [trainerId, setTrainerId] = useState(profile.rol === 'trainer' ? profile.id : '');
+  const [trainerId, setTrainerId] = useState('');
   const [consentimiento, setConsentimiento] = useState(false);
   const [sending, setSending] = useState(false);
   const toast = useToast();
   const [created, setCreated] = useState<Created>();
 
   useEffect(() => {
-    if (profile.rol !== 'admin') return;
     supabase
       .from('perfiles')
       .select('id, nombre, rol, activo')
@@ -54,13 +51,8 @@ export function NewClientPage() {
       .eq('activo', true)
       .order('nombre')
       .returns<StaffMember[]>()
-      .then(({ data }) => setTrainers(data ?? []));
-  }, [profile.rol]);
-
-  // El monto parte con el precio vigente del plan elegido; se puede ajustar (p. ej. un descuento).
-  useEffect(() => {
-    if (price !== undefined) setMonto(String(price));
-  }, [price]);
+      .then(({ data, error }) => (error ? toast.error(errorMessage(error)) : setTrainers(data)));
+  }, [toast]);
 
   const normalizedRut = normalizeRut(rut);
   const rutInvalid = rut.trim() !== '' && !normalizedRut;
@@ -86,7 +78,6 @@ export function NewClientPage() {
         correo,
         plan,
         inicio,
-        monto: Number(monto),
         formaPago,
         trainerId,
         consentimiento,
@@ -101,7 +92,7 @@ export function NewClientPage() {
 
   return (
     <section>
-      <PageHeader title="Nuevo cliente" back={{ to: '/clientes', label: profile.rol === 'trainer' ? 'Mis alumnos' : 'Clientes' }} />
+      <PageHeader title="Nuevo cliente" back={{ to: '/clientes', label: 'Clientes' }} />
 
       <form className="card form" onSubmit={(event) => void submit(event)}>
         <fieldset>
@@ -162,10 +153,11 @@ export function NewClientPage() {
               <span>Inicio</span>
               <input type="date" value={inicio} onChange={(event) => setInicio(event.target.value)} required />
             </label>
-            <label className="field">
-              <span>Monto pagado (CLP)</span>
-              <input type="number" min={0} step={1} value={monto} onChange={(event) => setMonto(event.target.value)} required />
-            </label>
+            <div className="field">
+              <span>Precio</span>
+              <strong>{price === undefined ? 'Sin precio en la lista' : money.format(price)}</strong>
+              <small className="muted">El de la lista vigente; el admin lo cambia en Configuración.</small>
+            </div>
             <label className="field">
               <span>Forma de pago</span>
               <select value={formaPago} onChange={(event) => setFormaPago(event.target.value as PaymentMethod)}>
@@ -181,24 +173,20 @@ export function NewClientPage() {
 
         <fieldset>
           <legend>Personal trainer</legend>
-          {profile.rol === 'trainer' ? (
-            <p>Quedará asignado a ti, con el primer mes de acompañamiento incluido.</p>
-          ) : (
-            <label className="field">
-              <span>Trainer asignado</span>
-              <select value={trainerId} onChange={(event) => setTrainerId(event.target.value)} required>
-                <option value="" disabled>
-                  Elige un trainer
+          <label className="field">
+            <span>Trainer asignado</span>
+            <select value={trainerId} onChange={(event) => setTrainerId(event.target.value)} required>
+              <option value="" disabled>
+                Elige un trainer
+              </option>
+              {trainers.map((trainer) => (
+                <option key={trainer.id} value={trainer.id}>
+                  {trainer.nombre}
                 </option>
-                {trainers.map((trainer) => (
-                  <option key={trainer.id} value={trainer.id}>
-                    {trainer.nombre}
-                  </option>
-                ))}
-              </select>
-              {trainers.length === 0 && <small className="muted">No hay trainers activos. Créalos en Personal.</small>}
-            </label>
-          )}
+              ))}
+            </select>
+            {trainers.length === 0 && <small className="muted">No hay trainers activos. Pídele al administrador que los cree.</small>}
+          </label>
         </fieldset>
 
         <label className="checkbox">
@@ -207,8 +195,8 @@ export function NewClientPage() {
         </label>
 
         <div className="actions">
-          <button type="submit" className="button" disabled={sending || !consentimiento}>
-            {sending ? 'Creando…' : 'Crear cliente'}
+          <button type="submit" className="button" disabled={sending || !consentimiento || price === undefined}>
+            {sending ? 'Inscribiendo…' : `Inscribir y cobrar ${price === undefined ? '' : money.format(price)}`}
           </button>
         </div>
       </form>

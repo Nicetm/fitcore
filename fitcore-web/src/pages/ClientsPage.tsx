@@ -103,7 +103,9 @@ export function ClientsPage() {
 
   const emptyText = () => {
     if (!result) return loadFailed ? 'No se pudo cargar la lista.' : 'Cargando…';
-    return counts?.total === 0 ? 'Aún no hay clientes. Crea el primero con «Nuevo cliente».' : 'Ningún cliente coincide con la búsqueda.';
+    if (counts?.total !== 0) return 'Ningún cliente coincide con la búsqueda.';
+    if (profile.rol === 'recepcion') return 'Aún no hay clientes. Inscribe el primero con «Nuevo cliente».';
+    return profile.rol === 'trainer' ? 'Aún no tienes alumnos asignados.' : 'Aún no hay clientes. Recepción los inscribe en la caja.';
   };
 
   const columns: Column<ClientRow>[] = [
@@ -130,10 +132,12 @@ export function ClientsPage() {
         title={profile.rol === 'trainer' ? 'Mis alumnos' : 'Clientes'}
         subtitle={counts && `${counts.total} en total · ${counts.porVencer} por vencer · ${counts.vencidos} vencidos`}
         actions={
-          <Link to="/clientes/nuevo" className="button with-icon">
-            <Icon name="plus" />
-            Nuevo cliente
-          </Link>
+          profile.rol === 'recepcion' && (
+            <Link to="/clientes/nuevo" className="button with-icon">
+              <Icon name="plus" />
+              Nuevo cliente
+            </Link>
+          )
         }
       />
 

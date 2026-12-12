@@ -14,13 +14,12 @@ export function timeOnDay(timestamp: string, day: string = todayInChile()): stri
   return dateInChile === day ? clock.format(date) : `${formatShortDate(dateInChile)}, ${clock.format(date)}`;
 }
 
-/** La caja abierta (hay un solo cajón): quién la abrió y el efectivo que debería haber. */
+/** La caja abierta (hay un solo cajón): quién la abrió y con cuánto. El efectivo esperado no llega a recepción. */
 export interface Shift {
   id: number;
   abierto_por: string;
   abierto_en: string;
   fondo_inicial: number;
-  efectivo_esperado: number;
 }
 
 export interface CashMovement {
@@ -43,11 +42,11 @@ export interface ClientContext {
   companion: { start: string; end: string; trainers: TrainerSchedule[] } | undefined;
 }
 
-/** Línea de la venta. Los precios los pone la base de datos; aquí solo se muestran. */
+/** Línea de la venta. Los precios los pone la base de datos (lista vigente); aquí solo se muestran. */
 export type SaleLine =
-  | { kind: 'plan'; plan: MembershipPlan; discount: number }
-  | { kind: 'acompanamiento'; trainerId: string; slots: WeeklySlot[]; discount: number }
-  | { kind: 'producto'; productId: number; quantity: number; discount: number };
+  | { kind: 'plan'; plan: MembershipPlan }
+  | { kind: 'acompanamiento'; trainerId: string; slots: WeeklySlot[] }
+  | { kind: 'producto'; productId: number; quantity: number };
 
 export interface SalePayment {
   forma: PaymentMethod;
@@ -68,7 +67,7 @@ export interface TransferAccount {
 }
 
 export const SALE_SELECT =
-  'id, cliente_id, canal, cajero, turno_id, total, boleta, creada_en, anulada_en, motivo_anulacion, venta_items(tipo, descripcion, cantidad, monto, descuento), venta_pagos(forma, monto, recibido, voucher)';
+  'id, cliente_id, canal, cajero, turno_id, total, boleta, creada_en, anulada_en, motivo_anulacion, venta_items(tipo, descripcion, cantidad, monto), venta_pagos(forma, monto, recibido, voucher)';
 
 export async function loadShift(): Promise<{ shift?: Shift; sales: Sale[]; movements: CashMovement[] }> {
   const { data, error } = await supabase.rpc('caja_abierta').maybeSingle<Shift>();
@@ -148,11 +147,11 @@ export async function loadClientContext(clientId: string): Promise<ClientContext
 function toItem(line: SaleLine): object {
   switch (line.kind) {
     case 'plan':
-      return { tipo: 'plan', plan: line.plan, descuento: line.discount };
+      return { tipo: 'plan', plan: line.plan };
     case 'acompanamiento':
-      return { tipo: 'acompanamiento', trainer: line.trainerId, bloques: line.slots.map((slot) => ({ dia: slot.day, hora: slot.hour })), descuento: line.discount };
+      return { tipo: 'acompanamiento', trainer: line.trainerId, bloques: line.slots.map((slot) => ({ dia: slot.day, hora: slot.hour })) };
     case 'producto':
-      return { tipo: 'producto', producto: line.productId, cantidad: line.quantity, descuento: line.discount };
+      return { tipo: 'producto', producto: line.productId, cantidad: line.quantity };
   }
 }
 

@@ -1,6 +1,6 @@
 import { ZONE_LABELS, type Zone } from '@fitcore/shared/catalog';
 import { formatLongDate, formatShortDate, membershipStatus, PLAN_LABELS, todayInChile } from '@fitcore/shared/membership';
-import { money, RENEWAL_CHANNEL_LABELS } from '@fitcore/shared/payments';
+import { money } from '@fitcore/shared/payments';
 import { whatsappUrl } from '@fitcore/shared/phone';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
@@ -125,7 +125,7 @@ export function DashboardPage() {
   return profile.rol === 'admin' ? <AdminDashboard /> : <TrainerDashboard />;
 }
 
-// ---------------------------------------------------------------- Admin: caja y clientes
+// ---------------------------------------------------------------- Admin: ingresos, clientes y controles
 
 interface Contact {
   id: string;
@@ -136,30 +136,32 @@ interface Contact {
 interface AdminData {
   clients: ClientRow[];
   contacts: Map<string, Contact>;
-  requests: RenewalRequest[];
+  /** Transferencias avisadas desde la app: el admin las confirma al verlas en el banco. Las de «viene a pagar» son de recepción. */
+  transfers: RenewalRequest[];
   /** Ventas no anuladas de este mes (caja, altas y pagos en línea). */
   payments: { total: number; creada_en: string }[];
 }
 
 async function loadAdmin(): Promise<AdminData> {
   const monthStart = `${todayInChile().slice(0, 8)}01`;
-  const [clients, contacts, requests, payments] = await Promise.all([
+  const [clients, contacts, transfers, payments] = await Promise.all([
     supabase.from('vista_clientes').select('*').eq('activo', true).order('nombre').returns<ClientRow[]>(),
     supabase.from('clientes').select('id, telefono, correo').returns<Contact[]>(),
     supabase
       .from('solicitudes_renovacion')
       .select('id, cliente_id, plan, medio, creada_en, acompanamiento_trainer')
       .is('atendida_en', null)
+      .eq('medio', 'transferencia')
       .order('creada_en')
       .returns<RenewalRequest[]>(),
     supabase.from('ventas').select('total, creada_en').is('anulada_en', null).gte('creada_en', monthStart).returns<AdminData['payments']>(),
   ]);
-  const failed = [clients, contacts, requests, payments].find((result) => result.error);
+  const failed = [clients, contacts, transfers, payments].find((result) => result.error);
   if (failed?.error) throw failed.error;
   return {
     clients: clients.data ?? [],
     contacts: new Map((contacts.data ?? []).map((row) => [row.id, row])),
-    requests: requests.data ?? [],
+    transfers: transfers.data ?? [],
     payments: payments.data ?? [],
   };
 }
@@ -188,7 +190,7 @@ function AdminDashboard() {
 
   return (
     <section>
-      <PageHeader title="Inicio" subtitle={`Hola, ${profile.nombre.split(' ')[0]}. La caja y los clientes de hoy.`} />
+      <PageHeader title="Inicio" subtitle={`Hola, ${profile.nombre.split(' ')[0]}. Ingresos, clientes y lo que requiere tu revisión.`} />
 
       <div className="stat-row dashboard-stats">
         <Stat label="Cobrado hoy" value={money.format(collectedToday)} />
@@ -198,14 +200,13 @@ function AdminDashboard() {
 
       <div className="dashboard-grid">
         <Panel
-          title="Solicitudes de renovación"
-          hint="Si viene a pagar, atiéndelo en la caja. Si transfirió, revisa el banco y confírmalo en su ficha."
-          empty="No hay solicitudes pendientes."
-          rows={data.requests.map((request) => ({
+          title="Transferencias por confirmar"
+          hint="Avisaron por la app que transfirieron. Revisa el banco y confírmalas en su ficha."
+          empty="No hay transferencias por confirmar."
+          rows={data.transfers.map((request) => ({
             id: request.cliente_id,
-            to: request.medio === 'en_gimnasio' ? `/caja?cliente=${request.cliente_id}` : undefined,
             nombre: name(request.cliente_id),
-            detail: `${PLAN_LABELS[request.plan]}${request.acompanamiento_trainer ? ' + acompañamiento' : ''} · ${RENEWAL_CHANNEL_LABELS[request.medio]}`,
+            detail: `${PLAN_LABELS[request.plan]}${request.acompanamiento_trainer ? ' + acompañamiento' : ''}`,
             aside: <span className="muted small">{formatShortDate(todayInChile(new Date(request.creada_en)))}</span>,
           }))}
         />

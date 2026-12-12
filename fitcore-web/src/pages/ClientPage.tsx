@@ -315,7 +315,8 @@ export function ClientPage() {
                 requestBlocks={requestBlocks}
                 staffName={staffName}
                 sales={data.sales}
-                canSell
+                canSell={profile.rol === 'recepcion'}
+                lastPaymentOnly={profile.rol === 'recepcion'}
                 canConfirmTransfers={isAdmin}
                 onChanged={reload}
               />
@@ -667,8 +668,10 @@ interface MembershipCardProps {
   staffName: (id: string) => string;
   /** Todo lo que ha pagado; vacío para el trainer, que no ve ventas. */
   sales: Sale[];
-  /** Admin o recepción: la renovación se cobra en la caja. */
+  /** Recepción: la renovación se cobra en la caja. */
   canSell?: boolean;
+  /** Recepción ve el último pago para atender; el historial de ingresos es del admin. */
+  lastPaymentOnly?: boolean;
   /** Admin: confirma las transferencias que el cliente avisó desde la app. */
   canConfirmTransfers?: boolean;
   onChanged: () => void;
@@ -677,8 +680,20 @@ interface MembershipCardProps {
 const paymentMethods = (sale: Sale) => sale.venta_pagos.map((payment) => PAYMENT_METHOD_LABELS[payment.forma]).join(' + ');
 
 /** Hasta cuándo puede entrenar y lo que ha pagado. Se cobra solo en la caja, así hay un único camino. */
-function MembershipCard({ clientId, memberships, request, requestBlocks, staffName, sales, canSell = false, canConfirmTransfers = false, onChanged }: MembershipCardProps) {
+function MembershipCard({
+  clientId,
+  memberships,
+  request,
+  requestBlocks,
+  staffName,
+  sales,
+  canSell = false,
+  lastPaymentOnly = false,
+  canConfirmTransfers = false,
+  onChanged,
+}: MembershipCardProps) {
   const [current] = memberships;
+  const payments = lastPaymentOnly ? sales.filter((sale) => sale.anulada_en === null).slice(0, 1) : sales;
   const status = current && membershipStatus(current.vence);
   const sellLink = `/caja?cliente=${clientId}`;
   /** El aviso «viene a pagar» ya trae el botón a la caja (con la solicitud cargada): no se repite en el encabezado. */
@@ -721,6 +736,7 @@ function MembershipCard({ clientId, memberships, request, requestBlocks, staffNa
             {request.acompanamiento_trainer &&
               ` + personal trainer con ${staffName(request.acompanamiento_trainer)}${requestBlocks.length > 0 ? ` (${describeBlocks(requestBlocks)})` : ''}`}
             .{request.medio === 'transferencia' && ' Revisa que la plata haya llegado a la cuenta.'}
+            {request.medio === 'en_gimnasio' && !canSell && ' Recepción lo atiende en la caja cuando llegue.'}
           </span>
           {request.medio === 'transferencia' && canConfirmTransfers ? (
             <div className="actions">
@@ -752,12 +768,12 @@ function MembershipCard({ clientId, memberships, request, requestBlocks, staffNa
               <strong>{formatLongDate(current.vence)}</strong>
             </span>
           </p>
-          {sales.length > 0 && (
+          {payments.length > 0 && (
             <>
-              <h3 className="table-title">Pagos</h3>
+              <h3 className="table-title">{lastPaymentOnly ? 'Último pago' : 'Pagos'}</h3>
               <DataTable
                 className="table compact history-table"
-                rows={sales}
+                rows={payments}
                 rowKey={(sale) => sale.id}
                 initialSort={{ column: 'fecha', direction: 'desc' }}
                 pageSize={HISTORY_PAGE_SIZE}

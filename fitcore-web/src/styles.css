@@ -1015,7 +1015,7 @@ textarea:focus {
 }
 
 /* Lo de la derecha (estado, fecha, botones) no se achica ni se parte. */
-.panel-row > :not(.panel-row-text, .win-back-name) {
+.dashboard-panel .panel-row > :not(.panel-row-text, .win-back-name) {
   flex-shrink: 0;
   white-space: nowrap;
 }
@@ -2067,16 +2067,6 @@ button.shift-figure:hover strong {
   align-items: center;
   gap: 6px;
   font-weight: 700;
-}
-
-.discount {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.discount input {
-  width: 110px;
 }
 
 .ticket-total {

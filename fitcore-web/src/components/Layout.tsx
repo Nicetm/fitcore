@@ -8,16 +8,17 @@ import { NoticesButton } from './NoticesButton';
 
 type NavItem = { to: string; icon: IconName; label: string };
 
-/** Navegación por perfil: recepción trabaja en la caja; el admin, en lo comercial; el trainer, con sus alumnos. */
+/**
+ * Navegación por perfil. Recepción vende (caja y clientes); el admin gestiona y controla (ventas, inventario,
+ * personal, ingresos, configuración) sin vender; el trainer trabaja con sus alumnos.
+ */
 function navigation(rol: Role): NavItem[] {
   const home: NavItem = { to: '/inicio', icon: 'home', label: 'Inicio' };
-  const cashier: NavItem = { to: '/caja', icon: 'cash', label: 'Caja' };
   const clients: NavItem = { to: '/clientes', icon: 'users', label: 'Clientes' };
   switch (rol) {
     case 'admin':
       return [
         home,
-        cashier,
         { to: '/ventas', icon: 'receipt', label: 'Ventas' },
         { to: '/productos', icon: 'box', label: 'Productos' },
         clients,
@@ -26,7 +27,7 @@ function navigation(rol: Role): NavItem[] {
         { to: '/configuracion', icon: 'settings', label: 'Configuración' },
       ];
     case 'recepcion':
-      return [cashier, clients];
+      return [{ to: '/caja', icon: 'cash', label: 'Caja' }, clients];
     default:
       return [home, { ...clients, label: 'Mis alumnos' }];
   }

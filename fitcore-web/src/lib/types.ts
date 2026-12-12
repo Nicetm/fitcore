@@ -37,7 +37,7 @@ export interface Sale {
   creada_en: string;
   anulada_en: string | null;
   motivo_anulacion: string | null;
-  venta_items: { tipo: SaleItemKind; descripcion: string; cantidad: number; monto: number; descuento: number }[];
+  venta_items: { tipo: SaleItemKind; descripcion: string; cantidad: number; monto: number }[];
   venta_pagos: { forma: PaymentMethod; monto: number; recibido: number | null; voucher: string | null }[];
 }
 

@@ -1,7 +1,7 @@
 /**
- * Alta de cliente desde la web del gimnasio (admin o trainer).
+ * Alta de cliente desde la caja (solo recepción): es una venta del plan al precio de la lista.
  * Crea el acceso con RUT y clave temporal, y registra en una transacción el perfil, la membresía,
- * la asignación de trainer y el primer mes de acompañamiento incluido.
+ * la asignación de trainer, el primer mes de acompañamiento incluido y la venta en la caja abierta.
  */
 import { withSupabase } from 'npm:@supabase/server@1';
 import { normalizeEmail } from '../../../packages/shared/src/email.ts';
@@ -22,7 +22,6 @@ interface Body {
   correo?: unknown;
   plan?: unknown;
   inicio?: unknown;
-  monto?: unknown;
   formaPago?: unknown;
   trainerId?: unknown;
   consentimiento?: unknown;
@@ -57,14 +56,13 @@ export default {
       const fechaNacimiento = optionalDate(body.fechaNacimiento, 'Fecha de nacimiento');
       const inicio = optionalDate(body.inicio, 'Fecha de inicio');
       if (!inicio) throw new HttpError(400, 'Falta la fecha de inicio de la membresía.');
-      if (!Number.isInteger(body.monto) || (body.monto as number) < 0) throw new HttpError(400, 'Monto inválido.');
       if (!MANUAL_PAYMENT_METHODS.includes(body.formaPago as PaymentMethod)) throw new HttpError(400, 'Forma de pago inválida.');
       if (body.consentimiento !== true) throw new HttpError(400, 'Falta el consentimiento para el uso de datos de salud.');
 
       const { data: role, error: roleError } = await ctx.supabase.rpc('mi_rol');
       if (roleError) throw fromPostgres(roleError);
-      if (role !== 'admin' && role !== 'recepcion' && role !== 'trainer') throw new HttpError(403, 'Solo el personal del gimnasio puede crear clientes.');
-      const trainerId = role === 'trainer' ? callerId : requireText(body.trainerId, 'el trainer');
+      if (role !== 'recepcion') throw new HttpError(403, 'Solo recepción inscribe clientes: el alta se cobra en la caja.');
+      const trainerId = requireText(body.trainerId, 'el trainer');
 
       const password = temporaryPassword();
       const { data: created, error: authError } = await ctx.supabaseAdmin.auth.admin.createUser({
@@ -87,7 +85,6 @@ export default {
         p_correo: correo,
         p_plan: body.plan,
         p_inicio: inicio,
-        p_monto: body.monto,
         p_forma_pago: body.formaPago,
         p_trainer: trainerId,
         p_consentimiento: true,

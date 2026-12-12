@@ -29,12 +29,13 @@ export function App() {
       <Route element={<Layout />}>
         <Route index element={<Navigate to="/inicio" replace />} />
         <Route path="inicio" element={profile.rol === 'recepcion' ? <Navigate to="/caja" replace /> : <DashboardPage />} />
-        {(profile.rol === 'admin' || profile.rol === 'recepcion') && <Route path="caja" element={<PosPage />} />}
+        {/* Vender es de recepción: el admin controla la caja desde Ventas, sin atender. */}
+        {profile.rol === 'recepcion' && <Route path="caja" element={<PosPage />} />}
         {profile.rol === 'admin' && <Route path="ventas" element={<SalesPage />} />}
         {profile.rol === 'admin' && <Route path="productos" element={<ProductsPage />} />}
         {profile.rol === 'admin' && <Route path="configuracion" element={<SettingsPage />} />}
         <Route path="clientes" element={<ClientsPage />} />
-        <Route path="clientes/nuevo" element={<NewClientPage />} />
+        {profile.rol === 'recepcion' && <Route path="clientes/nuevo" element={<NewClientPage />} />}
         <Route path="clientes/:id" element={<ClientPage />} />
         {/* Salud y entrenamiento: solo el trainer; el admin lleva la parte comercial. */}
         {profile.rol === 'trainer' && <Route path="clientes/:id/evaluacion" element={<EvaluationPage />} />}

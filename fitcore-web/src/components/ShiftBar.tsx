@@ -51,7 +51,10 @@ interface ShiftBarProps {
   onChanged: () => void;
 }
 
-/** Barra de la caja abierta: quién la abrió, cuánto se lleva vendido y cuánto efectivo debe haber. */
+/**
+ * Barra de la caja abierta: quién la abrió y cuánto se lleva vendido. No muestra el efectivo que debería
+ * haber: recepción lo cuenta a ciegas al cerrar y la diferencia la revisa el admin.
+ */
 export function ShiftBar({ shift, sales, movements, onChanged }: ShiftBarProps) {
   const [dialog, setDialog] = useState<'movimiento' | 'cierre' | 'detalle'>();
   const valid = sales.filter((sale) => sale.anulada_en === null);
@@ -67,10 +70,6 @@ export function ShiftBar({ shift, sales, movements, onChanged }: ShiftBarProps) 
         <span className="muted small">Vendido</span>
         <strong>{money.format(total)}</strong>
       </button>
-      <span className="shift-figure">
-        <span className="muted small">Efectivo en el cajón</span>
-        <strong>{money.format(shift.efectivo_esperado)}</strong>
-      </span>
       <span className="shift-actions">
         <button type="button" className="button secondary" onClick={() => setDialog('movimiento')}>
           Ingreso o retiro
@@ -93,7 +92,6 @@ export function ShiftBar({ shift, sales, movements, onChanged }: ShiftBarProps) 
       )}
       {dialog === 'cierre' && (
         <CloseShiftDialog
-          expected={shift.efectivo_esperado}
           onClose={() => setDialog(undefined)}
           onDone={() => {
             setDialog(undefined);
@@ -105,7 +103,7 @@ export function ShiftBar({ shift, sales, movements, onChanged }: ShiftBarProps) 
   );
 }
 
-/** Lo vendido en la caja abierta, por forma de pago, y los ingresos y retiros de efectivo. */
+/** Lo vendido en la caja abierta, por forma de pago (para revisar vouchers y transferencias), y los ingresos y retiros. */
 function ShiftDetailDialog({ shift, sales, movements, onClose }: { shift: Shift; sales: Sale[]; movements: CashMovement[]; onClose: () => void }) {
   const byMethod = new Map<PaymentMethod, number>();
   for (const payment of sales.flatMap((sale) => sale.venta_pagos)) byMethod.set(payment.forma, (byMethod.get(payment.forma) ?? 0) + payment.monto);
@@ -142,10 +140,6 @@ function ShiftDetailDialog({ shift, sales, movements, onClose }: { shift: Shift;
             </dd>
           </div>
         ))}
-        <div>
-          <dt>Efectivo que debe haber en el cajón</dt>
-          <dd className="accent">{money.format(shift.efectivo_esperado)}</dd>
-        </div>
       </dl>
     </Dialog>
   );
@@ -213,12 +207,12 @@ function MovementDialog({ onClose, onDone }: { onClose: () => void; onDone: () =
   );
 }
 
-function CloseShiftDialog({ expected, onClose, onDone }: { expected: number; onClose: () => void; onDone: () => void }) {
+/** Arqueo ciego: se anota lo contado sin saber cuánto debería haber. */
+function CloseShiftDialog({ onClose, onDone }: { onClose: () => void; onDone: () => void }) {
   const [contado, setContado] = useState('');
   const [notas, setNotas] = useState('');
   const [saving, setSaving] = useState(false);
   const toast = useToast();
-  const difference = contado === '' ? 0 : Number(contado) - expected;
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
@@ -229,7 +223,7 @@ function CloseShiftDialog({ expected, onClose, onDone }: { expected: number; onC
       toast.error(errorMessage(error));
       return;
     }
-    toast.success(difference === 0 ? 'Caja cerrada: cuadra.' : `Caja cerrada con ${money.format(Math.abs(difference))} de ${difference > 0 ? 'más' : 'menos'}.`);
+    toast.success('Caja cerrada. El administrador revisa el cuadre.');
     onDone();
   };
 
@@ -249,24 +243,20 @@ function CloseShiftDialog({ expected, onClose, onDone }: { expected: number; onC
       }
     >
       <form id="close-shift" className="form-card" onSubmit={(event) => void submit(event)}>
-        <p>
-          Cuenta el efectivo del cajón. Según las ventas, ingresos y retiros, debería haber <strong>{money.format(expected)}</strong>.
-        </p>
+        <p>Cuenta todo el efectivo del cajón, incluido el inicial, y anota el total.</p>
         <label className="field">
           <span>Efectivo contado (CLP)</span>
           <input type="number" min={0} step={1} value={contado} onChange={(event) => setContado(event.target.value)} required autoFocus />
         </label>
-        {contado !== '' && (
-          <p className={difference === 0 ? 'notice' : 'notice notice-warning'}>
-            {difference === 0 ? 'La caja cuadra.' : `${difference > 0 ? 'Sobran' : 'Faltan'} ${money.format(Math.abs(difference))}.`}
-          </p>
-        )}
-        {difference !== 0 && (
-          <label className="field">
-            <span>¿Por qué no cuadra?</span>
-            <textarea rows={2} value={notas} onChange={(event) => setNotas(event.target.value)} required />
-          </label>
-        )}
+        <label className="field">
+          <span>Notas (opcional)</span>
+          <textarea
+            rows={2}
+            value={notas}
+            onChange={(event) => setNotas(event.target.value)}
+            placeholder="Algo que el administrador deba saber: un billete dudoso, un vuelto mal dado…"
+          />
+        </label>
       </form>
     </Dialog>
   );

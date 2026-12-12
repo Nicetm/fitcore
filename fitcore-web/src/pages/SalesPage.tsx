@@ -200,7 +200,6 @@ export function SalesPage() {
                       <span key={index} className="block small">
                         {item.cantidad > 1 ? `${item.cantidad} × ` : ''}
                         {item.descripcion}
-                        {item.descuento > 0 && <span className="muted"> · descuento {money.format(item.descuento)}</span>}
                       </span>
                     ))}
                     {sale.anulada_en && <span className="block small error">Anulada: {sale.motivo_anulacion}</span>}

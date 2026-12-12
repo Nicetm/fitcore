@@ -113,7 +113,6 @@ export function PosPage() {
           <ShiftBar shift={shift.shift} sales={shift.sales} movements={shift.movements} onChanged={reloadShift} />
           <SaleScreen
             key={`${clientId ?? 'sin-cliente'}-${done?.sale ?? 'nueva'}`}
-            isAdmin={profile.rol === 'admin'}
             catalog={catalog}
             client={client}
             done={done}
@@ -133,7 +132,6 @@ export function PosPage() {
 }
 
 interface SaleScreenProps {
-  isAdmin: boolean;
   catalog: Catalog;
   client?: ClientRow;
   done?: Done;
@@ -142,7 +140,7 @@ interface SaleScreenProps {
   onNext: () => void;
 }
 
-function SaleScreen({ isAdmin, catalog, client, done, onSelectClient, onSold, onNext }: SaleScreenProps) {
+function SaleScreen({ catalog, client, done, onSelectClient, onSold, onNext }: SaleScreenProps) {
   const toast = useToast();
   const planPrices = usePlanPrices();
   const companionPrice = useCompanionPrice();
@@ -163,8 +161,8 @@ function SaleScreen({ isAdmin, catalog, client, done, onSelectClient, onSold, on
       setContext(loaded);
       const request = loaded.request;
       if (!request) return;
-      const next: SaleLine[] = [{ kind: 'plan', plan: request.plan, discount: 0 }];
-      if (request.trainerId && request.slots.length > 0) next.push({ kind: 'acompanamiento', trainerId: request.trainerId, slots: request.slots, discount: 0 });
+      const next: SaleLine[] = [{ kind: 'plan', plan: request.plan }];
+      if (request.trainerId && request.slots.length > 0) next.push({ kind: 'acompanamiento', trainerId: request.trainerId, slots: request.slots });
       setLines(next);
       if (request.medio === 'transferencia') setMethod('transferencia');
     }, (caught: unknown) => toast.error(errorMessage(caught)));
@@ -181,7 +179,7 @@ function SaleScreen({ isAdmin, catalog, client, done, onSelectClient, onSold, on
     }
   };
 
-  const total = lines.reduce((sum, line) => sum + priceOf(line) - line.discount, 0);
+  const total = lines.reduce((sum, line) => sum + priceOf(line), 0);
   const plan = lines.find((line): line is Extract<SaleLine, { kind: 'plan' }> => line.kind === 'plan');
   const companion = lines.find((line): line is Extract<SaleLine, { kind: 'acompanamiento' }> => line.kind === 'acompanamiento');
   const mainAmount = total - (split?.amount ?? 0);
@@ -197,12 +195,12 @@ function SaleScreen({ isAdmin, catalog, client, done, onSelectClient, onSold, on
     !sending;
 
   const setPlan = (value: MembershipPlan) =>
-    setLines((current) => (plan ? current.map((line) => (line.kind === 'plan' ? { ...line, plan: value } : line)) : [{ kind: 'plan', plan: value, discount: 0 }, ...current]));
+    setLines((current) => (plan ? current.map((line) => (line.kind === 'plan' ? { ...line, plan: value } : line)) : [{ kind: 'plan', plan: value }, ...current]));
 
   const addProduct = (product: Product) =>
     setLines((current) => {
       const existing = current.find((line) => line.kind === 'producto' && line.productId === product.id);
-      if (!existing) return [...current, { kind: 'producto', productId: product.id, quantity: 1, discount: 0 }];
+      if (!existing) return [...current, { kind: 'producto', productId: product.id, quantity: 1 }];
       return current.map((line) => (line === existing && line.kind === 'producto' ? { ...line, quantity: line.quantity + 1 } : line));
     });
 
@@ -284,7 +282,7 @@ function SaleScreen({ isAdmin, catalog, client, done, onSelectClient, onSold, on
                 <button
                   type="button"
                   className="button secondary with-icon"
-                  onClick={() => setLines((current) => [...current, { kind: 'acompanamiento', trainerId: '', slots: [], discount: 0 }])}
+                  onClick={() => setLines((current) => [...current, { kind: 'acompanamiento', trainerId: '', slots: [] }])}
                 >
                   <Icon name="plus" />
                   Agregar · {money.format(companionPrice)} al mes
@@ -325,7 +323,6 @@ function SaleScreen({ isAdmin, catalog, client, done, onSelectClient, onSold, on
                     key={`${line.kind}-${line.kind === 'producto' ? line.productId : index}`}
                     line={line}
                     price={priceOf(line)}
-                    isAdmin={isAdmin}
                     products={catalog.products}
                     companion={context?.companion}
                     start={start}
@@ -529,15 +526,13 @@ function ClientCard({ client, context, onChange }: { client: ClientRow; context?
 interface TicketLineProps {
   line: SaleLine;
   price: number;
-  isAdmin: boolean;
   products: Product[];
   companion?: ClientContext['companion'];
   start: string;
   onChange: (line: SaleLine | null) => void;
 }
 
-function TicketLine({ line, price, isAdmin, products, companion, start, onChange }: TicketLineProps) {
-  const [discounting, setDiscounting] = useState(line.discount > 0);
+function TicketLine({ line, price, products, companion, start, onChange }: TicketLineProps) {
   const title =
     line.kind === 'plan'
       ? `Plan ${PLAN_LABELS[line.plan].toLowerCase()}`
@@ -565,21 +560,9 @@ function TicketLine({ line, price, isAdmin, products, companion, start, onChange
             <IconButton icon="plus" label="Uno más" onClick={() => onChange({ ...line, quantity: line.quantity + 1 })} />
           </span>
         )}
-        {isAdmin &&
-          (discounting ? (
-            <label className="discount">
-              <span className="muted small">Descuento</span>
-              <input type="number" min={0} max={price} step={100} value={line.discount || ''} onChange={(event) => onChange({ ...line, discount: Math.min(price, Math.max(0, Number(event.target.value))) })} autoFocus />
-            </label>
-          ) : (
-            <button type="button" className="link-muted" onClick={() => setDiscounting(true)}>
-              Descuento
-            </button>
-          ))}
       </div>
       <div className="ticket-line-side">
-        <strong>{money.format(price - line.discount)}</strong>
-        {line.discount > 0 && <s className="muted small">{money.format(price)}</s>}
+        <strong>{money.format(price)}</strong>
         <IconButton icon="close" label="Quitar de la venta" onClick={() => onChange(null)} />
       </div>
     </li>
@@ -692,7 +675,8 @@ function ProductPicker({ products, lines, onAdd }: { products: Product[]; lines:
               {line && line.kind === 'producto' && <span className="tile-count">{line.quantity}</span>}
               <span className="tile-title">{product.nombre}</span>
               <span className="tile-price">{money.format(product.precio)}</span>
-              {product.stock !== null && <span className="muted small">{product.stock === 0 ? 'Agotado' : `Quedan ${product.stock}`}</span>}
+              {/* El stock exacto es del inventario (admin): la caja solo necesita saber si se acabó. */}
+              {product.stock === 0 && <span className="muted small">Agotado</span>}
             </button>
           );
         })}
