@@ -872,20 +872,6 @@ input[aria-invalid='true'] {
 
 /* ---------- Evaluación y planes ---------- */
 
-.grid-4 {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 16px;
-}
-
-.span-2 {
-  grid-column: span 2;
-}
-
-.field.narrow {
-  max-width: 240px;
-}
-
 .hint {
   margin-top: 8px;
 }
@@ -1836,21 +1822,22 @@ button.shift-figure:hover strong {
 }
 
 /* Inscripción: los datos a la izquierda y, como en la caja, lo que se cobra a la derecha. */
-.signup {
+/* Formulario en tarjetas a la izquierda y su resumen (con el botón de guardar o cobrar) fijo a la derecha. */
+.form-with-summary {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 400px;
   align-items: start;
   gap: 16px;
 }
 
-.signup-steps {
+.form-steps {
   display: flex;
   min-width: 0;
   flex-direction: column;
   gap: 16px;
 }
 
-/* Campo que ocupa dos columnas de la grilla (el nombre, que es largo). */
+/* Campo que ocupa dos columnas de la grilla (nombre, horarios: textos largos). */
 .span-2 {
   grid-column: span 2;
 }
@@ -1875,9 +1862,74 @@ button.shift-figure:hover strong {
   align-items: center;
 }
 
+/* Columnas iguales para medidas: composición en tres, perímetros en cinco. */
+.grid-5 {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  align-items: start;
+  gap: 16px;
+}
+
+.grid-5 .field > input {
+  width: 100%;
+  min-width: 0;
+}
+
+/* Dentro de cada tarjeta del formulario, todo con la misma separación vertical. */
+.form-steps > .card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.form-steps > .card > h2,
+.form-steps > .card > .card-header {
+  margin-bottom: 2px;
+}
+
+.form-steps h3 {
+  margin: 6px 0 -4px;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.form-steps h3:first-of-type {
+  margin-top: 0;
+}
+
+.form-steps .hint {
+  margin-top: -6px;
+}
+
+/* Comparación con la evaluación anterior: antes, ahora y la diferencia. */
+.compare-list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+}
+
+.compare-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: baseline;
+  gap: 12px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.compare-row dd {
+  margin: 0;
+  font-weight: 600;
+  text-align: right;
+}
+
 @media (max-width: 1100px) {
-  .signup {
+  .form-with-summary {
     grid-template-columns: 1fr;
+  }
+
+  .grid-5 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 

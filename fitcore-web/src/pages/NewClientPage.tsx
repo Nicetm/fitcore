@@ -122,9 +122,9 @@ export function NewClientPage() {
     <section>
       <PageHeader title="Nuevo cliente" back={{ to: '/clientes', label: 'Clientes' }} />
 
-      <div className="signup">
+      <div className="form-with-summary">
         {/* Tres tarjetas en el orden en que se atiende: quién es, qué plan lleva y con qué trainer. */}
-        <form id={FORM_ID} className="signup-steps" onSubmit={(event) => void submit(event)}>
+        <form id={FORM_ID} className="form-steps" onSubmit={(event) => void submit(event)}>
           <article className="card">
             <h2>Cliente</h2>
             <div className="grid-3">
