@@ -41,8 +41,8 @@ export function NewClientPage() {
   const [inicio, setInicio] = useState(todayInChile());
   const [formaPago, setFormaPago] = useState<PaymentMethod>('efectivo');
   const prices = usePlanPrices();
-  /** Trainer asignado elegido a mano; vacío, es el mismo del acompañamiento. */
-  const [trainerId, setTrainerId] = useState('');
+  /** Trainer elegido de la lista cuando el cliente no quiere el mes incluido (solo le arma el plan). */
+  const [planOnlyTrainerId, setPlanOnlyTrainerId] = useState('');
   const [schedule, setSchedule] = useState<CompanionSchedule>();
   const [companion, setCompanion] = useState<{ trainerId: string; slots: WeeklySlot[] }>({ trainerId: '', slots: [] });
   /** El cliente no quiere el mes de acompañamiento incluido (solo el plan). */
@@ -65,9 +65,10 @@ export function NewClientPage() {
     };
   }, [inicio, toast]);
 
-  const assignedTrainerId = trainerId || companion.trainerId;
+  /** Un solo trainer por cliente: el que lo acompaña es el mismo que le arma el plan. */
+  const trainerId = declined ? planOnlyTrainerId : companion.trainerId;
   const companionTrainer = schedule?.trainers.find((trainer) => trainer.id === companion.trainerId);
-  const companionReady = declined || (companion.trainerId !== '' && companion.slots.length > 0);
+  const trainerReady = declined ? planOnlyTrainerId !== '' : companion.trainerId !== '' && companion.slots.length > 0;
 
   useEffect(() => {
     supabase
@@ -105,9 +106,8 @@ export function NewClientPage() {
         plan,
         inicio,
         formaPago,
-        trainerId: assignedTrainerId,
+        trainerId,
         consentimiento,
-        acompanamientoTrainerId: declined ? null : companion.trainerId,
         bloques: declined ? null : companion.slots.map((slot) => ({ dia: slot.day, hora: slot.hour })),
       });
       setCreated(result);
@@ -199,8 +199,26 @@ export function NewClientPage() {
                 <span className="small">No quiere el mes incluido</span>
               </label>
             </div>
+            <p className="muted small hint-below">
+              Su trainer le arma el plan en la app{declined ? '.' : ' y lo acompaña en el gimnasio el primer mes, en los horarios que elija.'}
+            </p>
             {declined ? (
-              <p className="muted small">Solo el plan: no se le reserva acompañamiento. El trainer asignado igual le arma su plan en la app.</p>
+              <div className="grid-3">
+                <label className="field">
+                  <span>Trainer</span>
+                  <select value={planOnlyTrainerId} onChange={(event) => setPlanOnlyTrainerId(event.target.value)} required>
+                    <option value="" disabled>
+                      Elige un trainer
+                    </option>
+                    {trainers.map((trainer) => (
+                      <option key={trainer.id} value={trainer.id}>
+                        {trainer.nombre}
+                      </option>
+                    ))}
+                  </select>
+                  {trainers.length === 0 && <small className="muted">No hay trainers activos. Pídele al administrador que los cree.</small>}
+                </label>
+              </div>
             ) : schedule ? (
               <CompanionPicker
                 schedule={schedule}
@@ -211,22 +229,6 @@ export function NewClientPage() {
             ) : (
               <p className="muted small">Ningún trainer ha publicado horarios. Pídele al administrador que los revise, o marca que no lo quiere.</p>
             )}
-            <div className="grid-3 signup-assigned">
-              <label className="field">
-                <span>Trainer asignado</span>
-                <select value={assignedTrainerId} onChange={(event) => setTrainerId(event.target.value)} required>
-                  <option value="" disabled>
-                    Elige un trainer
-                  </option>
-                  {trainers.map((trainer) => (
-                    <option key={trainer.id} value={trainer.id}>
-                      {trainer.nombre}
-                    </option>
-                  ))}
-                </select>
-                <small className="muted">{trainers.length === 0 ? 'No hay trainers activos. Pídele al administrador que los cree.' : 'Le arma el plan en la app.'}</small>
-              </label>
-            </div>
           </article>
         </form>
 
@@ -241,7 +243,7 @@ export function NewClientPage() {
           consented={consentimiento}
           onConsent={setConsentimiento}
           sending={sending}
-          missing={[!companionReady && 'Falta elegir el trainer y el horario del acompañamiento.', !consentimiento && 'Falta la autorización de datos de salud.']}
+          missing={[!trainerReady && (declined ? 'Falta elegir el trainer.' : 'Falta elegir el trainer y su horario.'), !consentimiento && 'Falta la autorización de datos de salud.']}
         />
       </div>
 

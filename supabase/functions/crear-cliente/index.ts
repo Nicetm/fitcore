@@ -26,9 +26,7 @@ interface Body {
   formaPago?: unknown;
   trainerId?: unknown;
   consentimiento?: unknown;
-  /** Trainer del mes de acompañamiento incluido; nulo si el cliente no lo quiere. */
-  acompanamientoTrainerId?: unknown;
-  /** Horarios elegidos para ese mes: [{ dia, hora }]. Los valida la base de datos. */
+  /** Horarios del mes de acompañamiento incluido con su trainer: [{ dia, hora }]; nulo si no lo quiere. Los valida la base. */
   bloques?: unknown;
 }
 
@@ -68,8 +66,7 @@ export default {
       if (roleError) throw fromPostgres(roleError);
       if (role !== 'recepcion') throw new HttpError(403, 'Solo recepción inscribe clientes: el alta se cobra en la caja.');
       const trainerId = requireText(body.trainerId, 'el trainer');
-      const companionTrainerId = optionalText(body.acompanamientoTrainerId);
-      if (companionTrainerId !== null && !Array.isArray(body.bloques)) throw new HttpError(400, 'Elige los horarios del acompañamiento.');
+      if (body.bloques !== null && body.bloques !== undefined && !Array.isArray(body.bloques)) throw new HttpError(400, 'Horarios del acompañamiento inválidos.');
 
       const password = temporaryPassword();
       const { data: created, error: authError } = await ctx.supabaseAdmin.auth.admin.createUser({
@@ -95,8 +92,7 @@ export default {
         p_forma_pago: body.formaPago,
         p_trainer: trainerId,
         p_consentimiento: true,
-        p_trainer_acompanamiento: companionTrainerId,
-        p_bloques: companionTrainerId === null ? null : body.bloques,
+        p_bloques: body.bloques ?? null,
       });
       if (registerError) {
         // Sin perfil el acceso queda huérfano: se elimina para poder reintentar el alta.

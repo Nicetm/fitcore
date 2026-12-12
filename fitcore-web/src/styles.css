@@ -1908,12 +1908,6 @@ button.shift-figure:hover strong {
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
-.signup-assigned {
-  margin-top: 18px;
-  padding-top: 16px;
-  border-top: 1px solid var(--border);
-}
-
 .card-header .checkbox {
   align-items: center;
 }

@@ -945,9 +945,9 @@ $$;
 /**
  * Alta de un cliente. Es una venta: la hace recepción con la caja abierta y el plan se cobra al precio de
  * la lista (la caja no fija montos). El primer pago queda como venta del turno abierto.
- * El mes de acompañamiento incluido parte con el plan y reserva los horarios elegidos con las mismas reglas
- * que el pagado (publicados por el trainer, un alumno por bloque). Sin trainer de acompañamiento, el cliente
- * no lo quiso y no se crea.
+ * El cliente tiene un solo trainer (`p_trainer`): le arma el plan y, si toma el mes de acompañamiento
+ * incluido, lo acompaña en los horarios elegidos (`p_bloques`), reservados con las mismas reglas que el
+ * pagado (publicados por el trainer, un alumno por bloque). Sin horarios, el cliente no lo quiso y no se crea.
  */
 drop function public.registrar_cliente(uuid, uuid, text, text, date, text, text, public.plan_membresia, date, integer, public.forma_pago, uuid, boolean);
 create function public.registrar_cliente(
@@ -963,7 +963,6 @@ create function public.registrar_cliente(
   p_forma_pago public.forma_pago,
   p_trainer uuid,
   p_consentimiento boolean,
-  p_trainer_acompanamiento uuid,
   p_bloques jsonb
 ) returns void
 language plpgsql security definer set search_path = ''
@@ -1008,11 +1007,11 @@ begin
   values (p_id, p_plan, p_inicio, v_vence, v_monto, p_forma_pago, p_creado_por)
   returning id into v_membresia;
   insert into public.asignaciones (cliente_id, trainer_id, desde) values (p_id, p_trainer, hoy);
-  if p_trainer_acompanamiento is not null then
+  if p_bloques is not null then
     insert into public.acompanamientos (cliente_id, trainer_id, tipo, inicio, termino)
-    values (p_id, p_trainer_acompanamiento, 'incluido', p_inicio, v_fin_acompanamiento)
+    values (p_id, p_trainer, 'incluido', p_inicio, v_fin_acompanamiento)
     returning id into v_acompanamiento;
-    perform public.insertar_bloques(p_id, p_trainer_acompanamiento, p_bloques, p_inicio, v_fin_acompanamiento, null, null, v_acompanamiento);
+    perform public.insertar_bloques(p_id, p_trainer, p_bloques, p_inicio, v_fin_acompanamiento, null, null, v_acompanamiento);
   end if;
 
   insert into public.ventas (cliente_id, canal, cajero, turno_id, total)

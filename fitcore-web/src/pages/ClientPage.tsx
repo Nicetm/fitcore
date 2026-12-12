@@ -342,7 +342,7 @@ export function ClientPage() {
           <article className="card">
             <h2>Personal trainer</h2>
             <dl className="details">
-              <Detail label="Trainer asignado · le arma el plan en la app" value={currentAssignment ? staffName(currentAssignment.trainer_id) : 'Sin trainer asignado'} />
+              <Detail label="Trainer · le arma el plan en la app" value={currentAssignment ? staffName(currentAssignment.trainer_id) : 'Sin trainer asignado'} />
               <div>
                 <dt>Acompañamiento en el gimnasio</dt>
                 <dd>
