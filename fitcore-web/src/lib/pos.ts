@@ -1,5 +1,5 @@
 import type { WeeklySlot } from '@fitcore/shared/companionship';
-import { formatShortDate, todayInChile, type MembershipPlan } from '@fitcore/shared/membership';
+import { formatShortDate, todayInChile } from '@fitcore/shared/membership';
 import type { PaymentMethod, RenewalChannel } from '@fitcore/shared/payments';
 import type { Weekday } from '@fitcore/shared/plan';
 import { supabase } from './supabase';
@@ -45,7 +45,7 @@ export interface CompanionSchedule {
 
 /** Lo que ve la caja de un cliente: su aviso desde la app y los horarios para el próximo mes de acompañamiento. */
 export interface ClientContext {
-  request?: { plan: MembershipPlan; medio: RenewalChannel; trainerId: string | null; slots: WeeklySlot[]; creadaEn: string };
+  request?: { planId: number; planName: string; medio: RenewalChannel; trainerId: string | null; slots: WeeklySlot[]; creadaEn: string };
   companion: CompanionSchedule | undefined;
   /** Acompañamiento vigente o por empezar: para repetir el mismo trainer y horario el mes siguiente. */
   current?: { trainerId: string; slots: WeeklySlot[]; end: string };
@@ -53,7 +53,7 @@ export interface ClientContext {
 
 /** Línea de la venta. Los precios los pone la base de datos (lista vigente); aquí solo se muestran. */
 export type SaleLine =
-  | { kind: 'plan'; plan: MembershipPlan }
+  | { kind: 'plan'; planId: number }
   | { kind: 'acompanamiento'; trainerId: string; slots: WeeklySlot[] }
   | { kind: 'producto'; productId: number; quantity: number };
 
@@ -116,11 +116,12 @@ export async function loadClientContext(clientId: string): Promise<ClientContext
   const [request, schedule, booked] = await Promise.all([
     supabase
       .from('solicitudes_renovacion')
-      .select('plan, medio, creada_en, acompanamiento_trainer, bloques_acompanamiento(dia, hora)')
+      .select('plan_id, planes_venta(nombre), medio, creada_en, acompanamiento_trainer, bloques_acompanamiento(dia, hora)')
       .eq('cliente_id', clientId)
       .is('atendida_en', null)
       .maybeSingle<{
-        plan: MembershipPlan;
+        plan_id: number;
+        planes_venta: { nombre: string };
         medio: RenewalChannel;
         creada_en: string;
         acompanamiento_trainer: string | null;
@@ -148,7 +149,8 @@ export async function loadClientContext(clientId: string): Promise<ClientContext
     current: latest && { trainerId: latest.trainer_id, end: latest.termino, slots: latestBlocks.map((block) => ({ day: block.dia, hour: block.hora })) },
     request: request.data
       ? {
-          plan: request.data.plan,
+          planId: request.data.plan_id,
+          planName: request.data.planes_venta.nombre,
           medio: request.data.medio,
           trainerId: request.data.acompanamiento_trainer,
           slots: request.data.bloques_acompanamiento.map((block) => ({ day: block.dia, hour: block.hora })),
@@ -181,7 +183,7 @@ export async function loadSignupSchedule(start: string): Promise<CompanionSchedu
 function toItem(line: SaleLine): object {
   switch (line.kind) {
     case 'plan':
-      return { tipo: 'plan', plan: line.plan };
+      return { tipo: 'plan', plan: line.planId };
     case 'acompanamiento':
       return { tipo: 'acompanamiento', trainer: line.trainerId, bloques: line.slots.map((slot) => ({ dia: slot.day, hora: slot.hour })) };
     case 'producto':

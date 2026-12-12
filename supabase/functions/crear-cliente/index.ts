@@ -12,7 +12,6 @@ import { normalizeRut, rutLoginEmail } from '../../../packages/shared/src/rut.ts
 import { errorResponse, fromPostgres, HttpError, json, readJson, requireText } from '../_shared/http.ts';
 import { temporaryPassword } from '../_shared/password.ts';
 
-const PLANS = ['mensual', 'semestral', 'anual'] as const;
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 interface Body {
@@ -21,7 +20,8 @@ interface Body {
   fechaNacimiento?: unknown;
   telefono?: unknown;
   correo?: unknown;
-  plan?: unknown;
+  /** Plan del catálogo (`planes_venta`); la base valida que esté a la venta. */
+  planId?: unknown;
   inicio?: unknown;
   formaPago?: unknown;
   trainerId?: unknown;
@@ -55,7 +55,7 @@ export default {
       const telefonoIngresado = optionalText(body.telefono);
       const telefono = telefonoIngresado === null ? null : normalizePhone(telefonoIngresado);
       if (telefono === undefined) throw new HttpError(400, INVALID_PHONE_MESSAGE);
-      if (!PLANS.includes(body.plan as (typeof PLANS)[number])) throw new HttpError(400, 'Plan de membresía inválido.');
+      if (!Number.isSafeInteger(body.planId)) throw new HttpError(400, 'Plan de membresía inválido.');
       const fechaNacimiento = optionalDate(body.fechaNacimiento, 'Fecha de nacimiento');
       const inicio = optionalDate(body.inicio, 'Fecha de inicio');
       if (!inicio) throw new HttpError(400, 'Falta la fecha de inicio de la membresía.');
@@ -87,7 +87,7 @@ export default {
         p_fecha_nacimiento: fechaNacimiento,
         p_telefono: telefono,
         p_correo: correo,
-        p_plan: body.plan,
+        p_plan: body.planId,
         p_inicio: inicio,
         p_forma_pago: body.formaPago,
         p_trainer: trainerId,

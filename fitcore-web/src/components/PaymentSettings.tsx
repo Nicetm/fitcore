@@ -1,12 +1,9 @@
-import { PLAN_LABELS, type MembershipPlan } from '@fitcore/shared/membership';
-import { money } from '@fitcore/shared/payments';
 import { formatRut, formatRutInput } from '@fitcore/shared/rut';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import { loadCompanionPrice, loadPlanPrices, type PlanPrices } from '../lib/prices';
+import { loadCompanionPrice } from '../lib/prices';
 import { errorMessage, supabase } from '../lib/supabase';
 import { useToast } from '../lib/toast';
-
-const PLANS = Object.keys(PLAN_LABELS) as MembershipPlan[];
+import { PriceHint } from './PriceHint';
 
 interface TransferData {
   banco: string;
@@ -19,118 +16,70 @@ interface TransferData {
 
 const EMPTY_TRANSFER: TransferData = { banco: '', tipo_cuenta: '', numero_cuenta: '', titular: '', rut_titular: '', correo: '' };
 
-interface Prices {
-  plans: PlanPrices;
-  companion?: number;
-}
-
-async function loadSettings(): Promise<{ prices: Prices; transfer: TransferData }> {
-  const [plans, companion, transfer] = await Promise.all([
-    loadPlanPrices(),
+async function loadSettings(): Promise<{ companion?: number; transfer: TransferData }> {
+  const [companion, transfer] = await Promise.all([
     loadCompanionPrice(),
     supabase.from('datos_transferencia').select('banco, tipo_cuenta, numero_cuenta, titular, rut_titular, correo').maybeSingle<TransferData>(),
   ]);
   if (transfer.error) throw transfer.error;
-  return { prices: { plans, companion }, transfer: transfer.data ? { ...transfer.data, rut_titular: formatRut(transfer.data.rut_titular) } : EMPTY_TRANSFER };
+  return { companion, transfer: transfer.data ? { ...transfer.data, rut_titular: formatRut(transfer.data.rut_titular) } : EMPTY_TRANSFER };
 }
 
-/** Lo que el cliente ve en la app al renovar: el precio de cada plan y la cuenta para transferir. */
+/** El precio del personal trainer y la cuenta donde transfieren los clientes. */
 export function PaymentSettings() {
   const toast = useToast();
-  const [prices, setPrices] = useState<Prices>();
-  const [transfer, setTransfer] = useState<TransferData>();
+  const [settings, setSettings] = useState<{ companion?: number; transfer: TransferData }>();
 
   const reload = useCallback(() => {
-    loadSettings().then(
-      (loaded) => {
-        setPrices(loaded.prices);
-        setTransfer(loaded.transfer);
-      },
-      (caught: unknown) => toast.error(errorMessage(caught)),
-    );
+    loadSettings().then(setSettings, (caught: unknown) => toast.error(errorMessage(caught)));
   }, [toast]);
 
   useEffect(reload, [reload]);
 
-  if (!prices || !transfer) return null;
+  if (!settings) return null;
 
   return (
     <div className="settings-grid">
-      <PricesCard prices={prices} onSaved={reload} />
-      <TransferCard initial={transfer} onSaved={reload} />
+      <CompanionPriceCard saved={settings.companion} onSaved={reload} />
+      <TransferCard initial={settings.transfer} onSaved={reload} />
     </div>
   );
 }
 
-function PricesCard({ prices, onSaved }: { prices: Prices; onSaved: () => void }) {
+function CompanionPriceCard({ saved, onSaved }: { saved?: number; onSaved: () => void }) {
   const toast = useToast();
-  const [values, setValues] = useState<Record<MembershipPlan, string>>(() => ({
-    mensual: prices.plans.mensual?.toString() ?? '',
-    semestral: prices.plans.semestral?.toString() ?? '',
-    anual: prices.plans.anual?.toString() ?? '',
-  }));
-  const [companion, setCompanion] = useState(prices.companion?.toString() ?? '');
+  const [value, setValue] = useState(saved?.toString() ?? '');
   const [saving, setSaving] = useState(false);
 
   const save = async (event: FormEvent) => {
     event.preventDefault();
     setSaving(true);
-    const results = await Promise.all([
-      ...PLANS.map((plan) => supabase.rpc('guardar_precio_plan', { p_plan: plan, p_monto: Number(values[plan]) })),
-      supabase.rpc('guardar_precio_acompanamiento', { p_monto: Number(companion) }),
-    ]);
+    const { error } = await supabase.rpc('guardar_precio_acompanamiento', { p_monto: Number(value) });
     setSaving(false);
-    const failed = results.find((result) => result.error);
-    if (failed?.error) {
-      toast.error(errorMessage(failed.error));
+    if (error) {
+      toast.error(errorMessage(error));
       return;
     }
-    toast.success('Precios guardados.');
+    toast.success('Precio guardado.');
     onSaved();
   };
 
   return (
     <form className="card form-card" onSubmit={(event) => void save(event)}>
-      <h2>Precios</h2>
-      <p className="muted small">Son los que cobra la caja y los que ve el cliente en la app al renovar.</p>
-      {PLANS.map((plan) => (
-        <label key={plan} className="field">
-          <span>Plan {PLAN_LABELS[plan].toLowerCase()}</span>
-          <input
-            type="number"
-            min={1}
-            step={1}
-            value={values[plan]}
-            onChange={(event) => setValues((current) => ({ ...current, [plan]: event.target.value }))}
-            required
-          />
-          <PriceHint value={values[plan]} saved={prices.plans[plan]} />
-        </label>
-      ))}
+      <h2>Personal trainer</h2>
+      <p className="muted small">Mes de acompañamiento que se compra aparte del plan, en la caja o desde la app.</p>
       <label className="field">
-        <span>Acompañamiento personal, por mes</span>
-        <input type="number" min={1} step={1} value={companion} onChange={(event) => setCompanion(event.target.value)} required />
-        <PriceHint value={companion} saved={prices.companion} />
-        <small className="muted">Hasta 3 días por semana. Se cobra aparte del plan, en la caja o desde la app.</small>
+        <span>Precio por mes</span>
+        <input type="number" min={1} step={1} value={value} onChange={(event) => setValue(event.target.value)} required />
+        <PriceHint value={value} saved={saved} />
+        <small className="muted">Hasta 3 días por semana, un horario por día.</small>
       </label>
       <div className="actions">
         <button type="submit" className="button" disabled={saving}>
-          {saving ? 'Guardando…' : 'Guardar precios'}
+          {saving ? 'Guardando…' : 'Guardar precio'}
         </button>
       </div>
     </form>
-  );
-}
-
-/** Lo escrito con formato de plata, y si cambia, cuánto era. */
-function PriceHint({ value, saved }: { value: string; saved?: number }) {
-  const amount = Number(value);
-  if (value === '' || !Number.isFinite(amount)) return null;
-  return (
-    <small className="muted">
-      {money.format(amount)}
-      {saved !== undefined && saved !== amount && ` · hoy cobra ${money.format(saved)}`}
-    </small>
   );
 }
 

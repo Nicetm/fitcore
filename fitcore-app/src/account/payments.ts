@@ -1,5 +1,5 @@
 import type { WeeklySlot } from '@fitcore/shared/companionship';
-import type { MembershipPlan } from '@fitcore/shared/membership';
+import { SALE_PLAN_SELECT, type SalePlan } from '@fitcore/shared/membership';
 import type { RenewalChannel } from '@fitcore/shared/payments';
 import type { Weekday } from '@fitcore/shared/plan';
 import { AccountError, callFunction, supabase } from './account';
@@ -15,7 +15,8 @@ export interface TransferData {
 
 /** Aviso abierto del cliente de que renovará pagando fuera de línea. */
 export interface RenewalRequest {
-  plan: MembershipPlan;
+  /** Nombre del plan pedido. */
+  planName: string;
   channel: RenewalChannel;
   createdAt: string;
   withCompanion: boolean;
@@ -44,7 +45,8 @@ export interface CompanionChoice {
 }
 
 export interface RenewalOptions {
-  prices: Partial<Record<MembershipPlan, number>>;
+  /** Planes a la venta, del más barato al más caro. */
+  plans: SalePlan[];
   /** `undefined` si el gimnasio aún no registra su cuenta. */
   transfer?: TransferData;
   request?: RenewalRequest;
@@ -84,24 +86,24 @@ function companionOptions(price: number | undefined, rows: ScheduleRow[]): Compa
 }
 
 export async function loadRenewalOptions(clientId: string): Promise<RenewalOptions> {
-  const [prices, transfer, request, companionPrice, schedule] = await Promise.all([
-    supabase.from('precios_planes').select('plan, monto').returns<{ plan: MembershipPlan; monto: number }[]>(),
+  const [plans, transfer, request, companionPrice, schedule] = await Promise.all([
+    supabase.from('planes_venta').select(SALE_PLAN_SELECT).eq('a_la_venta', true).order('precio').order('nombre').returns<SalePlan[]>(),
     supabase.from('datos_transferencia').select('banco, tipo_cuenta, numero_cuenta, titular, rut_titular, correo').maybeSingle<TransferRow>(),
     supabase
       .from('solicitudes_renovacion')
-      .select('plan, medio, creada_en, acompanamiento_trainer')
+      .select('planes_venta(nombre), medio, creada_en, acompanamiento_trainer')
       .eq('cliente_id', clientId)
       .is('atendida_en', null)
-      .maybeSingle<{ plan: MembershipPlan; medio: RenewalChannel; creada_en: string; acompanamiento_trainer: string | null }>(),
+      .maybeSingle<{ planes_venta: { nombre: string }; medio: RenewalChannel; creada_en: string; acompanamiento_trainer: string | null }>(),
     supabase.from('precio_acompanamiento').select('monto').maybeSingle<{ monto: number }>(),
     // El cliente no tiene tipos generados de la base de datos: se declara la forma de las filas.
     supabase.rpc('horarios_acompanamiento') as PromiseLike<{ data: ScheduleRow[] | null; error: unknown }>,
   ]);
-  if (prices.error || transfer.error || request.error || companionPrice.error || schedule.error) {
+  if (plans.error || transfer.error || request.error || companionPrice.error || schedule.error) {
     throw new AccountError('No se pudieron cargar los planes. Revisa tu conexión.');
   }
   return {
-    prices: Object.fromEntries((prices.data ?? []).map((row) => [row.plan, row.monto])),
+    plans: plans.data ?? [],
     transfer: transfer.data
       ? {
           bank: transfer.data.banco,
@@ -113,7 +115,7 @@ export async function loadRenewalOptions(clientId: string): Promise<RenewalOptio
         }
       : undefined,
     request: request.data
-      ? { plan: request.data.plan, channel: request.data.medio, createdAt: request.data.creada_en, withCompanion: request.data.acompanamiento_trainer !== null }
+      ? { planName: request.data.planes_venta.nombre, channel: request.data.medio, createdAt: request.data.creada_en, withCompanion: request.data.acompanamiento_trainer !== null }
       : undefined,
     companion: companionOptions(companionPrice.data?.monto, schedule.data ?? []),
   };
@@ -122,9 +124,9 @@ export async function loadRenewalOptions(clientId: string): Promise<RenewalOptio
 const toBlocks = (slots: WeeklySlot[]) => slots.map((slot) => ({ dia: slot.day, hora: slot.hour }));
 
 /** Avisa al gimnasio que renovará pagando por transferencia o en recepción, con o sin acompañamiento. */
-export async function requestRenewal(plan: MembershipPlan, channel: RenewalChannel, companion?: CompanionChoice): Promise<void> {
+export async function requestRenewal(planId: number, channel: RenewalChannel, companion?: CompanionChoice): Promise<void> {
   const { error } = await supabase.rpc('solicitar_renovacion', {
-    p_plan: plan,
+    p_plan: planId,
     p_medio: channel,
     p_acompanamiento_trainer: companion?.trainerId ?? null,
     p_bloques: companion ? toBlocks(companion.slots) : null,
@@ -134,9 +136,9 @@ export async function requestRenewal(plan: MembershipPlan, channel: RenewalChann
 }
 
 /** Crea la orden de pago en línea y devuelve la página de pago de Flow. */
-export async function startOnlinePayment(plan: MembershipPlan, companion?: CompanionChoice): Promise<string> {
+export async function startOnlinePayment(planId: number, companion?: CompanionChoice): Promise<string> {
   const { url } = await callFunction<{ url: string }>('pagar-membresia', {
-    plan,
+    planId,
     acompanamiento: companion ? { trainer: companion.trainerId, bloques: toBlocks(companion.slots) } : null,
   });
   return url;

@@ -3,12 +3,11 @@ import {
   formatLongDate,
   formatShortDate,
   membershipStatus,
-  PLAN_LABELS,
   planLastDay,
   renewalStart,
   RENEWAL_NOTICE_DAYS,
   todayInChile,
-  type MembershipPlan,
+  type SalePlan,
 } from '@fitcore/shared/membership';
 import { MANUAL_PAYMENT_METHODS, money, PAYMENT_METHOD_LABELS, type PaymentMethod } from '@fitcore/shared/payments';
 import { formatRut, normalizeRut } from '@fitcore/shared/rut';
@@ -19,6 +18,7 @@ import { Icon, type IconName } from '../components/Icon';
 import { IconButton } from '../components/IconButton';
 import { MembershipBadge } from '../components/MembershipBadge';
 import { PageHeader } from '../components/PageHeader';
+import { PlanTile } from '../components/PlanTile';
 import { OpenShiftCard, ShiftBar } from '../components/ShiftBar';
 import { StatusMessage } from '../components/StatusMessage';
 import { useNotices } from '../lib/notices';
@@ -34,13 +34,12 @@ import {
   type Shift,
   type TransferAccount,
 } from '../lib/pos';
-import { useCompanionPrice, usePlanPrices } from '../lib/prices';
+import { useCompanionPrice, usePlansForSale } from '../lib/prices';
 import { useProfile } from '../lib/session';
 import { errorMessage } from '../lib/supabase';
 import { useToast } from '../lib/toast';
 import type { ClientRow, Product, Sale } from '../lib/types';
 
-const PLANS = Object.keys(PLAN_LABELS) as MembershipPlan[];
 const MAX_RESULTS = 6;
 const METHOD_ICONS: Record<PaymentMethod, IconName> = { efectivo: 'cash', debito: 'card', credito: 'card', transferencia: 'bank', en_linea: 'card' };
 /** Billetes con que se suele pagar: se ofrecen los que alcanzan para el total. */
@@ -142,7 +141,7 @@ interface SaleScreenProps {
 
 function SaleScreen({ catalog, client, done, onSelectClient, onSold, onNext }: SaleScreenProps) {
   const toast = useToast();
-  const planPrices = usePlanPrices();
+  const plans = usePlansForSale();
   const companionPrice = useCompanionPrice();
   const [context, setContext] = useState<ClientContext>();
   const [lines, setLines] = useState<SaleLine[]>([]);
@@ -161,7 +160,7 @@ function SaleScreen({ catalog, client, done, onSelectClient, onSold, onNext }: S
       setContext(loaded);
       const request = loaded.request;
       if (!request) return;
-      const next: SaleLine[] = [{ kind: 'plan', plan: request.plan }];
+      const next: SaleLine[] = [{ kind: 'plan', planId: request.planId }];
       if (request.trainerId && request.slots.length > 0) next.push({ kind: 'acompanamiento', trainerId: request.trainerId, slots: request.slots });
       setLines(next);
       if (request.medio === 'transferencia') setMethod('transferencia');
@@ -171,7 +170,7 @@ function SaleScreen({ catalog, client, done, onSelectClient, onSold, onNext }: S
   const priceOf = (line: SaleLine): number => {
     switch (line.kind) {
       case 'plan':
-        return planPrices[line.plan] ?? 0;
+        return plans?.find((candidate) => candidate.id === line.planId)?.precio ?? 0;
       case 'acompanamiento':
         return companionPrice ?? 0;
       case 'producto':
@@ -194,8 +193,8 @@ function SaleScreen({ catalog, client, done, onSelectClient, onSold, onNext }: S
     (method !== 'efectivo' || received === undefined || received >= mainAmount) &&
     !sending;
 
-  const setPlan = (value: MembershipPlan) =>
-    setLines((current) => (plan ? current.map((line) => (line.kind === 'plan' ? { ...line, plan: value } : line)) : [{ kind: 'plan', plan: value }, ...current]));
+  const setPlan = (planId: number) =>
+    setLines((current) => (plan ? current.map((line) => (line.kind === 'plan' ? { ...line, planId } : line)) : [{ kind: 'plan', planId }, ...current]));
 
   const addProduct = (product: Product) =>
     setLines((current) => {
@@ -254,20 +253,17 @@ function SaleScreen({ catalog, client, done, onSelectClient, onSold, onNext }: S
               Ya tiene plan hasta el {formatLongDate(client.vence)}. Si renueva ahora, el nuevo plan parte el {formatLongDate(start)}.
             </p>
           )}
-          <div className="tile-grid">
-            {PLANS.map((value) => (
-              <button
-                key={value}
-                type="button"
-                className={plan?.plan === value ? 'tile is-on' : 'tile'}
-                disabled={!client || planPrices[value] === undefined}
-                aria-pressed={plan?.plan === value}
-                onClick={() => (plan?.plan === value ? setLines((current) => current.filter((line) => line.kind !== 'plan')) : setPlan(value))}
-              >
-                <span className="tile-title">{PLAN_LABELS[value]}</span>
-                <span className="tile-price">{money.format(planPrices[value] ?? 0)}</span>
-                {client && <span className="muted small">hasta el {formatShortDate(planLastDay(value, start))}</span>}
-              </button>
+          {plans?.length === 0 && <p className="muted small">No hay planes a la venta. El admin los arma en Configuración.</p>}
+          <div className="tile-grid tile-grid-3">
+            {plans?.map((value) => (
+              <PlanTile
+                key={value.id}
+                plan={value}
+                start={client && start}
+                selected={plan?.planId === value.id}
+                disabled={!client}
+                onSelect={() => (plan?.planId === value.id ? setLines((current) => current.filter((line) => line.kind !== 'plan')) : setPlan(value.id))}
+              />
             ))}
           </div>
         </section>
@@ -336,6 +332,7 @@ function SaleScreen({ catalog, client, done, onSelectClient, onSold, onNext }: S
                     line={line}
                     price={priceOf(line)}
                     products={catalog.products}
+                    plans={plans ?? []}
                     companion={context?.companion}
                     start={start}
                     onChange={(next) => updateLine(index, next)}
@@ -524,9 +521,9 @@ function ClientCard({ client, context, onChange }: { client: ClientRow; context?
       <p className="membership-current">
         <MembershipBadge lastDay={client.vence} />
         <span>
-          {client.plan && client.vence ? (
+          {client.plan_nombre && client.vence ? (
             <>
-              Plan {PLAN_LABELS[client.plan].toLowerCase()} · {status.kind === 'vencida' ? 'venció el' : 'puede entrenar hasta el'} <strong>{formatLongDate(client.vence)}</strong>
+              Plan {client.plan_nombre} · {status.kind === 'vencida' ? 'venció el' : 'puede entrenar hasta el'} <strong>{formatLongDate(client.vence)}</strong>
             </>
           ) : (
             'Sin plan'
@@ -538,7 +535,7 @@ function ClientCard({ client, context, onChange }: { client: ClientRow; context?
           <strong className="block">
             Avisó por la app ({formatShortDate(todayInChile(new Date(context.request.creadaEn)))}) que {context.request.medio === 'transferencia' ? 'transfirió' : 'viene a pagar'}
           </strong>
-          Plan {PLAN_LABELS[context.request.plan].toLowerCase()}
+          Plan {context.request.planName}
           {context.request.slots.length > 0 && ` + personal trainer (${describeSlots(context.request.slots)})`}. Ya está cargado en la venta.
         </p>
       )}
@@ -550,21 +547,23 @@ interface TicketLineProps {
   line: SaleLine;
   price: number;
   products: Product[];
+  plans: SalePlan[];
   companion?: ClientContext['companion'];
   start: string;
   onChange: (line: SaleLine | null) => void;
 }
 
-function TicketLine({ line, price, products, companion, start, onChange }: TicketLineProps) {
+function TicketLine({ line, price, products, plans, companion, start, onChange }: TicketLineProps) {
+  const salePlan = line.kind === 'plan' ? plans.find((candidate) => candidate.id === line.planId) : undefined;
   const title =
     line.kind === 'plan'
-      ? `Plan ${PLAN_LABELS[line.plan].toLowerCase()}`
+      ? `Plan ${salePlan?.nombre ?? ''}`
       : line.kind === 'acompanamiento'
         ? `Personal trainer${companion?.trainers.find((trainer) => trainer.id === line.trainerId) ? ` · ${companion.trainers.find((trainer) => trainer.id === line.trainerId)?.name}` : ''}`
         : (products.find((product) => product.id === line.productId)?.nombre ?? 'Producto');
   const detail =
     line.kind === 'plan'
-      ? `${formatShortDate(start)} al ${formatShortDate(planLastDay(line.plan, start))}`
+      ? salePlan && `${formatShortDate(start)} al ${formatShortDate(planLastDay(salePlan.meses, start))}`
       : line.kind === 'acompanamiento'
         ? line.slots.length > 0
           ? describeSlots(line.slots)

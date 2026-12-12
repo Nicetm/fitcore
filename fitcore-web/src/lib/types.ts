@@ -1,5 +1,4 @@
 import type { Equipment, Zone } from '@fitcore/shared/catalog';
-import type { MembershipPlan } from '@fitcore/shared/membership';
 import type { PaymentMethod, RenewalChannel } from '@fitcore/shared/payments';
 import type { Goal, PlanPlace, Weekday } from '@fitcore/shared/plan';
 
@@ -57,7 +56,8 @@ export interface ClientRow {
   activo: boolean;
   trainer_id: string | null;
   trainer_nombre: string | null;
-  plan: MembershipPlan | null;
+  /** Nombre del plan de la última membresía, como se vendió. */
+  plan_nombre: string | null;
   vence: string | null;
 }
 
@@ -72,7 +72,8 @@ export interface ClientDetail {
 
 export interface Membership {
   id: number;
-  plan: MembershipPlan;
+  /** Nombre del plan como se vendió. */
+  plan_nombre: string;
   inicio: string;
   vence: string;
   monto: number;
@@ -85,7 +86,7 @@ export interface Membership {
 export interface RenewalRequest {
   id: number;
   cliente_id: string;
-  plan: MembershipPlan;
+  planes_venta: { nombre: string };
   medio: RenewalChannel;
   creada_en: string;
   /** Trainer elegido si pidió acompañamiento personal; sus horarios quedan en `bloques_acompanamiento`. */

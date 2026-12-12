@@ -1,5 +1,5 @@
 import { ZONE_LABELS, type Zone } from '@fitcore/shared/catalog';
-import { formatLongDate, formatShortDate, membershipStatus, PLAN_LABELS, todayInChile } from '@fitcore/shared/membership';
+import { formatLongDate, formatShortDate, membershipStatus, todayInChile } from '@fitcore/shared/membership';
 import { money } from '@fitcore/shared/payments';
 import { whatsappUrl } from '@fitcore/shared/phone';
 import { useEffect, useState, type ReactNode } from 'react';
@@ -151,7 +151,7 @@ async function loadAdmin(): Promise<AdminData> {
     supabase.from('clientes').select('id, telefono, correo').returns<Contact[]>(),
     supabase
       .from('solicitudes_renovacion')
-      .select('id, cliente_id, plan, medio, creada_en, acompanamiento_trainer')
+      .select('id, cliente_id, planes_venta(nombre), medio, creada_en, acompanamiento_trainer')
       .is('atendida_en', null)
       .eq('medio', 'transferencia')
       .order('creada_en')
@@ -211,7 +211,7 @@ function AdminDashboard() {
           rows={data.transfers.map((request) => ({
             id: request.cliente_id,
             nombre: name(request.cliente_id),
-            detail: `${PLAN_LABELS[request.plan]}${request.acompanamiento_trainer ? ' + acompañamiento' : ''}`,
+            detail: `Plan ${request.planes_venta.nombre}${request.acompanamiento_trainer ? ' + acompañamiento' : ''}`,
             aside: <span className="muted small">{formatShortDate(todayInChile(new Date(request.creada_en)))}</span>,
           }))}
         />
@@ -222,7 +222,7 @@ function AdminDashboard() {
           rows={expiring.map((client) => ({
             id: client.id,
             nombre: client.nombre,
-            detail: client.plan ? `Plan ${PLAN_LABELS[client.plan].toLowerCase()}` : '',
+            detail: client.plan_nombre ? `Plan ${client.plan_nombre}` : '',
             aside: <MembershipBadge lastDay={client.vence} />,
           }))}
         />
@@ -430,7 +430,7 @@ function TrainerDashboard() {
           rows={memberships.map((client) => ({
             id: client.id,
             nombre: client.nombre,
-            detail: client.plan ? `Plan ${PLAN_LABELS[client.plan].toLowerCase()}` : 'Nunca tuvo membresía',
+            detail: client.plan_nombre ? `Plan ${client.plan_nombre}` : 'Nunca tuvo membresía',
             aside: <MembershipBadge lastDay={client.vence} />,
           }))}
         />

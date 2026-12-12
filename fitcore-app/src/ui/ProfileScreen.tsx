@@ -1,5 +1,5 @@
 import { describeSlots } from '@fitcore/shared/companionship';
-import { formatLongDate, PLAN_LABELS, todayInChile } from '@fitcore/shared/membership';
+import { formatLongDate, todayInChile } from '@fitcore/shared/membership';
 import { formatPhone, normalizePhone } from '@fitcore/shared/phone';
 import { formatRut } from '@fitcore/shared/rut';
 import { useEffect, useState, type ReactNode } from 'react';
@@ -89,7 +89,7 @@ export function ProfileScreen({ careZones, preferences, unit, onChange, onUnitCh
               )}
               {membership && (
                 <span className="row-section">
-                  <span className="item-text">Plan {PLAN_LABELS[membership.plan].toLowerCase()}</span>
+                  <span className="item-text">Plan {membership.planName}</span>
                   <span className="muted small">Vigente hasta el {formatLongDate(membership.lastDay)}</span>
                   <button type="button" className="text-button" onClick={openRenewal}>
                     Renovar plan

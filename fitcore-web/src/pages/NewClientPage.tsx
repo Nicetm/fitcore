@@ -1,5 +1,5 @@
 import { describeSlots, type WeeklySlot } from '@fitcore/shared/companionship';
-import { formatShortDate, PLAN_LABELS, planLastDay, todayInChile, type MembershipPlan } from '@fitcore/shared/membership';
+import { formatShortDate, planLastDay, todayInChile, type SalePlan } from '@fitcore/shared/membership';
 import { MANUAL_PAYMENT_METHODS, money, PAYMENT_METHOD_LABELS, type PaymentMethod } from '@fitcore/shared/payments';
 import { formatPhoneInput, INVALID_PHONE_MESSAGE, normalizePhone, PHONE_INPUT_MAX_LENGTH } from '@fitcore/shared/phone';
 import { formatRut, formatRutInput, normalizeRut } from '@fitcore/shared/rut';
@@ -7,14 +7,13 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router';
 import { CompanionPicker } from '../components/CompanionPicker';
 import { PageHeader } from '../components/PageHeader';
+import { PlanTile } from '../components/PlanTile';
 import { TemporaryPassword } from '../components/TemporaryPassword';
 import { loadSignupSchedule, type CompanionSchedule } from '../lib/pos';
-import { usePlanPrices } from '../lib/prices';
+import { usePlansForSale } from '../lib/prices';
 import { errorMessage, invoke, supabase } from '../lib/supabase';
 import { useToast } from '../lib/toast';
 import type { StaffMember } from '../lib/types';
-
-const PLANS = Object.keys(PLAN_LABELS) as MembershipPlan[];
 
 const FORM_ID = 'signup-form';
 
@@ -37,11 +36,11 @@ export function NewClientPage() {
   const [fechaNacimiento, setFechaNacimiento] = useState('');
   const [telefono, setTelefono] = useState('');
   const [correo, setCorreo] = useState('');
-  const [plan, setPlan] = useState<MembershipPlan>('mensual');
+  const plans = usePlansForSale();
+  const [chosenPlanId, setChosenPlanId] = useState<number>();
   const [inicio, setInicio] = useState(todayInChile());
   const [formaPago, setFormaPago] = useState<PaymentMethod>('efectivo');
-  const prices = usePlanPrices();
-  /** Trainer elegido de la lista cuando el cliente no quiere el mes incluido (solo le arma el plan). */
+  /** Trainer elegido de la lista cuando no hay mes incluido (solo le arma el plan). */
   const [planOnlyTrainerId, setPlanOnlyTrainerId] = useState('');
   const [schedule, setSchedule] = useState<CompanionSchedule>();
   const [companion, setCompanion] = useState<{ trainerId: string; slots: WeeklySlot[] }>({ trainerId: '', slots: [] });
@@ -65,10 +64,16 @@ export function NewClientPage() {
     };
   }, [inicio, toast]);
 
+  // Con un solo plan a la venta no hay nada que elegir.
+  const plan = plans?.find((candidate) => candidate.id === chosenPlanId) ?? (plans?.length === 1 ? plans[0] : undefined);
+  const coachIncluded = plan?.coach_primer_mes ?? false;
+  /** Sin mes incluido: el plan no lo trae o el cliente no lo quiere. */
+  const planOnly = !coachIncluded || declined;
+
   /** Un solo trainer por cliente: el que lo acompaña es el mismo que le arma el plan. */
-  const trainerId = declined ? planOnlyTrainerId : companion.trainerId;
+  const trainerId = planOnly ? planOnlyTrainerId : companion.trainerId;
   const companionTrainer = schedule?.trainers.find((trainer) => trainer.id === companion.trainerId);
-  const trainerReady = declined ? planOnlyTrainerId !== '' : companion.trainerId !== '' && companion.slots.length > 0;
+  const trainerReady = planOnly ? planOnlyTrainerId !== '' : companion.trainerId !== '' && companion.slots.length > 0;
 
   useEffect(() => {
     supabase
@@ -95,6 +100,10 @@ export function NewClientPage() {
       toast.error(INVALID_PHONE_MESSAGE);
       return;
     }
+    if (!plan) {
+      toast.error('Elige el plan.');
+      return;
+    }
     setSending(true);
     try {
       const result = await invoke<Created>('crear-cliente', {
@@ -103,12 +112,12 @@ export function NewClientPage() {
         fechaNacimiento: fechaNacimiento || null,
         telefono: phone,
         correo,
-        plan,
+        planId: plan.id,
         inicio,
         formaPago,
         trainerId,
         consentimiento,
-        bloques: declined ? null : companion.slots.map((slot) => ({ dia: slot.day, hora: slot.hour })),
+        bloques: planOnly ? null : companion.slots.map((slot) => ({ dia: slot.day, hora: slot.hour })),
       });
       setCreated(result);
     } catch (caught) {
@@ -173,20 +182,10 @@ export function NewClientPage() {
                 <input type="date" value={inicio} onChange={(event) => setInicio(event.target.value)} required />
               </label>
             </div>
+            {plans?.length === 0 && <p className="muted small">No hay planes a la venta. El admin los arma en Configuración.</p>}
             <div className="tile-grid tile-grid-3">
-              {PLANS.map((value) => (
-                <button
-                  key={value}
-                  type="button"
-                  className={plan === value ? 'tile is-on' : 'tile'}
-                  aria-pressed={plan === value}
-                  disabled={prices[value] === undefined}
-                  onClick={() => setPlan(value)}
-                >
-                  <span className="tile-title">{PLAN_LABELS[value]}</span>
-                  <span className="tile-price">{money.format(prices[value] ?? 0)}</span>
-                  <span className="muted small">hasta el {formatShortDate(planLastDay(value, inicio))}</span>
-                </button>
+              {plans?.map((value) => (
+                <PlanTile key={value.id} plan={value} start={inicio} selected={plan?.id === value.id} onSelect={() => setChosenPlanId(value.id)} />
               ))}
             </div>
           </article>
@@ -194,15 +193,19 @@ export function NewClientPage() {
           <article className="card">
             <div className="card-header">
               <h2>Personal trainer</h2>
-              <label className="checkbox">
-                <input type="checkbox" checked={declined} onChange={(event) => setDeclined(event.target.checked)} />
-                <span className="small">No quiere el mes incluido</span>
-              </label>
+              {coachIncluded && (
+                <label className="checkbox">
+                  <input type="checkbox" checked={declined} onChange={(event) => setDeclined(event.target.checked)} />
+                  <span className="small">No quiere el mes incluido</span>
+                </label>
+              )}
             </div>
             <p className="muted small hint-below">
-              Su trainer le arma el plan en la app{declined ? '.' : ' y lo acompaña en el gimnasio el primer mes, en los horarios que elija.'}
+              Su trainer le arma el plan en la app
+              {planOnly ? '.' : ' y lo acompaña en el gimnasio el primer mes, en los horarios que elija.'}
+              {plan && !coachIncluded && ` El plan ${plan.nombre} no trae el primer mes con coach.`}
             </p>
-            {declined ? (
+            {planOnly ? (
               <div className="grid-3">
                 <label className="field">
                   <span>Trainer</span>
@@ -236,14 +239,17 @@ export function NewClientPage() {
           firstName={nombre.trim().split(' ')[0]}
           plan={plan}
           inicio={inicio}
-          price={prices[plan]}
-          companion={declined ? null : { trainer: companionTrainer?.name, slots: companion.slots, end: schedule?.end }}
+          companion={planOnly ? null : { trainer: companionTrainer?.name, slots: companion.slots, end: schedule?.end }}
           method={formaPago}
           onMethod={setFormaPago}
           consented={consentimiento}
           onConsent={setConsentimiento}
           sending={sending}
-          missing={[!trainerReady && (declined ? 'Falta elegir el trainer.' : 'Falta elegir el trainer y su horario.'), !consentimiento && 'Falta la autorización de datos de salud.']}
+          missing={[
+            !plan && 'Falta elegir el plan.',
+            !trainerReady && (planOnly ? 'Falta elegir el trainer.' : 'Falta elegir el trainer y su horario.'),
+            !consentimiento && 'Falta la autorización de datos de salud.',
+          ]}
         />
       </div>
 
@@ -262,10 +268,9 @@ export function NewClientPage() {
 
 interface SignupSummaryProps {
   firstName: string;
-  plan: MembershipPlan;
+  /** `undefined` mientras carga el catálogo o si falta elegirlo. */
+  plan?: SalePlan;
   inicio: string;
-  /** `undefined` mientras carga la lista o si el plan no tiene precio. */
-  price?: number;
   /** El mes incluido elegido hasta ahora; `null` si el cliente no lo quiere. */
   companion: { trainer?: string; slots: WeeklySlot[]; end?: string } | null;
   method: PaymentMethod;
@@ -279,21 +284,24 @@ interface SignupSummaryProps {
 }
 
 /** Como el ticket de la caja: lo que se cobra y cómo, a la vista mientras se llenan los datos. */
-function SignupSummary({ firstName, plan, inicio, price, companion, method, onMethod, consented, onConsent, sending, missing }: SignupSummaryProps) {
+function SignupSummary({ firstName, plan, inicio, companion, method, onMethod, consented, onConsent, sending, missing }: SignupSummaryProps) {
+  const price = plan?.precio;
   const amount = price === undefined ? '—' : money.format(price);
   const pending = missing.filter((item): item is string => item !== false);
   return (
     <aside className="card pos-ticket">
       <h2 className="pos-block-title">Inscripción{firstName ? ` de ${firstName}` : ''}</h2>
-      <div className="ticket-line">
-        <div className="ticket-line-main">
-          <strong>Plan {PLAN_LABELS[plan].toLowerCase()}</strong>
-          <span className="muted small">
-            {formatShortDate(inicio)} al {formatShortDate(planLastDay(plan, inicio))}
-          </span>
+      {plan && (
+        <div className="ticket-line">
+          <div className="ticket-line-main">
+            <strong>Plan {plan.nombre}</strong>
+            <span className="muted small">
+              {formatShortDate(inicio)} al {formatShortDate(planLastDay(plan.meses, inicio))}
+            </span>
+          </div>
+          <strong>{amount}</strong>
         </div>
-        <strong>{amount}</strong>
-      </div>
+      )}
       {companion && (
         <div className="ticket-line">
           <div className="ticket-line-main">

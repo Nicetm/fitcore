@@ -1,5 +1,5 @@
 import type { WeeklySlot } from '@fitcore/shared/companionship';
-import { todayInChile, type MembershipPlan } from '@fitcore/shared/membership';
+import { todayInChile } from '@fitcore/shared/membership';
 import type { Weekday } from '@fitcore/shared/plan';
 import { AccountError, callFunction, supabase } from './account';
 
@@ -13,7 +13,8 @@ export interface MyData {
 
 /** Membresía contratada más reciente (la que define hasta cuándo puede entrenar). */
 export interface MyMembership {
-  plan: MembershipPlan;
+  /** Nombre del plan como se vendió. */
+  planName: string;
   lastDay: string;
 }
 
@@ -40,13 +41,13 @@ export async function loadMyData(clientId: string): Promise<MyData> {
 export async function loadMyMembership(clientId: string): Promise<MyMembership | undefined> {
   const { data, error } = await supabase
     .from('membresias')
-    .select('plan, vence')
+    .select('plan_nombre, vence')
     .eq('cliente_id', clientId)
     .order('vence', { ascending: false })
     .limit(1)
-    .maybeSingle<{ plan: MembershipPlan; vence: string }>();
+    .maybeSingle<{ plan_nombre: string; vence: string }>();
   if (error) throw new AccountError('No se pudo cargar tu plan. Revisa tu conexión.');
-  return data ? { plan: data.plan, lastDay: data.vence } : undefined;
+  return data ? { planName: data.plan_nombre, lastDay: data.vence } : undefined;
 }
 
 /** Acompañamiento personal vigente o por empezar, con sus horarios semanales en el gimnasio. */

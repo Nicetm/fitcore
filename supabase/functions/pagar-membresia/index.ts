@@ -4,12 +4,12 @@
  * acompañamiento se registran cuando Flow confirma el pago (ver `flow-notificacion`).
  */
 import { withSupabase } from 'npm:@supabase/server@1';
-import { PLAN_LABELS, type MembershipPlan } from '../../../packages/shared/src/membership.ts';
 import { createPayment, flowConfig } from '../_shared/flow.ts';
 import { errorResponse, fromPostgres, HttpError, json, readJson } from '../_shared/http.ts';
 
 interface Body {
-  plan?: unknown;
+  /** Plan del catálogo (`planes_venta`); la base valida que esté a la venta. */
+  planId?: unknown;
   /** `{ trainer, bloques: [{ dia, hora }] }` si contrata acompañamiento; los valida la base de datos. */
   acompanamiento?: { trainer?: unknown; bloques?: unknown } | null;
 }
@@ -20,25 +20,24 @@ export default {
       const config = flowConfig();
       if (!config) throw new HttpError(503, 'El pago en línea aún no está habilitado. Elige transferencia o paga en el gimnasio.');
 
-      const { plan, acompanamiento } = await readJson<Body>(req);
-      if (typeof plan !== 'string' || !(plan in PLAN_LABELS)) throw new HttpError(400, 'Plan inválido.');
+      const { planId, acompanamiento } = await readJson<Body>(req);
+      if (!Number.isSafeInteger(planId)) throw new HttpError(400, 'Plan inválido.');
       if (acompanamiento && (typeof acompanamiento.trainer !== 'string' || !Array.isArray(acompanamiento.bloques))) {
         throw new HttpError(400, 'Acompañamiento inválido.');
       }
 
       const { data: order, error: orderError } = await ctx.supabase
         .rpc('iniciar_pago_en_linea', {
-          p_plan: plan,
+          p_plan: planId,
           p_acompanamiento_trainer: acompanamiento?.trainer ?? null,
           p_bloques: acompanamiento?.bloques ?? null,
         })
-        .single<{ pago: string; monto: number; correo: string }>();
+        .single<{ pago: string; monto: number; correo: string; plan: string }>();
       if (orderError) throw fromPostgres(orderError);
 
-      const planLabel = PLAN_LABELS[plan as MembershipPlan].toLowerCase();
       const payment = await createPayment(config, {
         commerceOrder: order.pago,
-        subject: `FitCore · Plan ${planLabel}${acompanamiento ? ' + acompañamiento personal' : ''}`,
+        subject: `FitCore · Plan ${order.plan}${acompanamiento ? ' + acompañamiento personal' : ''}`,
         amount: order.monto,
         email: order.correo,
       }).catch(async (error: unknown) => {

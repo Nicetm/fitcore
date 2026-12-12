@@ -1,5 +1,5 @@
 import { canPickSlot, formatHour, MAX_COMPANION_DAYS, sameSlot, toggleSlot, type WeeklySlot } from '@fitcore/shared/companionship';
-import { formatLongDate, PLAN_LABELS, type MembershipPlan } from '@fitcore/shared/membership';
+import { formatLongDate, formatMonths, type SalePlan } from '@fitcore/shared/membership';
 import { money, RENEWAL_CHANNEL_LABELS, type RenewalChannel } from '@fitcore/shared/payments';
 import { WEEKDAY_LABELS, WEEKDAYS } from '@fitcore/shared/plan';
 import { formatRut } from '@fitcore/shared/rut';
@@ -17,8 +17,6 @@ import {
 import { ActionButton } from './ActionButton';
 import { Icon } from './Icons';
 import { Sheet } from './Sheet';
-
-const PLANS = Object.keys(PLAN_LABELS) as MembershipPlan[];
 
 type Method = 'en_linea' | RenewalChannel;
 
@@ -42,7 +40,7 @@ type Step = { kind: 'choose' } | { kind: 'waiting-payment' } | { kind: 'requeste
 /** Renovación desde la app: plan con su precio, acompañamiento personal opcional y forma de pago. */
 export function RenewSheet({ clientId, lastDay, onPaid, onClose }: RenewSheetProps) {
   const [options, setOptions] = useState<RenewalOptions>();
-  const [plan, setPlan] = useState<MembershipPlan>();
+  const [plan, setPlan] = useState<SalePlan>();
   const [withCompanion, setWithCompanion] = useState(false);
   const [trainerId, setTrainerId] = useState<string>();
   const [slots, setSlots] = useState<WeeklySlot[]>([]);
@@ -88,16 +86,16 @@ export function RenewSheet({ clientId, lastDay, onPaid, onClose }: RenewSheetPro
     }
   };
 
-  const payOnline = (selected: MembershipPlan) =>
+  const payOnline = (selected: SalePlan) =>
     run(async () => {
-      const url = await startOnlinePayment(selected, companion);
+      const url = await startOnlinePayment(selected.id, companion);
       window.open(url, '_blank');
       setStep({ kind: 'waiting-payment' });
     });
 
-  const notify = (selected: MembershipPlan, channel: RenewalChannel) =>
+  const notify = (selected: SalePlan, channel: RenewalChannel) =>
     run(async () => {
-      await requestRenewal(selected, channel, companion);
+      await requestRenewal(selected.id, channel, companion);
       setStep({ kind: 'requested', channel });
     });
 
@@ -127,42 +125,45 @@ export function RenewSheet({ clientId, lastDay, onPaid, onClose }: RenewSheetPro
     );
   }
 
-  const prices = options?.prices ?? {};
-  const pricedPlans = PLANS.filter((candidate) => prices[candidate] !== undefined);
+  const plans = options?.plans ?? [];
   const subtitle = lastDay ? `Si renuevas antes de que venza, el nuevo período parte el día siguiente al ${formatLongDate(lastDay)}.` : undefined;
   const companionReady = !withCompanion || companion !== undefined;
-  const total = (plan ? (prices[plan] ?? 0) : 0) + (companion && options?.companion ? options.companion.price : 0);
+  const total = (plan?.precio ?? 0) + (companion && options?.companion ? options.companion.price : 0);
   const trainer = options?.companion?.trainers.find((candidate) => candidate.id === trainerId);
 
   return (
     <Sheet title="Renovar plan" subtitle={subtitle} onClose={onClose}>
       {options?.request && (
         <p className="banner sheet-banner">
-          Ya avisaste que renovarás el plan {PLAN_LABELS[options.request.plan].toLowerCase()}
+          Ya avisaste que renovarás el plan {options.request.planName}
           {options.request.withCompanion && ' con acompañamiento'} ({RENEWAL_CHANNEL_LABELS[options.request.channel].toLowerCase()}). Si eliges otra opción,
           reemplaza ese aviso.
         </p>
       )}
 
-      {options && pricedPlans.length === 0 && <p className="muted small">El gimnasio aún no publica los precios. Consulta en la recepción.</p>}
+      {options && plans.length === 0 && <p className="muted small">El gimnasio aún no publica sus planes. Consulta en la recepción.</p>}
 
-      {pricedPlans.length > 0 && (
+      {plans.length > 0 && (
         <>
           <p className="eyebrow sheet-label">Plan</p>
           <div className="menu-list">
-            {pricedPlans.map((candidate) => (
+            {plans.map((candidate) => (
               <button
-                key={candidate}
+                key={candidate.id}
                 type="button"
-                className={candidate === plan ? 'menu-item is-on' : 'menu-item'}
-                aria-pressed={candidate === plan}
+                className={candidate.id === plan?.id ? 'menu-item is-on' : 'menu-item'}
+                aria-pressed={candidate.id === plan?.id}
                 onClick={() => {
                   setPlan(candidate);
                   setError(undefined);
                 }}
               >
-                <span className="item-text">{PLAN_LABELS[candidate]}</span>
-                <span className="muted small">{money.format(prices[candidate] ?? 0)}</span>
+                <span className="item-text">{candidate.nombre}</span>
+                <span className="muted small">
+                  {money.format(candidate.precio)} · {formatMonths(candidate.meses)}
+                </span>
+                {candidate.descripcion && <span className="muted small">{candidate.descripcion}</span>}
+                {candidate.incluye.length > 0 && <span className="muted small">{candidate.incluye.join(' · ')}</span>}
               </button>
             ))}
           </div>

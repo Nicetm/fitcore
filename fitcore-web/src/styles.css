@@ -412,6 +412,18 @@ fieldset {
   border: 0;
 }
 
+/* Lista editable de textos (lo que incluye un plan): una línea por fila, con su botón para quitarla. */
+.list-editor-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.list-editor-row input {
+  flex: 1;
+  min-width: 0;
+}
+
 legend {
   margin-bottom: 12px;
   color: var(--muted);
@@ -2144,6 +2156,13 @@ button.shift-figure:hover strong {
 .tile-price {
   font-size: 1.15rem;
   font-weight: 800;
+}
+
+/* Lo que incluye un plan. */
+.tile-list {
+  margin: 4px 0 0;
+  padding-left: 18px;
+  color: var(--muted);
 }
 
 .tile-count {

@@ -1,14 +1,13 @@
-import type { MembershipPlan } from '@fitcore/shared/membership';
+import { SALE_PLAN_SELECT, type SalePlan } from '@fitcore/shared/membership';
 import { useEffect, useState } from 'react';
 import { errorMessage, supabase } from './supabase';
 import { useToast } from './toast';
 
-export type PlanPrices = Partial<Record<MembershipPlan, number>>;
-
-export async function loadPlanPrices(): Promise<PlanPrices> {
-  const { data, error } = await supabase.from('precios_planes').select('plan, monto').returns<{ plan: MembershipPlan; monto: number }[]>();
+/** Catálogo de planes, del más barato al más caro. */
+export async function loadSalePlans(): Promise<SalePlan[]> {
+  const { data, error } = await supabase.from('planes_venta').select(SALE_PLAN_SELECT).order('precio').order('nombre').returns<SalePlan[]>();
   if (error) throw error;
-  return Object.fromEntries((data ?? []).map((row) => [row.plan, row.monto]));
+  return data ?? [];
 }
 
 /** Precio mensual del acompañamiento personal; `undefined` si aún no se publica. */
@@ -18,14 +17,17 @@ export async function loadCompanionPrice(): Promise<number | undefined> {
   return data?.monto;
 }
 
-/** Precios vigentes para completar el monto al registrar un pago; vacío mientras cargan. */
-export function usePlanPrices(): PlanPrices {
-  const [prices, setPrices] = useState<PlanPrices>({});
+/** Planes a la venta, para la caja y la inscripción; `undefined` mientras cargan. */
+export function usePlansForSale(): SalePlan[] | undefined {
+  const [plans, setPlans] = useState<SalePlan[]>();
   const toast = useToast();
   useEffect(() => {
-    loadPlanPrices().then(setPrices, (caught: unknown) => toast.error(errorMessage(caught)));
+    loadSalePlans().then(
+      (all) => setPlans(all.filter((plan) => plan.a_la_venta)),
+      (caught: unknown) => toast.error(errorMessage(caught)),
+    );
   }, [toast]);
-  return prices;
+  return plans;
 }
 
 export function useCompanionPrice(): number | undefined {

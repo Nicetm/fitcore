@@ -1,6 +1,6 @@
 import { EQUIPMENT_LABELS, ZONE_LABELS, type Zone } from '@fitcore/shared/catalog';
 import { normalizeEmail } from '@fitcore/shared/email';
-import { formatLongDate, formatShortDate, membershipStatus, PLAN_LABELS, todayInChile } from '@fitcore/shared/membership';
+import { formatLongDate, formatShortDate, membershipStatus, todayInChile } from '@fitcore/shared/membership';
 import { money, PAYMENT_METHOD_LABELS } from '@fitcore/shared/payments';
 import { formatPhone, formatPhoneInput, INVALID_PHONE_MESSAGE, normalizePhone, PHONE_INPUT_MAX_LENGTH } from '@fitcore/shared/phone';
 import { GOAL_LABELS, PLACE_LABELS, type PlanPlace } from '@fitcore/shared/plan';
@@ -93,7 +93,7 @@ async function loadClient(id: string, withHealth: boolean): Promise<ClientData> 
     supabase.from('clientes').select('id, rut, fecha_nacimiento, telefono, correo, consentimiento_en').eq('id', id).single<ClientDetail>(),
     supabase
       .from('membresias')
-      .select('id, plan, inicio, vence, monto, forma_pago, registrado_en')
+      .select('id, plan_nombre, inicio, vence, monto, forma_pago, registrado_en')
       .eq('cliente_id', id)
       .order('vence', { ascending: false })
       .returns<Membership[]>(),
@@ -107,7 +107,7 @@ async function loadClient(id: string, withHealth: boolean): Promise<ClientData> 
     supabase.from('perfiles').select('id, nombre, rol, activo').in('rol', ['admin', 'trainer']).returns<StaffMember[]>(),
     supabase
       .from('solicitudes_renovacion')
-      .select('id, cliente_id, plan, medio, creada_en, acompanamiento_trainer')
+      .select('id, cliente_id, planes_venta(nombre), medio, creada_en, acompanamiento_trainer')
       .eq('cliente_id', id)
       .is('atendida_en', null)
       .maybeSingle<RenewalRequest>(),
@@ -722,7 +722,7 @@ function MembershipCard({
               {request.medio === 'transferencia' ? 'Avisó por la app que transfirió' : 'Avisó por la app que viene a pagar'} (
               {formatShortDate(todayInChile(new Date(request.creada_en)))})
             </strong>
-            Plan {PLAN_LABELS[request.plan].toLowerCase()}
+            Plan {request.planes_venta.nombre}
             {request.acompanamiento_trainer &&
               ` + personal trainer con ${staffName(request.acompanamiento_trainer)}${requestBlocks.length > 0 ? ` (${describeBlocks(requestBlocks)})` : ''}`}
             .{request.medio === 'transferencia' && ' Revisa que la plata haya llegado a la cuenta.'}
@@ -754,7 +754,7 @@ function MembershipCard({
           <p className="membership-current">
             <MembershipBadge lastDay={current.vence} />
             <span>
-              Plan <strong>{PLAN_LABELS[current.plan].toLowerCase()}</strong> · {status.kind === 'vencida' ? 'venció el' : 'puede entrenar hasta el'}{' '}
+              Plan <strong>{current.plan_nombre}</strong> · {status.kind === 'vencida' ? 'venció el' : 'puede entrenar hasta el'}{' '}
               <strong>{formatLongDate(current.vence)}</strong>
             </span>
           </p>

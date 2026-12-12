@@ -1,4 +1,4 @@
-import { lastRenewalNoticeDay, PLAN_LABELS, todayInChile } from '@fitcore/shared/membership';
+import { lastRenewalNoticeDay, todayInChile } from '@fitcore/shared/membership';
 import { formatRut, normalizeRut } from '@fitcore/shared/rut';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
@@ -122,7 +122,7 @@ export function ClientsPage() {
     },
     { key: 'rut', header: 'RUT', sortable: true, render: (client) => formatRut(client.rut) },
     ...(profile.rol === 'admin' ? [{ key: 'trainer_nombre', header: 'Trainer', sortable: true, render: (client: ClientRow) => client.trainer_nombre ?? '—' }] : []),
-    { key: 'plan', header: 'Plan', sortable: true, render: (client) => (client.plan ? PLAN_LABELS[client.plan] : '—') },
+    { key: 'plan_nombre', header: 'Plan', sortable: true, render: (client) => client.plan_nombre ?? '—' },
     { key: 'vence', header: 'Membresía', sortable: true, render: (client) => <MembershipBadge lastDay={client.vence} /> },
   ];
 

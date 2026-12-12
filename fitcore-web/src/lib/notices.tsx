@@ -1,6 +1,5 @@
 import { ZONE_LABELS, type Zone } from '@fitcore/shared/catalog';
 import { describeSlots } from '@fitcore/shared/companionship';
-import { PLAN_LABELS, type MembershipPlan } from '@fitcore/shared/membership';
 import { money, type RenewalChannel } from '@fitcore/shared/payments';
 import type { Weekday } from '@fitcore/shared/plan';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
@@ -15,7 +14,8 @@ interface NoticeRow {
   cliente_id: string;
   cliente: string;
   creado_en: string;
-  plan: MembershipPlan | null;
+  /** Nombre del plan pedido. */
+  plan: string | null;
   medio: RenewalChannel | null;
   acompanamiento_trainer: string | null;
   zona: Zone | null;
@@ -51,7 +51,7 @@ function toNotice(row: NoticeRow): Notice {
         to: row.medio === 'transferencia' ? undefined : `/caja?cliente=${row.cliente_id}`,
         title: row.medio === 'transferencia' ? `Dice que transfirió ${money.format(row.monto ?? 0)}` : 'Viene a pagar al gimnasio',
         detail: [
-          `Plan ${PLAN_LABELS[row.plan!].toLowerCase()}`,
+          `Plan ${row.plan}`,
           row.acompanamiento_trainer && slots && `personal trainer con ${row.acompanamiento_trainer} (${slots})`,
           row.medio === 'transferencia' && 'revisa el banco',
         ]

@@ -1,12 +1,26 @@
 /** Estado de la membresía según su último día vigente, contado en días de Chile. */
 
-export type MembershipPlan = 'mensual' | 'semestral' | 'anual';
+/** Plan del catálogo de venta (`planes_venta`), armado por el admin. */
+export interface SalePlan {
+  id: number;
+  nombre: string;
+  descripcion: string | null;
+  precio: number;
+  /** Duración: el plan vence `meses` después de su inicio. */
+  meses: number;
+  /** Al inscribirse con este plan, el primer mes lo acompaña su trainer sin costo. */
+  coach_primer_mes: boolean;
+  /** Lo que incluye, en orden. Es texto para el cliente: el sistema no lo controla. */
+  incluye: string[];
+  a_la_venta: boolean;
+}
 
-export const PLAN_LABELS: Record<MembershipPlan, string> = {
-  mensual: 'Mensual',
-  semestral: 'Semestral',
-  anual: 'Anual',
-};
+export const SALE_PLAN_SELECT = 'id, nombre, descripcion, precio, meses, coach_primer_mes, incluye, a_la_venta';
+
+/** «1 mes», «6 meses». */
+export function formatMonths(months: number): string {
+  return months === 1 ? '1 mes' : `${months} meses`;
+}
 
 /** Días de anticipación con que se avisa el vencimiento (además del día anterior). */
 export const RENEWAL_NOTICE_DAYS = 7;
@@ -37,8 +51,6 @@ export function membershipStatus(lastDay: string | null, today: string = todayIn
   return daysLeft <= RENEWAL_NOTICE_DAYS ? { kind: 'por-vencer', daysLeft } : { kind: 'vigente', daysLeft };
 }
 
-const PLAN_MONTHS: Record<MembershipPlan, number> = { mensual: 1, semestral: 6, anual: 12 };
-
 function isoDate(date: Date): string {
   return date.toISOString().slice(0, 10);
 }
@@ -49,12 +61,12 @@ export function lastRenewalNoticeDay(today: string = todayInChile()): string {
 }
 
 /**
- * Último día vigente de un plan que parte en `start` («AAAA-MM-DD»). Igual que `ultimo_dia` en la base
- * de datos: se suman los meses (si el día no existe en ese mes, queda el último del mes) y se resta un día.
+ * Último día vigente de algo que dura `months` desde `start` («AAAA-MM-DD»). Igual que `ultimo_dia` en la
+ * base de datos: se suman los meses (si el día no existe en ese mes, queda el último del mes) y se resta un día.
  */
-export function planLastDay(plan: MembershipPlan, start: string): string {
+export function planLastDay(months: number, start: string): string {
   const [year, month, day] = start.split('-').map(Number);
-  const target = new Date(Date.UTC(year, month - 1 + PLAN_MONTHS[plan], 1));
+  const target = new Date(Date.UTC(year, month - 1 + months, 1));
   const daysInTarget = new Date(Date.UTC(target.getUTCFullYear(), target.getUTCMonth() + 1, 0)).getUTCDate();
   target.setUTCDate(Math.min(day, daysInTarget));
   return isoDate(new Date(target.getTime() - DAY_MS));

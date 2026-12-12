@@ -101,31 +101,31 @@ $$;
  * Membresías consecutivas desde el alta, una por plan de la lista, con el precio vigente. Cada una con su
  * venta; las renovaciones se pagan dos días antes de que partan.
  */
-create function pg_temp.membresias(p_cliente uuid, p_alta date, p_planes public.plan_membresia[], p_formas public.forma_pago[]) returns void
+create function pg_temp.membresias(p_cliente uuid, p_alta date, p_planes text[], p_formas public.forma_pago[]) returns void
 language plpgsql
 as $$
 declare
   v_inicio date := p_alta;
   v_vence date;
   v_fecha timestamptz;
-  v_monto integer;
+  v_plan public.planes_venta;
   v_id bigint;
   i integer;
 begin
   for i in 1 .. array_length(p_planes, 1) loop
-    v_vence := public.ultimo_dia(p_planes[i], v_inicio);
+    select * into strict v_plan from public.planes_venta where nombre = p_planes[i];
+    v_vence := public.ultimo_dia(v_plan.meses, v_inicio);
     v_fecha := pg_temp.mediodia(case when i = 1 then v_inicio else v_inicio - 2 end);
-    v_monto := (select monto from public.precios_planes where plan = p_planes[i]);
-    insert into public.membresias (cliente_id, plan, inicio, vence, monto, forma_pago, registrado_por, registrado_en)
+    insert into public.membresias (cliente_id, plan_id, plan_nombre, meses, inicio, vence, monto, forma_pago, registrado_por, registrado_en)
     values (
-      p_cliente, p_planes[i], v_inicio, v_vence, v_monto, p_formas[i],
+      p_cliente, v_plan.id, v_plan.nombre, v_plan.meses, v_inicio, v_vence, v_plan.precio, p_formas[i],
       case when p_formas[i] = 'en_linea' then p_cliente else '30000000-0000-4000-8000-000000000001'::uuid end,
       v_fecha
     )
     returning id into v_id;
     perform pg_temp.venta(
-      p_cliente, 'plan', public.describir_periodo(public.nombre_plan(p_planes[i]), v_inicio, v_vence),
-      v_monto, p_formas[i], v_fecha, v_id, null, null, 1, null
+      p_cliente, 'plan', public.describir_periodo(public.nombre_plan(v_plan.nombre), v_inicio, v_vence),
+      v_plan.precio, p_formas[i], v_fecha, v_id, null, null, 1, null
     );
     v_inicio := v_vence + 1;
   end loop;
@@ -161,10 +161,7 @@ select pg_temp.trainer(n), (b ->> 0)::smallint, (b ->> 1)::smallint from trainer
 
 -- ---------------------------------------------------------------- Precios y cuenta
 
-insert into public.precios_planes (plan, monto, actualizado_por) values
-  ('mensual', 35000, '00000000-0000-4000-8000-000000000001'),
-  ('semestral', 180000, '00000000-0000-4000-8000-000000000001'),
-  ('anual', 320000, '00000000-0000-4000-8000-000000000001');
+-- Los planes de venta (Mensual a la venta; Semestral y Anual retirados) los crea la migración.
 insert into public.precio_acompanamiento (monto, actualizado_por) values (40000, '00000000-0000-4000-8000-000000000001');
 insert into public.datos_transferencia (banco, tipo_cuenta, numero_cuenta, titular, rut_titular, correo, actualizado_por)
 values ('Banco de Chile', 'Cuenta corriente', '00-123-45678-09', 'FitCore SpA', pg_temp.rut(76543210), 'pagos@fitcore.cl', '00000000-0000-4000-8000-000000000001');
@@ -178,29 +175,29 @@ values ('Banco de Chile', 'Cuenta corriente', '00-123-45678-09', 'FitCore SpA', 
 create temporary table alumnos (
   n integer, nombre text, rut_cuerpo integer, nacimiento date, telefono text, correo text,
   trainer integer, trainer_inicial integer, alta date,
-  planes public.plan_membresia[], formas public.forma_pago[]
+  planes text[], formas public.forma_pago[]
 );
 insert into alumnos values
   (1, 'Tomás Araya Pérez', 18234567, '1994-03-12', '+56911112222', 'tomas.araya@correo.cl', 1, null,
-     (public.hoy_chile() + 21 - interval '5 months')::date, '{mensual,mensual,mensual,mensual,mensual}', '{efectivo,debito,debito,transferencia,debito}'),
+     (public.hoy_chile() + 21 - interval '5 months')::date, '{Mensual,Mensual,Mensual,Mensual,Mensual}', '{efectivo,debito,debito,transferencia,debito}'),
   (2, 'Javiera Contreras Lagos', 19345678, '1997-08-02', '+56922223344', 'javiera.contreras@correo.cl', 1, null,
-     (public.hoy_chile() + 96 - interval '7 months')::date, '{mensual,semestral}', '{transferencia,credito}'),
+     (public.hoy_chile() + 96 - interval '7 months')::date, '{Mensual,Semestral}', '{transferencia,credito}'),
   (3, 'Benjamín Rojas Díaz', 17456789, '1990-11-21', '+56933334455', 'benjamin.rojas@correo.cl', 2, null,
-     (public.hoy_chile() + 201 - interval '12 months')::date, '{anual}', '{transferencia}'),
+     (public.hoy_chile() + 201 - interval '12 months')::date, '{Anual}', '{transferencia}'),
   (4, 'Catalina Muñoz Vera', 20567890, '2000-01-15', '+56944445566', 'catalina.munoz@correo.cl', 2, null,
-     (public.hoy_chile() + 4 - interval '3 months')::date, '{mensual,mensual,mensual}', '{efectivo,transferencia,transferencia}'),
+     (public.hoy_chile() + 4 - interval '3 months')::date, '{Mensual,Mensual,Mensual}', '{efectivo,transferencia,transferencia}'),
   (5, 'Sebastián Torres Silva', 16678901, '1986-06-30', '+56955556677', 'sebastian.torres@correo.cl', 3, 1,
-     (public.hoy_chile() - 11 - interval '7 months')::date, '{semestral,mensual}', '{debito,efectivo}'),
+     (public.hoy_chile() - 11 - interval '7 months')::date, '{Semestral,Mensual}', '{debito,efectivo}'),
   (6, 'Fernanda Castro Núñez', 19789012, '1996-04-09', '+56966667788', 'fernanda.castro@correo.cl', 3, null,
-     (public.hoy_chile() + 41 - interval '8 months')::date, '{mensual,mensual,semestral}', '{credito,credito,transferencia}'),
+     (public.hoy_chile() + 41 - interval '8 months')::date, '{Mensual,Mensual,Semestral}', '{credito,credito,transferencia}'),
   (7, 'Ignacio Morales Reyes', 18890123, '1993-12-05', '+56977778899', 'ignacio.morales@correo.cl', 4, null,
-     (public.hoy_chile() + 16 - interval '4 months')::date, '{mensual,mensual,mensual,mensual,mensual}', '{efectivo,debito,debito,efectivo,en_linea}'),
+     (public.hoy_chile() + 16 - interval '4 months')::date, '{Mensual,Mensual,Mensual,Mensual,Mensual}', '{efectivo,debito,debito,efectivo,en_linea}'),
   (8, 'Antonia Herrera Gómez', 21901234, '2003-09-18', '+56988889900', 'antonia.herrera@correo.cl', 4, null,
-     (public.hoy_chile() + 6 - interval '2 months')::date, '{mensual,mensual}', '{efectivo,efectivo}'),
+     (public.hoy_chile() + 6 - interval '2 months')::date, '{Mensual,Mensual}', '{efectivo,efectivo}'),
   (9, 'Martín Soto Fuentes', 17012345, '1989-02-27', '+56999990011', 'martin.soto@correo.cl', 5, null,
-     (public.hoy_chile() - 74 - interval '3 months')::date, '{mensual,mensual,mensual}', '{efectivo,efectivo,debito}'),
+     (public.hoy_chile() - 74 - interval '3 months')::date, '{Mensual,Mensual,Mensual}', '{efectivo,efectivo,debito}'),
   (10, 'Isidora Vargas Rojas', 20123456, '2001-07-11', '+56900001122', 'isidora.vargas@correo.cl', 5, null,
-     public.hoy_chile() - 10, '{mensual}', '{debito}');
+     public.hoy_chile() - 10, '{Mensual}', '{debito}');
 
 select pg_temp.usuario(pg_temp.alumno(n), lower(pg_temp.rut(rut_cuerpo)) || '@clientes.fitcore.invalid') from alumnos;
 insert into public.perfiles (id, rol, nombre, debe_cambiar_clave)
@@ -284,7 +281,7 @@ from alumnos;
 
 -- Primer mes de acompañamiento incluido con el alta.
 insert into public.acompanamientos (cliente_id, trainer_id, tipo, inicio, termino, registrado_en)
-select pg_temp.alumno(n), pg_temp.trainer(coalesce(trainer_inicial, trainer)), 'incluido', alta, public.ultimo_dia('mensual', alta), pg_temp.mediodia(alta)
+select pg_temp.alumno(n), pg_temp.trainer(coalesce(trainer_inicial, trainer)), 'incluido', alta, public.ultimo_dia(1, alta), pg_temp.mediodia(alta)
 from alumnos;
 
 -- ---------------------------------------------------------------- Acompañamiento pagado
@@ -308,15 +305,15 @@ begin
   for a in select p.*, al.trainer from acompanamientos_pagados p join alumnos al using (n) loop
     v_inicio := public.hoy_chile() + a.inicio;
     insert into public.acompanamientos (cliente_id, trainer_id, tipo, inicio, termino, monto, forma_pago, registrado_en)
-    values (pg_temp.alumno(a.n), pg_temp.trainer(a.trainer), 'pagado', v_inicio, public.ultimo_dia('mensual', v_inicio), 40000, a.forma,
+    values (pg_temp.alumno(a.n), pg_temp.trainer(a.trainer), 'pagado', v_inicio, public.ultimo_dia(1, v_inicio), 40000, a.forma,
             case when a.registrado = 0 then now() else pg_temp.mediodia(public.hoy_chile() + a.registrado) end)
     returning id into v_id;
     insert into public.bloques_acompanamiento (cliente_id, trainer_id, dia, hora, inicio, termino, acompanamiento_id)
-    select pg_temp.alumno(a.n), pg_temp.trainer(a.trainer), (b ->> 0)::smallint, (b ->> 1)::smallint, v_inicio, public.ultimo_dia('mensual', v_inicio), v_id
+    select pg_temp.alumno(a.n), pg_temp.trainer(a.trainer), (b ->> 0)::smallint, (b ->> 1)::smallint, v_inicio, public.ultimo_dia(1, v_inicio), v_id
     from jsonb_array_elements(a.bloques) b;
 
     v_descripcion := public.describir_periodo(
-      'Acompañamiento con ' || (select nombre from trainers where n = a.trainer), v_inicio, public.ultimo_dia('mensual', v_inicio)
+      'Acompañamiento con ' || (select nombre from trainers where n = a.trainer), v_inicio, public.ultimo_dia(1, v_inicio)
     );
     if a.forma = 'en_linea' then
       -- Ignacio lo pagó en línea junto con el plan: es parte de la misma venta.
@@ -338,25 +335,25 @@ end
 $$;
 
 -- Pago en línea de Ignacio: plan mensual más acompañamiento, confirmado por Flow.
-insert into public.pagos_en_linea (cliente_id, plan, monto, estado, token, orden_flow, creado_en, confirmado_en, membresia_id, acompanamiento_trainer, monto_acompanamiento)
-select pg_temp.alumno(7), 'mensual', 35000, 'pagado', 'demo-token-ignacio', 1000123, now() - interval '5 minutes', now(),
+insert into public.pagos_en_linea (cliente_id, plan_id, monto, estado, token, orden_flow, creado_en, confirmado_en, membresia_id, acompanamiento_trainer, monto_acompanamiento)
+select pg_temp.alumno(7), (select id from public.planes_venta where nombre = 'Mensual'), 35000, 'pagado', 'demo-token-ignacio', 1000123, now() - interval '5 minutes', now(),
   (select max(id) from public.membresias where cliente_id = pg_temp.alumno(7)), pg_temp.trainer(4), 40000;
 
 -- ---------------------------------------------------------------- Solicitudes desde la app
 
 -- Catalina avisó que transfirió para renovar su plan mensual.
-insert into public.solicitudes_renovacion (cliente_id, plan, medio, creada_en)
-values (pg_temp.alumno(4), 'mensual', 'transferencia', now() - interval '3 hours');
+insert into public.solicitudes_renovacion (cliente_id, plan_id, medio, creada_en)
+values (pg_temp.alumno(4), (select id from public.planes_venta where nombre = 'Mensual'), 'transferencia', now() - interval '3 hours');
 
 -- Antonia pagará en el gimnasio, con acompañamiento de Diego el jueves a las 19:00 (reservado 48 horas).
 with solicitud as (
-  insert into public.solicitudes_renovacion (cliente_id, plan, medio, creada_en, acompanamiento_trainer)
-  values (pg_temp.alumno(8), 'mensual', 'en_gimnasio', now() - interval '1 hour', pg_temp.trainer(4))
+  insert into public.solicitudes_renovacion (cliente_id, plan_id, medio, creada_en, acompanamiento_trainer)
+  values (pg_temp.alumno(8), (select id from public.planes_venta where nombre = 'Mensual'), 'en_gimnasio', now() - interval '1 hour', pg_temp.trainer(4))
   returning id
 )
 insert into public.bloques_acompanamiento (cliente_id, trainer_id, dia, hora, inicio, termino, solicitud_id, reservado_en)
 select pg_temp.alumno(8), pg_temp.trainer(4), 4, 19, public.inicio_acompanamiento(pg_temp.alumno(8)),
-  public.ultimo_dia('mensual', public.inicio_acompanamiento(pg_temp.alumno(8))), id, now() - interval '1 hour'
+  public.ultimo_dia(1, public.inicio_acompanamiento(pg_temp.alumno(8))), id, now() - interval '1 hour'
 from solicitud;
 
 -- ---------------------------------------------------------------- Evaluaciones
