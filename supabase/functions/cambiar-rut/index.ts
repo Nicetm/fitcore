@@ -1,5 +1,5 @@
 /**
- * Cambio de RUT: lo pide el propio cliente (app) o el personal a cargo (web).
+ * Cambio de RUT: lo pide el propio cliente (app), recepción o su trainer (web).
  * El RUT es el usuario de acceso, así que se cambian juntos el registro del cliente y el acceso.
  * Los permisos, el formato y que no esté repetido los valida `cambiar_rut` en la base de datos.
  */

@@ -308,7 +308,8 @@ export function ClientPage() {
                 canConfirmTransfers={isAdmin}
                 onChanged={reload}
               />
-              <ClientDataCard name={data.nombre} detail={data.detail} editable={isAdmin} onSaved={reload} />
+              {/* Datos personales: los corrige recepción (y el trainer en su vista). El admin lleva lo comercial y no los ve. */}
+              {profile.rol === 'recepcion' && <ClientDataCard name={data.nombre} detail={data.detail} editable onSaved={reload} />}
             </>
           )}
         </div>
