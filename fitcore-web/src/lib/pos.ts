@@ -5,9 +5,10 @@ import type { Weekday } from '@fitcore/shared/plan';
 import { supabase } from './supabase';
 import type { ClientRow, Product, Sale } from './types';
 
-/** Turno de caja abierto de quien atiende. */
+/** La caja abierta (hay un solo cajón): quién la abrió y el efectivo que debería haber. */
 export interface Shift {
   id: number;
+  abierto_por: string;
   abierto_en: string;
   fondo_inicial: number;
   efectivo_esperado: number;
@@ -61,7 +62,7 @@ export const SALE_SELECT =
   'id, cliente_id, canal, cajero, turno_id, total, boleta, creada_en, anulada_en, motivo_anulacion, venta_items(tipo, descripcion, cantidad, monto, descuento), venta_pagos(forma, monto, recibido, voucher)';
 
 export async function loadShift(): Promise<{ shift?: Shift; sales: Sale[]; movements: CashMovement[] }> {
-  const { data, error } = await supabase.rpc('mi_turno').maybeSingle<Shift>();
+  const { data, error } = await supabase.rpc('caja_abierta').maybeSingle<Shift>();
   if (error) throw error;
   if (!data) return { sales: [], movements: [] };
   const [sales, movements] = await Promise.all([
@@ -76,7 +77,7 @@ export async function loadShift(): Promise<{ shift?: Shift; sales: Sale[]; movem
 export async function loadCatalog(): Promise<{ clients: ClientRow[]; products: Product[]; transfer?: TransferAccount }> {
   const [clients, products, transfer] = await Promise.all([
     supabase.from('vista_clientes').select('*').eq('activo', true).order('nombre').returns<ClientRow[]>(),
-    supabase.from('productos').select('id, nombre, precio, stock, activo').eq('activo', true).order('nombre').returns<Product[]>(),
+    supabase.from('productos').select('id, nombre, codigo, precio, stock, activo').eq('activo', true).order('nombre').returns<Product[]>(),
     supabase.from('datos_transferencia').select('banco, tipo_cuenta, numero_cuenta, titular, rut_titular, correo').maybeSingle<TransferAccount>(),
   ]);
   const failed = clients.error ?? products.error ?? transfer.error;

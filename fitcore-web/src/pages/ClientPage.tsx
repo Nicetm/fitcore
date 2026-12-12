@@ -15,6 +15,7 @@ import { TemporaryPassword } from '../components/TemporaryPassword';
 import { TrainingHistory } from '../components/TrainingHistory';
 import { describeBlocks } from '../lib/companion';
 import { useNotices } from '../lib/notices';
+import { SALE_SELECT } from '../lib/pos';
 import { useProfile } from '../lib/session';
 import { errorMessage, invoke, supabase } from '../lib/supabase';
 import { useToast } from '../lib/toast';
@@ -28,6 +29,7 @@ import type {
   Membership,
   PlanSummary,
   RenewalRequest,
+  Sale,
   StaffMember,
   TrainingSession,
 } from '../lib/types';
@@ -48,6 +50,8 @@ interface ClientData {
   request?: RenewalRequest;
   /** Horarios de acompañamiento: los pagados y los reservados por la solicitud abierta. */
   blocks: CompanionBlock[];
+  /** Todo lo que ha pagado (planes, acompañamiento, productos). El trainer no las ve. */
+  sales: Sale[];
   /** Salud y entrenamiento: solo los carga el trainer (el admin lleva la parte comercial). */
   health?: HealthData;
 }
@@ -93,7 +97,7 @@ async function loadHealth(id: string): Promise<HealthData> {
 }
 
 async function loadClient(id: string, withHealth: boolean): Promise<ClientData> {
-  const [profile, detail, memberships, assignments, companionships, staff, request, blocks, health] = await Promise.all([
+  const [profile, detail, memberships, assignments, companionships, staff, request, blocks, sales, health] = await Promise.all([
     supabase.from('perfiles').select('nombre, activo').eq('id', id).single<{ nombre: string; activo: boolean }>(),
     supabase.from('clientes').select('id, rut, fecha_nacimiento, telefono, correo, consentimiento_en').eq('id', id).single<ClientDetail>(),
     supabase
@@ -121,9 +125,10 @@ async function loadClient(id: string, withHealth: boolean): Promise<ClientData> 
       .select('cliente_id, trainer_id, dia, hora, inicio, termino, acompanamiento_id, solicitud_id')
       .eq('cliente_id', id)
       .returns<CompanionBlock[]>(),
+    supabase.from('ventas').select(SALE_SELECT).eq('cliente_id', id).order('creada_en', { ascending: false }).returns<Sale[]>(),
     withHealth ? loadHealth(id) : undefined,
   ]);
-  const failed = [profile, detail, memberships, assignments, companionships, staff, request, blocks].find((result) => result.error);
+  const failed = [profile, detail, memberships, assignments, companionships, staff, request, blocks, sales].find((result) => result.error);
   if (failed?.error) throw failed.error;
   return {
     nombre: profile.data!.nombre,
@@ -135,6 +140,7 @@ async function loadClient(id: string, withHealth: boolean): Promise<ClientData> 
     staff: staff.data ?? [],
     request: request.data ?? undefined,
     blocks: blocks.data ?? [],
+    sales: sales.data ?? [],
     health,
   };
 }
@@ -305,7 +311,10 @@ export function ClientPage() {
                 request={data.request}
                 requestBlocks={requestBlocks}
                 staffName={staffName}
+                sales={data.sales}
                 canSell
+                canConfirmTransfers={isAdmin}
+                onChanged={reload}
               />
               <ClientDataCard name={data.nombre} detail={data.detail} editable={isAdmin} onSaved={reload} />
             </>
@@ -320,6 +329,8 @@ export function ClientPage() {
               request={data.request}
               requestBlocks={requestBlocks}
               staffName={staffName}
+              sales={data.sales}
+              onChanged={reload}
             />
           )}
 
@@ -346,16 +357,26 @@ export function ClientPage() {
 
           <article className="card">
             <h2>Acompañamiento personal</h2>
-            {companionship ? (
-              <dl className="details">
-                <Detail
-                  label={companionship.tipo === 'incluido' ? 'Incluido con el alta (1er mes)' : 'Pagado'}
-                  value={`${staffName(companionship.trainer_id)} · ${formatShortDate(companionship.inicio)} al ${formatShortDate(companionship.termino)}`}
-                />
-                {companionBlocks(companionship.id).length > 0 && <Detail label="Horarios en el gimnasio" value={describeBlocks(companionBlocks(companionship.id))} />}
-              </dl>
+            {companionship && companionship.termino >= todayInChile() ? (
+              <>
+                <p className="membership-current">
+                  <span className="badge ok">{companionship.inicio > todayInChile() ? 'Pagado, por empezar' : 'Vigente'}</span>
+                  <span>
+                    Con <strong>{staffName(companionship.trainer_id)}</strong> hasta el {formatShortDate(companionship.termino)}
+                    {companionship.tipo === 'incluido' && ' (incluido con el alta)'}
+                  </span>
+                </p>
+                {companionBlocks(companionship.id).length > 0 && (
+                  <dl className="details">
+                    <Detail label="Horarios en el gimnasio" value={describeBlocks(companionBlocks(companionship.id))} />
+                  </dl>
+                )}
+              </>
             ) : (
-              <p className="muted">Sin acompañamiento.</p>
+              <p className="muted">
+                Sin acompañamiento vigente
+                {companionship && ` · el último terminó el ${formatShortDate(companionship.termino)}`}.
+              </p>
             )}
             <History
               headers={['Período', 'Trainer', 'Pago']}
@@ -632,15 +653,34 @@ interface MembershipCardProps {
   /** Horarios que reservó la solicitud si pidió acompañamiento. */
   requestBlocks: CompanionBlock[];
   staffName: (id: string) => string;
+  /** Todo lo que ha pagado; vacío para el trainer, que no ve ventas. */
+  sales: Sale[];
   /** Admin o recepción: la renovación se cobra en la caja. */
   canSell?: boolean;
+  /** Admin: confirma las transferencias que el cliente avisó desde la app. */
+  canConfirmTransfers?: boolean;
+  onChanged: () => void;
 }
 
 /** Hasta cuándo puede entrenar y lo que ha pagado. Se cobra solo en la caja, así hay un único camino. */
-function MembershipCard({ clientId, memberships, request, requestBlocks, staffName, canSell = false }: MembershipCardProps) {
+function MembershipCard({ clientId, memberships, request, requestBlocks, staffName, sales, canSell = false, canConfirmTransfers = false, onChanged }: MembershipCardProps) {
   const [current] = memberships;
   const status = current && membershipStatus(current.vence);
   const sellLink = `/caja?cliente=${clientId}`;
+  const toast = useToast();
+  const [reviewing, setReviewing] = useState<'confirmar' | 'rechazar'>();
+
+  const reviewTransfer = async (action: 'confirmar' | 'rechazar') => {
+    setReviewing(action);
+    const { error } = await supabase.rpc(action === 'confirmar' ? 'confirmar_transferencia' : 'rechazar_transferencia', { p_cliente: clientId });
+    setReviewing(undefined);
+    if (error) {
+      toast.error(errorMessage(error));
+      return;
+    }
+    toast.success(action === 'confirmar' ? 'Transferencia confirmada: el plan quedó renovado.' : 'Aviso descartado y horarios liberados.');
+    onChanged();
+  };
 
   return (
     <article className="card">
@@ -657,16 +697,32 @@ function MembershipCard({ clientId, memberships, request, requestBlocks, staffNa
       {request && (
         <div className="notice notice-actions">
           <span>
-            <strong className="block">Avisó por la app que va a renovar ({formatShortDate(todayInChile(new Date(request.creada_en)))})</strong>
-            Plan {PLAN_LABELS[request.plan].toLowerCase()}, paga {request.medio === 'transferencia' ? 'por transferencia' : 'en el gimnasio'}
+            <strong className="block">
+              {request.medio === 'transferencia' ? 'Avisó por la app que transfirió' : 'Avisó por la app que viene a pagar'} (
+              {formatShortDate(todayInChile(new Date(request.creada_en)))})
+            </strong>
+            Plan {PLAN_LABELS[request.plan].toLowerCase()}
             {request.acompanamiento_trainer &&
-              ` + acompañamiento con ${staffName(request.acompanamiento_trainer)}${requestBlocks.length > 0 ? ` (${describeBlocks(requestBlocks)})` : ''}`}
-            .
+              ` + personal trainer con ${staffName(request.acompanamiento_trainer)}${requestBlocks.length > 0 ? ` (${describeBlocks(requestBlocks)})` : ''}`}
+            .{request.medio === 'transferencia' && ' Revisa que la plata haya llegado a la cuenta.'}
           </span>
-          {canSell && (
-            <Link to={sellLink} className="button">
-              Atender en la caja
-            </Link>
+          {request.medio === 'transferencia' && canConfirmTransfers ? (
+            <div className="actions">
+              <button type="button" className="button secondary" disabled={reviewing !== undefined} onClick={() => void reviewTransfer('rechazar')}>
+                No llegó
+              </button>
+              <button type="button" className="button with-icon" disabled={reviewing !== undefined} onClick={() => void reviewTransfer('confirmar')}>
+                <Icon name="check" />
+                {reviewing === 'confirmar' ? 'Confirmando…' : 'Llegó, confirmar'}
+              </button>
+            </div>
+          ) : (
+            request.medio === 'en_gimnasio' &&
+            canSell && (
+              <Link to={sellLink} className="button">
+                Atender en la caja
+              </Link>
+            )
           )}
         </div>
       )}
@@ -680,31 +736,39 @@ function MembershipCard({ clientId, memberships, request, requestBlocks, staffNa
               <strong>{formatLongDate(current.vence)}</strong>
             </span>
           </p>
-          <h3 className="table-title">Pagos</h3>
-          <table className="table compact history-table">
-            <thead>
-              <tr>
-                <th>Fecha de pago</th>
-                <th>Plan</th>
-                <th>Cubre</th>
-                <th>Forma de pago</th>
-                <th>Monto</th>
-              </tr>
-            </thead>
-            <tbody>
-              {memberships.map((membership) => (
-                <tr key={membership.id}>
-                  <td>{formatShortDate(todayInChile(new Date(membership.registrado_en)))}</td>
-                  <td>{PLAN_LABELS[membership.plan]}</td>
-                  <td>
-                    {formatShortDate(membership.inicio)} – {formatShortDate(membership.vence)}
-                  </td>
-                  <td>{membership.forma_pago ? PAYMENT_METHOD_LABELS[membership.forma_pago] : '—'}</td>
-                  <td>{money.format(membership.monto)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          {sales.length > 0 && (
+            <>
+              <h3 className="table-title">Pagos</h3>
+              <table className="table compact history-table">
+                <thead>
+                  <tr>
+                    <th>Fecha</th>
+                    <th>Qué pagó</th>
+                    <th>Forma de pago</th>
+                    <th>Total</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {sales.map((sale) => (
+                    <tr key={sale.id} className={sale.anulada_en ? 'is-cancelled' : undefined}>
+                      <td>{formatShortDate(todayInChile(new Date(sale.creada_en)))}</td>
+                      <td>
+                        {sale.venta_items.map((item, index) => (
+                          <span key={index} className="block">
+                            {item.cantidad > 1 ? `${item.cantidad} × ` : ''}
+                            {item.descripcion}
+                          </span>
+                        ))}
+                        {sale.anulada_en && <span className="block error">Anulada: {sale.motivo_anulacion}</span>}
+                      </td>
+                      <td>{sale.venta_pagos.map((payment) => PAYMENT_METHOD_LABELS[payment.forma]).join(' + ')}</td>
+                      <td>{money.format(sale.total)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </>
+          )}
         </>
       ) : (
         <p className="muted">Sin membresía registrada.</p>

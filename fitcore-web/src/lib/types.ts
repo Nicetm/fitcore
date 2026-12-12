@@ -18,6 +18,8 @@ export type SaleItemKind = 'plan' | 'acompanamiento' | 'producto';
 export interface Product {
   id: number;
   nombre: string;
+  /** Código de barras, para venderlo con el lector. */
+  codigo: string | null;
   precio: number;
   stock: number | null;
   activo: boolean;

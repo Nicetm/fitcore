@@ -1,9 +1,10 @@
--- Punto de venta del gimnasio. Recepción (o el admin) atiende el mesón con su turno de caja abierto:
--- busca al cliente, arma la venta (renovar plan, acompañamiento con horario, productos o pase diario),
--- recibe uno o varios pagos (efectivo con vuelto, débito o crédito con voucher, transferencia) y anota la
--- boleta. Cada turno se abre con un fondo y se cierra con arqueo: efectivo esperado contra contado.
--- Toda entrada de dinero queda como venta, también el alta de un cliente y los pagos en línea, así los
--- ingresos y el cuadre salen de una sola fuente. Solo el admin anula ventas, con motivo.
+-- Punto de venta del gimnasio. Hay una sola caja (un cajón de efectivo): quien la abre deja el fondo
+-- inicial, y mientras está abierta recepción o el admin venden en ella: renovar plan, acompañamiento con
+-- horario, productos o pase diario, con efectivo (vuelto), débito o crédito (voucher) o transferencia.
+-- Al cerrarla se cuenta el efectivo y se compara con el esperado.
+-- Las transferencias que el cliente avisa desde la app no pasan por la caja: el admin las confirma al
+-- verlas en el banco. Toda entrada de dinero queda como venta (también el alta y el pago en línea), así
+-- los ingresos y el cuadre salen de una sola fuente. Solo el admin anula ventas, con motivo.
 -- Reemplaza `renovar_membresia` y `corregir_membresia`: un error se corrige anulando y vendiendo de nuevo.
 
 -- ---------------------------------------------------------------- Roles
@@ -74,10 +75,14 @@ create type public.canal_venta as enum ('caja', 'en_linea');
 create type public.item_venta as enum ('plan', 'acompanamiento', 'producto');
 create type public.movimiento_caja as enum ('ingreso', 'retiro');
 
-/** Productos que se venden en el mesón (agua, suplementos, pase diario…). `stock` nulo: no se controla. */
+/**
+ * Productos que se venden en el mesón (pase diario, agua, suplementos…). `codigo`: el del código de
+ * barras, para venderlo con el lector. `stock` nulo: no se controla.
+ */
 create table public.productos (
   id bigint generated always as identity primary key,
   nombre text not null unique check (length(btrim(nombre)) > 0),
+  codigo text unique check (codigo is null or length(btrim(codigo)) > 0),
   precio integer not null check (precio > 0),
   stock integer check (stock >= 0),
   activo boolean not null default true,
@@ -85,27 +90,34 @@ create table public.productos (
   actualizado_en timestamptz not null default now()
 );
 
-/** Turno de caja de una persona: se abre con un fondo en efectivo y se cierra contando la caja. */
+/** Turno de la caja: se abre con un fondo en efectivo y se cierra contando el cajón. Uno abierto a la vez. */
 create table public.turnos_caja (
   id bigint generated always as identity primary key,
-  cajero uuid not null references public.perfiles (id),
+  abierto_por uuid not null references public.perfiles (id),
   abierto_en timestamptz not null default now(),
   fondo_inicial integer not null check (fondo_inicial >= 0),
+  cerrado_por uuid references public.perfiles (id),
   cerrado_en timestamptz,
   efectivo_esperado integer,
   efectivo_contado integer check (efectivo_contado >= 0),
   notas text,
-  check ((cerrado_en is null) = (efectivo_contado is null) and (cerrado_en is null) = (efectivo_esperado is null))
+  check (
+    (cerrado_en is null) = (efectivo_contado is null)
+    and (cerrado_en is null) = (efectivo_esperado is null)
+    and (cerrado_en is null) = (cerrado_por is null)
+  )
 );
-create unique index turno_abierto on public.turnos_caja (cajero) where cerrado_en is null;
+-- Hay un solo cajón: solo un turno abierto.
+create unique index turno_abierto on public.turnos_caja ((true)) where cerrado_en is null;
 
-/** Dinero que entra o sale de la caja sin ser venta (cambio, compra de insumos, retiro). */
+/** Dinero que entra o sale del cajón sin ser venta (cambio, compra de insumos, retiro). */
 create table public.movimientos_caja (
   id bigint generated always as identity primary key,
   turno_id bigint not null references public.turnos_caja (id),
   tipo public.movimiento_caja not null,
   monto integer not null check (monto > 0),
   motivo text not null check (length(btrim(motivo)) > 0),
+  creado_por uuid not null references public.perfiles (id),
   creado_en timestamptz not null default now()
 );
 
@@ -114,10 +126,11 @@ create table public.ventas (
   -- Sin cliente: venta de productos o pase diario a alguien que no es socio.
   cliente_id uuid references public.clientes (id) on delete set null,
   canal public.canal_venta not null,
+  -- Quién la registró (en línea: nadie). Sin turno: transferencia confirmada por el admin o alta sin caja abierta.
   cajero uuid references public.perfiles (id),
   turno_id bigint references public.turnos_caja (id),
   total integer not null check (total >= 0),
-  -- Número de la boleta electrónica (efectivo y transferencia; con tarjeta el voucher vale como boleta).
+  -- Número de la boleta electrónica, si se emitió aparte (con tarjeta el voucher vale como boleta).
   boleta text,
   creada_en timestamptz not null default now(),
   anulada_en timestamptz,
@@ -169,20 +182,32 @@ alter table public.ventas enable row level security;
 alter table public.venta_items enable row level security;
 alter table public.venta_pagos enable row level security;
 
-/** El admin ve todas las ventas; recepción, las suyas; el cliente, sus compras. */
+/** Turno abierto de la caja, o nulo si está cerrada. */
+create function public.turno_abierto() returns bigint
+language sql stable security definer set search_path = ''
+as $$ select id from public.turnos_caja where cerrado_en is null $$;
+
+/**
+ * El admin ve todas las ventas. Recepción, las del turno abierto (comparten el cajón) y las compras de
+ * los clientes, para atenderlos. El cliente, sus compras.
+ */
 create function public.puede_ver_venta(p_venta bigint) returns boolean
 language sql stable security definer set search_path = ''
 as $$
   select exists (
     select 1 from public.ventas v
-    where v.id = p_venta and (public.es_admin() or v.cajero = auth.uid() or v.cliente_id = auth.uid())
+    where v.id = p_venta and (
+      public.es_admin() or v.cajero = auth.uid() or v.cliente_id = auth.uid()
+      or (public.es_caja() and (v.turno_id = public.turno_abierto() or v.cliente_id is not null))
+    )
   )
 $$;
 
 create policy "productos visibles para la caja" on public.productos for select to authenticated using (public.es_caja());
-create policy "turnos visibles" on public.turnos_caja for select to authenticated using (public.es_admin() or cajero = auth.uid());
+create policy "turnos visibles" on public.turnos_caja for select to authenticated
+  using (public.es_admin() or (public.es_caja() and cerrado_en is null));
 create policy "movimientos visibles" on public.movimientos_caja for select to authenticated
-  using (exists (select 1 from public.turnos_caja t where t.id = turno_id and (public.es_admin() or t.cajero = auth.uid())));
+  using (public.es_admin() or (public.es_caja() and turno_id = public.turno_abierto()));
 create policy "ventas visibles" on public.ventas for select to authenticated using (public.puede_ver_venta(id));
 create policy "ítems visibles" on public.venta_items for select to authenticated using (public.puede_ver_venta(venta_id));
 create policy "pagos de venta visibles" on public.venta_pagos for select to authenticated using (public.puede_ver_venta(venta_id));
@@ -276,10 +301,19 @@ begin
 end
 $$;
 
-/** «Plan mensual (17 dic 2026 – 16 ene 2027)». */
+/** «17 dic 2026», el mismo formato de fecha que la web. */
+create function public.fecha_corta(p_fecha date) returns text
+language sql immutable set search_path = ''
+as $$
+  select extract(day from p_fecha)::integer || ' '
+    || (array['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sept', 'oct', 'nov', 'dic'])[extract(month from p_fecha)::integer]
+    || ' ' || extract(year from p_fecha)::integer
+$$;
+
+/** «Plan mensual · 17 dic 2026 – 16 ene 2027». */
 create function public.describir_periodo(p_titulo text, p_inicio date, p_termino date) returns text
 language sql immutable set search_path = ''
-as $$ select p_titulo || ' (' || to_char(p_inicio, 'DD-MM-YYYY') || ' – ' || to_char(p_termino, 'DD-MM-YYYY') || ')' $$;
+as $$ select p_titulo || ' · ' || public.fecha_corta(p_inicio) || ' – ' || public.fecha_corta(p_termino) $$;
 
 /** «Plan mensual», para la descripción de los ítems. */
 create function public.nombre_plan(p_plan public.plan_membresia) returns text
@@ -339,11 +373,7 @@ $$;
 
 -- ---------------------------------------------------------------- Turno de caja
 
-create function public.mi_turno_abierto() returns bigint
-language sql stable security definer set search_path = ''
-as $$ select id from public.turnos_caja where cajero = auth.uid() and cerrado_en is null $$;
-
-/** Efectivo que debería haber en la caja del turno: fondo + ventas en efectivo + ingresos − retiros. */
+/** Efectivo que debería haber en el cajón: fondo + ventas en efectivo + ingresos − retiros. */
 create function public.efectivo_esperado(p_turno bigint) returns integer
 language sql stable security definer set search_path = ''
 as $$
@@ -356,13 +386,20 @@ as $$
   from public.turnos_caja t where t.id = p_turno
 $$;
 
-/** Turno abierto de quien consulta, con el efectivo que debería haber en la caja. Sin filas si no tiene. */
-create function public.mi_turno()
-returns table (id bigint, abierto_en timestamptz, fondo_inicial integer, efectivo_esperado integer)
-language sql stable security definer set search_path = ''
+/** La caja abierta, con quién la abrió y el efectivo que debería haber. Sin filas si está cerrada. */
+create function public.caja_abierta()
+returns table (id bigint, abierto_por text, abierto_en timestamptz, fondo_inicial integer, efectivo_esperado integer)
+language plpgsql stable security definer set search_path = ''
 as $$
-  select t.id, t.abierto_en, t.fondo_inicial, public.efectivo_esperado(t.id)
-  from public.turnos_caja t where t.cajero = auth.uid() and t.cerrado_en is null
+begin
+  if not public.es_caja() then
+    raise exception 'Solo recepción o el administrador atienden la caja' using errcode = '42501';
+  end if;
+  return query
+  select t.id, p.nombre, t.abierto_en, t.fondo_inicial, public.efectivo_esperado(t.id)
+  from public.turnos_caja t join public.perfiles p on p.id = t.abierto_por
+  where t.cerrado_en is null;
+end
 $$;
 
 create function public.abrir_turno(p_fondo integer) returns bigint
@@ -374,13 +411,13 @@ begin
   if not public.es_caja() then
     raise exception 'Solo recepción o el administrador atienden la caja' using errcode = '42501';
   end if;
-  if public.mi_turno_abierto() is not null then
-    raise exception 'Ya tienes un turno de caja abierto' using errcode = '22023';
+  if public.turno_abierto() is not null then
+    raise exception 'La caja ya está abierta' using errcode = '22023';
   end if;
   if p_fondo is null or p_fondo < 0 then
-    raise exception 'Fondo inicial inválido' using errcode = '22023';
+    raise exception 'Efectivo inicial inválido' using errcode = '22023';
   end if;
-  insert into public.turnos_caja (cajero, fondo_inicial) values (auth.uid(), p_fondo) returning id into v_turno;
+  insert into public.turnos_caja (abierto_por, fondo_inicial) values (auth.uid(), p_fondo) returning id into v_turno;
   return v_turno;
 end
 $$;
@@ -389,10 +426,13 @@ create function public.registrar_movimiento_caja(p_tipo public.movimiento_caja, 
 language plpgsql security definer set search_path = ''
 as $$
 declare
-  v_turno bigint := public.mi_turno_abierto();
+  v_turno bigint := public.turno_abierto();
 begin
+  if not public.es_caja() then
+    raise exception 'Solo recepción o el administrador atienden la caja' using errcode = '42501';
+  end if;
   if v_turno is null then
-    raise exception 'Abre tu turno de caja primero' using errcode = '22023';
+    raise exception 'Abre la caja primero' using errcode = '22023';
   end if;
   if p_monto is null or p_monto <= 0 then
     raise exception 'Monto inválido' using errcode = '22023';
@@ -403,20 +443,23 @@ begin
   if p_tipo = 'retiro' and p_monto > public.efectivo_esperado(v_turno) then
     raise exception 'No hay tanto efectivo en la caja' using errcode = '22023';
   end if;
-  insert into public.movimientos_caja (turno_id, tipo, monto, motivo) values (v_turno, p_tipo, p_monto, btrim(p_motivo));
+  insert into public.movimientos_caja (turno_id, tipo, monto, motivo, creado_por) values (v_turno, p_tipo, p_monto, btrim(p_motivo), auth.uid());
 end
 $$;
 
-/** Cierra el turno con el efectivo contado. Devuelve la diferencia (contado − esperado). */
+/** Cierra la caja con el efectivo contado. Devuelve la diferencia (contado − esperado). */
 create function public.cerrar_turno(p_contado integer, p_notas text) returns integer
 language plpgsql security definer set search_path = ''
 as $$
 declare
-  v_turno bigint := public.mi_turno_abierto();
+  v_turno bigint := public.turno_abierto();
   v_esperado integer;
 begin
+  if not public.es_caja() then
+    raise exception 'Solo recepción o el administrador atienden la caja' using errcode = '42501';
+  end if;
   if v_turno is null then
-    raise exception 'No tienes un turno de caja abierto' using errcode = '22023';
+    raise exception 'La caja no está abierta' using errcode = '22023';
   end if;
   if p_contado is null or p_contado < 0 then
     raise exception 'Ingresa el efectivo contado' using errcode = '22023';
@@ -426,7 +469,7 @@ begin
     raise exception 'La caja no cuadra: explica la diferencia en las notas' using errcode = '22023';
   end if;
   update public.turnos_caja
-  set cerrado_en = now(), efectivo_esperado = v_esperado, efectivo_contado = p_contado, notas = nullif(btrim(p_notas), '')
+  set cerrado_en = now(), cerrado_por = auth.uid(), efectivo_esperado = v_esperado, efectivo_contado = p_contado, notas = nullif(btrim(p_notas), '')
   where id = v_turno;
   return p_contado - v_esperado;
 end
@@ -435,7 +478,8 @@ $$;
 -- ---------------------------------------------------------------- Venta
 
 /**
- * Venta en el mesón, en una transacción. Requiere el turno abierto de quien cobra.
+ * Registra una venta en una transacción. Uso interno de `registrar_venta` (caja) y
+ * `confirmar_transferencia` (admin, sin caja).
  * `p_items`: [{ tipo: 'plan', plan, descuento? }
  *            | { tipo: 'acompanamiento', trainer, bloques: [{ dia, hora }], descuento? }
  *            | { tipo: 'producto', producto, cantidad, descuento? }]
@@ -444,12 +488,12 @@ $$;
  * que el cliente haya dejado en la app y libera los horarios que hubiera reservado.
  * Devuelve la venta y, si renovó, hasta cuándo puede entrenar.
  */
-create function public.registrar_venta(p_cliente uuid, p_items jsonb, p_pagos jsonb, p_boleta text)
+create function public.crear_venta(p_cliente uuid, p_items jsonb, p_pagos jsonb, p_boleta text, p_turno bigint)
 returns table (venta bigint, vence date)
 language plpgsql security definer set search_path = ''
 as $$
 declare
-  v_turno bigint := public.mi_turno_abierto();
+  v_turno bigint := p_turno;
   v_venta bigint;
   v_total integer := 0;
   v_pagado integer;
@@ -466,14 +510,7 @@ declare
   v_id bigint;
   v_formas public.forma_pago[];
   v_forma public.forma_pago;
-  v_requiere_boleta boolean;
 begin
-  if not public.es_caja() then
-    raise exception 'Solo recepción o el administrador registran ventas' using errcode = '42501';
-  end if;
-  if v_turno is null then
-    raise exception 'Abre tu turno de caja antes de vender' using errcode = '22023';
-  end if;
   if jsonb_typeof(p_items) is distinct from 'array' or jsonb_array_length(p_items) = 0 then
     raise exception 'La venta no tiene nada' using errcode = '22023';
   end if;
@@ -494,9 +531,8 @@ begin
   if 'en_linea' = any (v_formas) then
     raise exception 'Los pagos en línea se registran solos al confirmarse' using errcode = '22023';
   end if;
-  v_requiere_boleta := 'efectivo' = any (v_formas) or 'transferencia' = any (v_formas);
-  if v_requiere_boleta and coalesce(btrim(p_boleta), '') = '' then
-    raise exception 'Ingresa el número de boleta (obligatoria en efectivo y transferencia)' using errcode = '22023';
+  if 'efectivo' = any (v_formas) and v_turno is null then
+    raise exception 'El efectivo entra a la caja: ábrela primero' using errcode = '22023';
   end if;
 
   insert into public.ventas (cliente_id, canal, cajero, turno_id, total, boleta)
@@ -610,6 +646,99 @@ begin
 end
 $$;
 
+/** Venta en el mesón (recepción o admin), en la caja abierta. */
+create function public.registrar_venta(p_cliente uuid, p_items jsonb, p_pagos jsonb, p_boleta text)
+returns table (venta bigint, vence date)
+language plpgsql security definer set search_path = ''
+as $$
+declare
+  v_turno bigint := public.turno_abierto();
+begin
+  if not public.es_caja() then
+    raise exception 'Solo recepción o el administrador registran ventas' using errcode = '42501';
+  end if;
+  if v_turno is null then
+    raise exception 'Abre la caja antes de vender' using errcode = '22023';
+  end if;
+  return query select * from public.crear_venta(p_cliente, p_items, p_pagos, p_boleta, v_turno);
+end
+$$;
+
+/**
+ * Lo que pidió el cliente desde la app, como ítems de venta: el plan y, si sus horarios siguen
+ * reservados, el acompañamiento. Uso interno.
+ */
+create function public.items_de_solicitud(p_solicitud public.solicitudes_renovacion) returns jsonb
+language sql stable security definer set search_path = ''
+as $$
+  select jsonb_build_array(jsonb_build_object('tipo', 'plan', 'plan', p_solicitud.plan))
+    || coalesce((
+      select jsonb_build_array(jsonb_build_object(
+        'tipo', 'acompanamiento', 'trainer', p_solicitud.acompanamiento_trainer,
+        'bloques', jsonb_agg(jsonb_build_object('dia', b.dia, 'hora', b.hora))
+      ))
+      from public.bloques_acompanamiento b
+      where b.solicitud_id = p_solicitud.id and not public.reserva_vencida(b)
+      having count(*) > 0
+    ), '[]')
+$$;
+
+/** Total de lo que pidió desde la app, con los precios vigentes. */
+create function public.monto_solicitud(p_solicitud public.solicitudes_renovacion) returns integer
+language sql stable security definer set search_path = ''
+as $$
+  select (select monto from public.precios_planes where plan = p_solicitud.plan)
+    + case when exists (
+        select 1 from public.bloques_acompanamiento b where b.solicitud_id = p_solicitud.id and not public.reserva_vencida(b)
+      ) then (select monto from public.precio_acompanamiento) else 0 end
+$$;
+
+/**
+ * El cliente avisó desde la app que transfirió. El admin revisa el banco y, si llegó, lo confirma:
+ * queda como venta pagada por transferencia (sin caja: no entra al cajón). Devuelve hasta cuándo
+ * puede entrenar.
+ */
+create function public.confirmar_transferencia(p_cliente uuid) returns date
+language plpgsql security definer set search_path = ''
+as $$
+declare
+  v_solicitud public.solicitudes_renovacion;
+  v_vence date;
+begin
+  if not public.es_admin() then
+    raise exception 'Solo el administrador confirma transferencias' using errcode = '42501';
+  end if;
+  select * into v_solicitud from public.solicitudes_renovacion
+  where cliente_id = p_cliente and atendida_en is null and medio = 'transferencia' for update;
+  if not found then
+    raise exception 'No hay una transferencia por confirmar' using errcode = '22023';
+  end if;
+  select c.vence into v_vence from public.crear_venta(
+    p_cliente, public.items_de_solicitud(v_solicitud),
+    jsonb_build_array(jsonb_build_object('forma', 'transferencia', 'monto', public.monto_solicitud(v_solicitud))),
+    null, null
+  ) c;
+  return v_vence;
+end
+$$;
+
+/** La transferencia no llegó: se descarta el aviso y se liberan los horarios que había reservado. */
+create function public.rechazar_transferencia(p_cliente uuid) returns void
+language plpgsql security definer set search_path = ''
+as $$
+begin
+  if not public.es_admin() then
+    raise exception 'Solo el administrador revisa transferencias' using errcode = '42501';
+  end if;
+  delete from public.bloques_acompanamiento
+  where solicitud_id in (select id from public.solicitudes_renovacion where cliente_id = p_cliente and atendida_en is null);
+  delete from public.solicitudes_renovacion where cliente_id = p_cliente and atendida_en is null and medio = 'transferencia';
+  if not found then
+    raise exception 'No hay una transferencia por revisar' using errcode = '22023';
+  end if;
+end
+$$;
+
 /**
  * El admin anula una venta en el mesón (error al registrar o devolución), con motivo. Deshace lo que
  * entregó: quita la membresía y el acompañamiento (si siguen siendo los últimos del cliente) y repone el
@@ -669,11 +798,12 @@ $$;
 
 -- ---------------------------------------------------------------- Catálogo (admin)
 
-create function public.guardar_producto(p_producto bigint, p_nombre text, p_precio integer, p_stock integer, p_activo boolean) returns bigint
+create function public.guardar_producto(p_producto bigint, p_nombre text, p_codigo text, p_precio integer, p_stock integer, p_activo boolean) returns bigint
 language plpgsql security definer set search_path = ''
 as $$
 declare
   v_id bigint;
+  v_codigo text := nullif(btrim(p_codigo), '');
 begin
   if not public.es_admin() then
     raise exception 'Solo el administrador edita los productos' using errcode = '42501';
@@ -687,13 +817,17 @@ begin
   if p_stock < 0 then
     raise exception 'Stock inválido' using errcode = '22023';
   end if;
+  if v_codigo is not null and exists (select 1 from public.productos where codigo = v_codigo and id is distinct from p_producto) then
+    raise exception 'Ese código de barras ya lo tiene otro producto' using errcode = '22023';
+  end if;
   if p_producto is null then
-    insert into public.productos (nombre, precio, stock, activo, actualizado_por)
-    values (btrim(p_nombre), p_precio, p_stock, coalesce(p_activo, true), auth.uid())
+    insert into public.productos (nombre, codigo, precio, stock, activo, actualizado_por)
+    values (btrim(p_nombre), v_codigo, p_precio, p_stock, coalesce(p_activo, true), auth.uid())
     returning id into v_id;
   else
     update public.productos
-    set nombre = btrim(p_nombre), precio = p_precio, stock = p_stock, activo = coalesce(p_activo, true), actualizado_por = auth.uid(), actualizado_en = now()
+    set nombre = btrim(p_nombre), codigo = v_codigo, precio = p_precio, stock = p_stock, activo = coalesce(p_activo, true),
+        actualizado_por = auth.uid(), actualizado_en = now()
     where id = p_producto
     returning id into v_id;
     if v_id is null then
@@ -782,7 +916,7 @@ begin
 end
 $$;
 
-/** Alta de un cliente: igual que antes, y el primer pago queda como venta del turno abierto de quien lo registra. */
+/** Alta de un cliente: igual que antes, y el primer pago queda como venta de la caja abierta. */
 create or replace function public.registrar_cliente(
   p_id uuid,
   p_creado_por uuid,
@@ -838,7 +972,7 @@ begin
   values (p_id, p_trainer, 'incluido', hoy, public.ultimo_dia('mensual', hoy));
 
   insert into public.ventas (cliente_id, canal, cajero, turno_id, total)
-  values (p_id, 'caja', p_creado_por, (select id from public.turnos_caja where cajero = p_creado_por and cerrado_en is null), p_monto)
+  values (p_id, 'caja', p_creado_por, public.turno_abierto(), p_monto)
   returning id into v_venta;
   insert into public.venta_items (venta_id, tipo, descripcion, precio_unitario, monto, membresia_id)
   values (v_venta, 'plan', public.describir_periodo(public.nombre_plan(p_plan), p_inicio, v_vence), p_monto, p_monto, v_membresia);
@@ -848,9 +982,14 @@ begin
 end
 $$;
 
--- ---------------------------------------------------------------- Avisos: recepción también atiende renovaciones
+-- ---------------------------------------------------------------- Avisos
 
-create or replace function public.mis_avisos()
+/**
+ * Como antes, con el monto de lo que pidió. Quien viene a pagar lo atiende la caja (recepción o admin);
+ * las transferencias las confirma solo el admin.
+ */
+drop function public.mis_avisos();
+create function public.mis_avisos()
 returns table (
   tipo text,
   cliente_id uuid,
@@ -861,7 +1000,8 @@ returns table (
   acompanamiento_trainer text,
   zona text,
   bloques jsonb,
-  ver_ficha boolean
+  ver_ficha boolean,
+  monto integer
 )
 language sql stable security definer set search_path = ''
 as $$
@@ -871,15 +1011,16 @@ as $$
         select jsonb_agg(jsonb_build_object('dia', b.dia, 'hora', b.hora) order by b.dia, b.hora)
         from public.bloques_acompanamiento b where b.solicitud_id = s.id and not public.reserva_vencida(b)
       ), '[]'),
-      true
+      true,
+      public.monto_solicitud(s)
     from public.solicitudes_renovacion s
     join public.perfiles p on p.id = s.cliente_id
     left join public.perfiles t on t.id = s.acompanamiento_trainer
-    where s.atendida_en is null and public.es_caja()
+    where s.atendida_en is null and (public.es_admin() or (s.medio = 'en_gimnasio' and public.es_caja()))
 
     union all
 
-    select 'zona', a.cliente_id, p.nombre, a.creado_en, null, null, null, a.zona, '[]'::jsonb, true
+    select 'zona', a.cliente_id, p.nombre, a.creado_en, null, null, null, a.zona, '[]'::jsonb, true, null::integer
     from public.avisos_zona a
     join public.perfiles p on p.id = a.cliente_id
     where a.estado = 'pendiente' and public.es_trainer_de(a.cliente_id)
@@ -888,7 +1029,8 @@ as $$
 
     select 'acompanamiento', b.cliente_id, p.nombre, min(b.reservado_en), null, null, null, null,
       jsonb_agg(jsonb_build_object('dia', b.dia, 'hora', b.hora) order by b.dia, b.hora),
-      public.es_trainer_de(b.cliente_id)
+      public.es_trainer_de(b.cliente_id),
+      null::integer
     from public.bloques_acompanamiento b
     join public.perfiles p on p.id = b.cliente_id
     where b.trainer_id = auth.uid() and b.solicitud_id is not null and not public.reserva_vencida(b)
@@ -907,16 +1049,17 @@ drop function public.corregir_membresia(bigint, public.plan_membresia, date, int
 
 revoke execute on function
   public.cambiar_trainer_vigente, public.insertar_bloques, public.agregar_acompanamiento, public.horarios_para,
-  public.describir_periodo, public.nombre_plan, public.efectivo_esperado
+  public.fecha_corta, public.describir_periodo, public.nombre_plan, public.efectivo_esperado, public.crear_venta,
+  public.items_de_solicitud, public.monto_solicitud
   from public, anon, authenticated;
 
 revoke execute on function
-  public.es_caja, public.puede_ver_venta, public.horarios_acompanamiento_de, public.mi_turno_abierto, public.mi_turno,
+  public.es_caja, public.turno_abierto, public.puede_ver_venta, public.horarios_acompanamiento_de, public.caja_abierta,
   public.abrir_turno, public.registrar_movimiento_caja, public.cerrar_turno, public.registrar_venta, public.anular_venta,
-  public.guardar_producto
+  public.confirmar_transferencia, public.rechazar_transferencia, public.guardar_producto, public.mis_avisos
   from public, anon;
 grant execute on function
-  public.es_caja, public.puede_ver_venta, public.horarios_acompanamiento_de, public.mi_turno_abierto, public.mi_turno,
+  public.es_caja, public.turno_abierto, public.puede_ver_venta, public.horarios_acompanamiento_de, public.caja_abierta,
   public.abrir_turno, public.registrar_movimiento_caja, public.cerrar_turno, public.registrar_venta, public.anular_venta,
-  public.guardar_producto
+  public.confirmar_transferencia, public.rechazar_transferencia, public.guardar_producto, public.mis_avisos
   to authenticated;

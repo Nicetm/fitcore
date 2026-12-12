@@ -1,4 +1,4 @@
-import { money, PAYMENT_METHOD_LABELS, type PaymentMethod } from '@fitcore/shared/payments';
+import { MANUAL_PAYMENT_METHODS, money, PAYMENT_METHOD_LABELS, type PaymentMethod } from '@fitcore/shared/payments';
 import { useState, type FormEvent } from 'react';
 import type { CashMovement, Shift } from '../lib/pos';
 import { errorMessage, supabase } from '../lib/supabase';
@@ -30,8 +30,8 @@ export function OpenShiftCard({ onOpened }: { onOpened: () => void }) {
 
   return (
     <form className="card form-card open-shift" onSubmit={(event) => void submit(event)}>
-      <h2>Abrir caja</h2>
-      <p className="muted">Para vender, abre tu turno. Cuenta el efectivo que hay en el cajón para dar vuelto.</p>
+      <h2>La caja está cerrada</h2>
+      <p className="muted">Cuenta el efectivo que hay en el cajón para dar vuelto y ábrela. Queda abierta para todos los que atienden hasta que alguien la cierre.</p>
       <label className="field">
         <span>Efectivo inicial (CLP)</span>
         <input type="number" min={0} step={1} value={fondo} onChange={(event) => setFondo(event.target.value)} required autoFocus />
@@ -46,62 +46,43 @@ export function OpenShiftCard({ onOpened }: { onOpened: () => void }) {
   );
 }
 
-interface ShiftPanelProps {
+interface ShiftBarProps {
   shift: Shift;
   sales: Sale[];
   movements: CashMovement[];
   onChanged: () => void;
 }
 
-/** Resumen del turno abierto: lo vendido por forma de pago, el efectivo esperado y el cierre con arqueo. */
-export function ShiftPanel({ shift, sales, movements, onChanged }: ShiftPanelProps) {
-  const [dialog, setDialog] = useState<'movimiento' | 'cierre'>();
+/** Barra de la caja abierta: quién la abrió, cuánto se lleva vendido y cuánto efectivo debe haber. */
+export function ShiftBar({ shift, sales, movements, onChanged }: ShiftBarProps) {
+  const [dialog, setDialog] = useState<'movimiento' | 'cierre' | 'detalle'>();
   const valid = sales.filter((sale) => sale.anulada_en === null);
-  const byMethod = new Map<PaymentMethod, number>();
-  for (const payment of valid.flatMap((sale) => sale.venta_pagos)) byMethod.set(payment.forma, (byMethod.get(payment.forma) ?? 0) + payment.monto);
   const total = valid.reduce((sum, sale) => sum + sale.total, 0);
 
   return (
-    <article className="card">
-      <div className="card-header">
-        <h2>Mi turno</h2>
-        <span className="muted small">Abierto a las {time.format(new Date(shift.abierto_en))}</span>
-      </div>
-      <dl className="details shift-details">
-        <div>
-          <dt>Vendido</dt>
-          <dd>
-            {money.format(total)} · {valid.length} {valid.length === 1 ? 'venta' : 'ventas'}
-          </dd>
-        </div>
-        {[...byMethod.entries()].map(([method, amount]) => (
-          <div key={method}>
-            <dt>{PAYMENT_METHOD_LABELS[method]}</dt>
-            <dd>{money.format(amount)}</dd>
-          </div>
-        ))}
-        <div>
-          <dt>Efectivo que debe haber en la caja</dt>
-          <dd className="accent">{money.format(shift.efectivo_esperado)}</dd>
-        </div>
-      </dl>
-      {movements.length > 0 && (
-        <ul className="shift-movements muted small">
-          {movements.map((movement) => (
-            <li key={movement.id}>
-              {movement.tipo === 'ingreso' ? 'Ingreso' : 'Retiro'} {money.format(movement.monto)} · {movement.motivo}
-            </li>
-          ))}
-        </ul>
-      )}
-      <div className="actions">
+    <div className="shift-bar">
+      <span className="shift-status">
+        <span className="live-dot" aria-hidden="true" />
+        Caja abierta por {shift.abierto_por.split(' ')[0]} · {time.format(new Date(shift.abierto_en))}
+      </span>
+      <button type="button" className="shift-figure" onClick={() => setDialog('detalle')} title="Ver lo vendido en esta caja">
+        <span className="muted small">Vendido</span>
+        <strong>{money.format(total)}</strong>
+      </button>
+      <span className="shift-figure">
+        <span className="muted small">Efectivo en el cajón</span>
+        <strong>{money.format(shift.efectivo_esperado)}</strong>
+      </span>
+      <span className="shift-actions">
         <button type="button" className="button secondary" onClick={() => setDialog('movimiento')}>
           Ingreso o retiro
         </button>
         <button type="button" className="button secondary" onClick={() => setDialog('cierre')}>
           Cerrar caja
         </button>
-      </div>
+      </span>
+
+      {dialog === 'detalle' && <ShiftDetailDialog shift={shift} sales={valid} movements={movements} onClose={() => setDialog(undefined)} />}
 
       {dialog === 'movimiento' && (
         <MovementDialog
@@ -122,7 +103,53 @@ export function ShiftPanel({ shift, sales, movements, onChanged }: ShiftPanelPro
           }}
         />
       )}
-    </article>
+    </div>
+  );
+}
+
+/** Lo vendido en la caja abierta, por forma de pago, y los ingresos y retiros de efectivo. */
+function ShiftDetailDialog({ shift, sales, movements, onClose }: { shift: Shift; sales: Sale[]; movements: CashMovement[]; onClose: () => void }) {
+  const byMethod = new Map<PaymentMethod, number>();
+  for (const payment of sales.flatMap((sale) => sale.venta_pagos)) byMethod.set(payment.forma, (byMethod.get(payment.forma) ?? 0) + payment.monto);
+
+  return (
+    <Dialog
+      title="Esta caja"
+      onClose={onClose}
+      actions={
+        <button type="button" className="button secondary" onClick={onClose}>
+          Cerrar
+        </button>
+      }
+    >
+      <dl className="details">
+        <div>
+          <dt>Efectivo inicial</dt>
+          <dd>{money.format(shift.fondo_inicial)}</dd>
+        </div>
+        {MANUAL_PAYMENT_METHODS.map((method) => (
+          <div key={method}>
+            <dt>Ventas con {PAYMENT_METHOD_LABELS[method].toLowerCase()}</dt>
+            <dd>{money.format(byMethod.get(method) ?? 0)}</dd>
+          </div>
+        ))}
+        {movements.map((movement) => (
+          <div key={movement.id}>
+            <dt>
+              {movement.tipo === 'ingreso' ? 'Ingreso' : 'Retiro'} · {movement.motivo}
+            </dt>
+            <dd>
+              {movement.tipo === 'ingreso' ? '+' : '−'}
+              {money.format(movement.monto)}
+            </dd>
+          </div>
+        ))}
+        <div>
+          <dt>Efectivo que debe haber en el cajón</dt>
+          <dd className="accent">{money.format(shift.efectivo_esperado)}</dd>
+        </div>
+      </dl>
+    </Dialog>
   );
 }
 
@@ -225,7 +252,7 @@ function CloseShiftDialog({ expected, onClose, onDone }: { expected: number; onC
     >
       <form id="close-shift" className="form-card" onSubmit={(event) => void submit(event)}>
         <p>
-          Según las ventas y movimientos, en la caja debe haber <strong>{money.format(expected)}</strong> en efectivo.
+          Cuenta el efectivo del cajón. Según las ventas, ingresos y retiros, debería haber <strong>{money.format(expected)}</strong>.
         </p>
         <label className="field">
           <span>Efectivo contado (CLP)</span>

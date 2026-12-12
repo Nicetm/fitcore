@@ -81,7 +81,7 @@ begin
     (case when v_en_linea then 'en_linea' else 'caja' end)::public.canal_venta,
     case when v_en_linea then null else '30000000-0000-4000-8000-000000000001'::uuid end,
     p_turno, p_monto,
-    case when p_forma in ('efectivo', 'transferencia') then 'B-' || lpad((10000 + floor(random() * 89999))::text, 5, '0') end,
+    case when p_forma in ('efectivo', 'transferencia') then (4000 + floor(random() * 500))::integer::text end,
     p_fecha
   )
   returning id into v_venta;
@@ -124,7 +124,7 @@ begin
     )
     returning id into v_id;
     perform pg_temp.venta(
-      p_cliente, 'plan', 'Plan ' || p_planes[i] || ' (' || to_char(v_inicio, 'DD-MM-YYYY') || ' – ' || to_char(v_vence, 'DD-MM-YYYY') || ')',
+      p_cliente, 'plan', public.describir_periodo(public.nombre_plan(p_planes[i]), v_inicio, v_vence),
       v_monto, p_formas[i], v_fecha, v_id, null, null, 1, null
     );
     v_inicio := v_vence + 1;
@@ -219,12 +219,13 @@ where id = (select max(id) from public.ventas where cliente_id = pg_temp.alumno(
 
 -- ---------------------------------------------------------------- Caja
 
-insert into public.productos (nombre, precio, stock, actualizado_por) values
-  ('Pase diario', 6000, null, '00000000-0000-4000-8000-000000000001'),
-  ('Agua 600 ml', 1000, 48, '00000000-0000-4000-8000-000000000001'),
-  ('Bebida isotónica', 1800, 24, '00000000-0000-4000-8000-000000000001'),
-  ('Proteína en sachet', 2500, 30, '00000000-0000-4000-8000-000000000001'),
-  ('Toalla FitCore', 8000, 10, '00000000-0000-4000-8000-000000000001');
+-- Códigos de barras de ejemplo (EAN-13 ficticios); el pase diario no tiene.
+insert into public.productos (nombre, codigo, precio, stock, actualizado_por) values
+  ('Pase diario', null, 6000, null, '00000000-0000-4000-8000-000000000001'),
+  ('Agua 600 ml', '7801234000011', 1000, 48, '00000000-0000-4000-8000-000000000001'),
+  ('Bebida isotónica', '7801234000028', 1800, 24, '00000000-0000-4000-8000-000000000001'),
+  ('Proteína en sachet', '7801234000035', 2500, 30, '00000000-0000-4000-8000-000000000001'),
+  ('Toalla FitCore', '7801234000042', 8000, 10, '00000000-0000-4000-8000-000000000001');
 
 -- Turno de ayer, cerrado con $500 de menos, y el de hoy abierto con algunas ventas.
 do $$
@@ -235,20 +236,22 @@ declare
   v_pase bigint := (select id from public.productos where nombre = 'Pase diario');
   v_proteina bigint := (select id from public.productos where nombre = 'Proteína en sachet');
 begin
-  insert into public.turnos_caja (cajero, abierto_en, fondo_inicial)
+  insert into public.turnos_caja (abierto_por, abierto_en, fondo_inicial)
   values ('30000000-0000-4000-8000-000000000001', pg_temp.mediodia(public.hoy_chile() - 1) - interval '4 hours', 20000)
   returning id into v_ayer;
   perform pg_temp.venta(null, 'producto', 'Pase diario', 6000, 'efectivo', pg_temp.mediodia(public.hoy_chile() - 1), null, null, v_pase, 1, v_ayer);
   perform pg_temp.venta(null, 'producto', 'Agua 600 ml', 2000, 'efectivo', pg_temp.mediodia(public.hoy_chile() - 1) + interval '2 hours', null, null, v_agua, 2, v_ayer);
-  insert into public.movimientos_caja (turno_id, tipo, monto, motivo, creado_en)
-  values (v_ayer, 'retiro', 5000, 'Compra de artículos de aseo', pg_temp.mediodia(public.hoy_chile() - 1) + interval '3 hours');
+  insert into public.movimientos_caja (turno_id, tipo, monto, motivo, creado_por, creado_en)
+  values (v_ayer, 'retiro', 5000, 'Compra de artículos de aseo', '30000000-0000-4000-8000-000000000001',
+          pg_temp.mediodia(public.hoy_chile() - 1) + interval '3 hours');
   update public.turnos_caja
   set cerrado_en = pg_temp.mediodia(public.hoy_chile() - 1) + interval '8 hours',
+      cerrado_por = '30000000-0000-4000-8000-000000000001',
       efectivo_esperado = public.efectivo_esperado(v_ayer), efectivo_contado = public.efectivo_esperado(v_ayer) - 500,
       notas = 'Faltan $500; posible vuelto mal entregado.'
   where id = v_ayer;
 
-  insert into public.turnos_caja (cajero, abierto_en, fondo_inicial)
+  insert into public.turnos_caja (abierto_por, abierto_en, fondo_inicial)
   values ('30000000-0000-4000-8000-000000000001', now() - interval '3 hours', 20000)
   returning id into v_hoy;
   perform pg_temp.venta(null, 'producto', 'Proteína en sachet', 5000, 'debito', now() - interval '2 hours', null, null, v_proteina, 2, v_hoy);
@@ -297,8 +300,9 @@ begin
     select pg_temp.alumno(a.n), pg_temp.trainer(a.trainer), (b ->> 0)::smallint, (b ->> 1)::smallint, v_inicio, public.ultimo_dia('mensual', v_inicio), v_id
     from jsonb_array_elements(a.bloques) b;
 
-    v_descripcion := 'Acompañamiento con ' || (select nombre from trainers where n = a.trainer)
-      || ' (' || to_char(v_inicio, 'DD-MM-YYYY') || ' – ' || to_char(public.ultimo_dia('mensual', v_inicio), 'DD-MM-YYYY') || ')';
+    v_descripcion := public.describir_periodo(
+      'Acompañamiento con ' || (select nombre from trainers where n = a.trainer), v_inicio, public.ultimo_dia('mensual', v_inicio)
+    );
     if a.forma = 'en_linea' then
       -- Ignacio lo pagó en línea junto con el plan: es parte de la misma venta.
       v_venta := (select max(id) from public.ventas where cliente_id = pg_temp.alumno(a.n));

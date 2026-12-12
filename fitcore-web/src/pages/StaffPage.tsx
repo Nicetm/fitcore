@@ -74,7 +74,7 @@ export function StaffPage() {
 
   return (
     <section>
-      <PageHeader title="Personal" subtitle="Administradores y personal trainers con acceso a esta web." />
+      <PageHeader title="Personal" subtitle="Quienes trabajan en el gimnasio: administración, recepción (caja) y personal trainers." />
 
       <form className="card inline-form" onSubmit={(event) => void submit(event)}>
         <h2>Agregar persona</h2>

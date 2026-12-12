@@ -1,8 +1,9 @@
 import { formatLongDate, todayInChile } from '@fitcore/shared/membership';
-import { money, PAYMENT_METHOD_LABELS } from '@fitcore/shared/payments';
+import { money, PAYMENT_METHOD_LABELS, type PaymentMethod } from '@fitcore/shared/payments';
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
 import { Dialog } from '../components/Dialog';
+import { IconButton } from '../components/IconButton';
 import { PageHeader } from '../components/PageHeader';
 import { SALE_SELECT } from '../lib/pos';
 import { errorMessage, supabase } from '../lib/supabase';
@@ -11,10 +12,13 @@ import type { Sale } from '../lib/types';
 
 const time = new Intl.DateTimeFormat('es-CL', { hour: '2-digit', minute: '2-digit' });
 const DAY_MS = 86_400_000;
+/** Siempre en el mismo orden, también las que suman cero, para comparar un día con otro. */
+const PAYMENT_METHODS = Object.keys(PAYMENT_METHOD_LABELS) as PaymentMethod[];
 
 interface ShiftRow {
   id: number;
-  cajero: string;
+  abierto_por: string;
+  cerrado_por: string | null;
   abierto_en: string;
   cerrado_en: string | null;
   fondo_inicial: number;
@@ -37,7 +41,7 @@ async function loadDay(day: string): Promise<DayData> {
     supabase.from('ventas').select(SALE_SELECT).gte('creada_en', from).lt('creada_en', to).order('creada_en', { ascending: false }).returns<Sale[]>(),
     supabase
       .from('turnos_caja')
-      .select('id, cajero, abierto_en, cerrado_en, fondo_inicial, efectivo_esperado, efectivo_contado, notas')
+      .select('id, abierto_por, cerrado_por, abierto_en, cerrado_en, fondo_inicial, efectivo_esperado, efectivo_contado, notas')
       .gte('abierto_en', from)
       .lt('abierto_en', to)
       .order('abierto_en')
@@ -69,7 +73,7 @@ export function SalesPage() {
 
   const totals = useMemo(() => {
     const valid = (data?.sales ?? []).filter((sale) => sale.anulada_en === null);
-    const byMethod = new Map<string, number>();
+    const byMethod = new Map<PaymentMethod, number>();
     for (const payment of valid.flatMap((sale) => sale.venta_pagos)) byMethod.set(payment.forma, (byMethod.get(payment.forma) ?? 0) + payment.monto);
     return { total: valid.reduce((sum, sale) => sum + sale.total, 0), count: valid.length, byMethod };
   }, [data]);
@@ -94,10 +98,10 @@ export function SalesPage() {
           <span className="muted small">Ventas</span>
           <strong className="stat-value">{totals.count}</strong>
         </div>
-        {[...totals.byMethod.entries()].map(([method, amount]) => (
+        {PAYMENT_METHODS.map((method) => (
           <div key={method} className="stat">
-            <span className="muted small">{PAYMENT_METHOD_LABELS[method as keyof typeof PAYMENT_METHOD_LABELS]}</span>
-            <strong className="stat-value">{money.format(amount)}</strong>
+            <span className="muted small">{PAYMENT_METHOD_LABELS[method]}</span>
+            <strong className="stat-value">{money.format(totals.byMethod.get(method) ?? 0)}</strong>
           </div>
         ))}
       </div>
@@ -110,9 +114,10 @@ export function SalesPage() {
           <table className="table">
             <thead>
               <tr>
-                <th>Atendió</th>
+                <th>Abrió</th>
+                <th>Cerró</th>
                 <th>Horario</th>
-                <th>Fondo</th>
+                <th>Efectivo inicial</th>
                 <th>Efectivo esperado</th>
                 <th>Contado</th>
                 <th>Diferencia</th>
@@ -124,9 +129,10 @@ export function SalesPage() {
                 const difference = shift.efectivo_contado === null || shift.efectivo_esperado === null ? null : shift.efectivo_contado - shift.efectivo_esperado;
                 return (
                   <tr key={shift.id} className="static-row">
-                    <td>{name(shift.cajero)}</td>
+                    <td>{name(shift.abierto_por)}</td>
+                    <td>{shift.cerrado_por ? name(shift.cerrado_por) : <span className="badge ok">Abierta</span>}</td>
                     <td>
-                      {time.format(new Date(shift.abierto_en))} – {shift.cerrado_en ? time.format(new Date(shift.cerrado_en)) : 'abierta'}
+                      {time.format(new Date(shift.abierto_en))} – {shift.cerrado_en ? time.format(new Date(shift.cerrado_en)) : 'ahora'}
                     </td>
                     <td>{money.format(shift.fondo_inicial)}</td>
                     <td>{shift.efectivo_esperado === null ? '—' : money.format(shift.efectivo_esperado)}</td>
@@ -193,17 +199,13 @@ export function SalesPage() {
                       </span>
                     ))}
                   </td>
-                  <td className="small">{sale.boleta ?? (sale.canal === 'en_linea' ? 'Flow' : '—')}</td>
-                  <td className="small">{sale.canal === 'en_linea' ? 'App' : name(sale.cajero)}</td>
+                  <td className="small">{sale.boleta ?? (sale.venta_pagos.every((payment) => payment.forma !== 'efectivo' && payment.forma !== 'transferencia') ? 'Voucher' : '—')}</td>
+                  <td className="small">{sale.canal === 'en_linea' ? 'App' : sale.turno_id === null ? `${name(sale.cajero)} (sin caja)` : name(sale.cajero)}</td>
                   <td>
                     <strong>{money.format(sale.total)}</strong>
                   </td>
                   <td>
-                    {!sale.anulada_en && sale.canal === 'caja' && (
-                      <button type="button" className="link" onClick={() => setCancelling(sale)}>
-                        Anular
-                      </button>
-                    )}
+                    {!sale.anulada_en && sale.canal === 'caja' && <IconButton icon="close" label="Anular venta" danger onClick={() => setCancelling(sale)} />}
                   </td>
                 </tr>
               ))}

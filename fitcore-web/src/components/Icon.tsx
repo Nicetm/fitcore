@@ -57,6 +57,15 @@ const PATHS = {
       <path d="M3.5 8l8.5 6 8.5-6" />
     </>
   ),
+  check: <path d="M4.5 12.5l5 5 10-11" />,
+  minus: <path d="M5 12h14" />,
+  card: (
+    <>
+      <rect x="3.5" y="5.5" width="17" height="13" rx="2.5" />
+      <path d="M3.5 10h17M7 15h3" />
+    </>
+  ),
+  bank: <path d="M3.5 9.5L12 4.5l8.5 5M5.5 10v7M10 10v7M14 10v7M18.5 10v7M3.5 19.5h17" />,
   bell: <path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15zM10 20.5a2 2 0 0 0 4 0" />,
   alert: (
     <>

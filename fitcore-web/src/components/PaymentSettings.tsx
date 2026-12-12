@@ -64,11 +64,12 @@ export function PaymentSettings() {
   );
 }
 
-type ProductDraft = { id: number | null; nombre: string; precio: string; stock: string; activo: boolean };
+type ProductDraft = { id: number | null; nombre: string; codigo: string; precio: string; stock: string; activo: boolean };
 
 const toDraft = (product: Product): ProductDraft => ({
   id: product.id,
   nombre: product.nombre,
+  codigo: product.codigo ?? '',
   precio: String(product.precio),
   stock: product.stock === null ? '' : String(product.stock),
   activo: product.activo,
@@ -84,7 +85,7 @@ function ProductsCard() {
   const reload = useCallback(() => {
     supabase
       .from('productos')
-      .select('id, nombre, precio, stock, activo')
+      .select('id, nombre, codigo, precio, stock, activo')
       .order('nombre')
       .returns<Product[]>()
       .then(({ data, error }) => (error ? toast.error(errorMessage(error)) : setProducts(data)));
@@ -99,6 +100,7 @@ function ProductsCard() {
     const { error } = await supabase.rpc('guardar_producto', {
       p_producto: draft.id,
       p_nombre: draft.nombre,
+      p_codigo: draft.codigo,
       p_precio: Number(draft.precio),
       p_stock: draft.stock === '' ? null : Number(draft.stock),
       p_activo: draft.activo,
@@ -118,7 +120,7 @@ function ProductsCard() {
       <div className="card-header">
         <h2>Productos de la caja</h2>
         {!draft && (
-          <button type="button" className="link" onClick={() => setDraft({ id: null, nombre: '', precio: '', stock: '', activo: true })}>
+          <button type="button" className="link" onClick={() => setDraft({ id: null, nombre: '', codigo: '', precio: '', stock: '', activo: true })}>
             Agregar producto
           </button>
         )}
@@ -129,6 +131,10 @@ function ProductsCard() {
           <label className="field">
             <span>Nombre</span>
             <input value={draft.nombre} onChange={(event) => setDraft({ ...draft, nombre: event.target.value })} required />
+          </label>
+          <label className="field">
+            <span>Código de barras</span>
+            <input value={draft.codigo} onChange={(event) => setDraft({ ...draft, codigo: event.target.value })} placeholder="Escanéalo aquí" />
           </label>
           <label className="field">
             <span>Precio (CLP)</span>
@@ -157,6 +163,7 @@ function ProductsCard() {
           <thead>
             <tr>
               <th>Producto</th>
+              <th>Código</th>
               <th>Precio</th>
               <th>Stock</th>
               <th>Estado</th>
@@ -167,6 +174,7 @@ function ProductsCard() {
             {products.map((product) => (
               <tr key={product.id}>
                 <td>{product.nombre}</td>
+                <td className="muted">{product.codigo ?? '—'}</td>
                 <td>{money.format(product.precio)}</td>
                 <td>{product.stock ?? '—'}</td>
                 <td>{product.activo ? 'A la venta' : 'Oculto'}</td>

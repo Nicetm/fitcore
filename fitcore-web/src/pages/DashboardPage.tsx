@@ -151,11 +151,11 @@ function AdminDashboard() {
       <div className="dashboard-grid">
         <Panel
           title="Solicitudes de renovación"
-          hint="Avisaron por la app que vienen a pagar o que transfirieron. Se atienden en la caja."
+          hint="Quien viene a pagar se atiende en la caja; las transferencias se confirman en la ficha, después de revisar el banco."
           empty="No hay solicitudes pendientes."
           rows={data.requests.map((request) => ({
             id: request.cliente_id,
-            to: `/caja?cliente=${request.cliente_id}`,
+            to: request.medio === 'en_gimnasio' ? `/caja?cliente=${request.cliente_id}` : undefined,
             nombre: name(request.cliente_id),
             detail: `${PLAN_LABELS[request.plan]}${request.acompanamiento_trainer ? ' + acompañamiento' : ''} · ${RENEWAL_CHANNEL_LABELS[request.medio]} · ${new Date(request.creada_en).toLocaleDateString('es-CL')}`,
           }))}

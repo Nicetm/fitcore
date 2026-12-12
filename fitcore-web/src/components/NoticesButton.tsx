@@ -48,9 +48,8 @@ export function NoticesButton() {
                   <>
                     <span>
                       <strong className="block">{notice.client}</strong>
-                      <span className="muted small">
-                        {notice.title} · {notice.detail}
-                      </span>
+                      <span className="block small">{notice.title}</span>
+                      <span className="muted small">{notice.detail}</span>
                     </span>
                     <span className="muted small">{formatShortDate(todayInChile(new Date(notice.createdAt)))}</span>
                   </>
