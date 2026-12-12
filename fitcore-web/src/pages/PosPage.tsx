@@ -304,7 +304,7 @@ function SaleScreen({ isAdmin, catalog, client, done, onSelectClient, onSold, on
         )}
 
         <section className="card pos-block">
-          <h2 className="pos-block-title">Productos y pase diario</h2>
+          <h2 className="pos-block-title">Productos y pases</h2>
           <ProductPicker products={catalog.products} lines={lines} onAdd={addProduct} />
         </section>
       </div>
@@ -477,7 +477,7 @@ function ClientSearch({ clients, onSelect }: { clients: ClientRow[]; onSelect: (
           No hay clientes con «{query.trim()}». <Link to="/clientes/nuevo">Inscribir cliente nuevo</Link>
         </p>
       )}
-      {query.trim() === '' && <p className="muted small">Sin cliente solo se venden productos y pases diarios.</p>}
+      {query.trim() === '' && <p className="muted small">Sin cliente solo se venden productos y pases.</p>}
     </div>
   );
 }
