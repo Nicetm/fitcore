@@ -150,7 +150,7 @@ export function StaffPage() {
           rowKey={(member) => member.id}
           initialSort={{ column: 'nombre', direction: 'asc' }}
           columns={[
-            { key: 'nombre', header: 'Nombre', className: 'nowrap', sortValue: (member) => member.nombre, render: (member) => <strong>{member.nombre}</strong> },
+            { key: 'nombre', header: 'Nombre', sortValue: (member) => member.nombre, render: (member) => <strong>{member.nombre}</strong> },
             { key: 'correo', header: 'Correo (usuario)', sortValue: (member) => member.correo, render: (member) => member.correo ?? '—' },
             { key: 'rol', header: 'Rol', className: 'nowrap', sortValue: (member) => ROLE_LABELS[member.rol], render: (member) => ROLE_LABELS[member.rol] },
             {

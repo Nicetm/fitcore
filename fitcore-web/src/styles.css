@@ -182,10 +182,11 @@ h3 {
 
 /* ---------- Estructura ---------- */
 
+/* `minmax(0, …)`: el contenido nunca ensancha la columna; lo ancho (tablas) se desplaza dentro de su tarjeta. */
 .layout {
   display: grid;
   min-height: 100vh;
-  grid-template-columns: 220px 1fr;
+  grid-template-columns: 220px minmax(0, 1fr);
 }
 
 /* Fija al desplazar: la cuenta y Cerrar sesión quedan siempre a la vista. */
@@ -373,9 +374,10 @@ input:disabled {
   background: var(--surface);
 }
 
+/* Dos columnas si caben (320 px cada una); en pantallas angostas, una que no pasa del ancho disponible. */
 .grid-2 {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr));
   align-items: start;
   gap: 16px;
 }
@@ -636,8 +638,10 @@ input[aria-invalid='true'] {
 }
 
 /* Listados en tarjeta, como las tablas del editor de planes; la última fila no lleva línea. */
+/* Si una tabla no cabe, se desplaza dentro de su tarjeta y no mueve la página entera. */
 .table-card {
   padding: 8px 20px;
+  overflow-x: auto;
 }
 
 .table-card .table tbody tr:last-child td {
@@ -1402,34 +1406,29 @@ span.notice-row:hover strong {
   content: attr(data-tooltip);
   font-size: 0.8rem;
   font-weight: 600;
-  opacity: 0;
   pointer-events: none;
-  transform: translate(-50%, 4px);
-  transition:
-    opacity 120ms,
-    transform 120ms;
+  transform: translateX(-50%);
   white-space: nowrap;
 }
 
-/* El último botón de una fila queda junto al borde: su mensaje se alinea a la derecha para no salirse. */
+/*
+ * El mensaje solo existe mientras se muestra. Oculto con transparencia seguía ocupando lugar y, junto al
+ * borde derecho, ensanchaba la página y aparecía una barra de desplazamiento horizontal.
+ */
+.icon-button:not(:hover, :focus-visible)::after,
+.icon-button:disabled::after {
+  display: none;
+}
+
+/* Los botones junto al borde derecho alinean su mensaje a la derecha para no salirse de la pantalla. */
 .row-actions .icon-button:last-child::after,
-.pagination .icon-button:last-child::after {
+.pagination .icon-button:last-child::after,
+.win-back-actions .icon-button:last-child::after,
+.panel-header-end .icon-button::after,
+.card-header .icon-button::after {
   right: 0;
   left: auto;
-  transform: translateY(4px);
-}
-
-.row-actions .icon-button:last-child:hover:not(:disabled)::after,
-.row-actions .icon-button:last-child:focus-visible::after,
-.pagination .icon-button:last-child:hover:not(:disabled)::after,
-.pagination .icon-button:last-child:focus-visible::after {
   transform: none;
-}
-
-.icon-button:hover:not(:disabled)::after,
-.icon-button:focus-visible::after {
-  opacity: 1;
-  transform: translate(-50%, 0);
 }
 
 .button.danger {
@@ -1585,7 +1584,7 @@ img.picker-thumb {
 @media (max-width: 900px) {
   /* La barra lateral pasa a ser una barra superior fija. */
   .layout {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .sidebar {
@@ -1612,7 +1611,9 @@ img.picker-thumb {
     width: 66px;
   }
 
+  /* Sin `min-width: 0` el menú no se achica y su desplazamiento nunca se activa: ensanchaba toda la página. */
   .nav {
+    min-width: 0;
     flex: 1;
     flex-direction: row;
     overflow-x: auto;
