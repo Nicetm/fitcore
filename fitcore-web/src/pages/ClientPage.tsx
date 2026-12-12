@@ -647,9 +647,9 @@ function MembershipCard({ clientId, memberships, request, requestBlocks, staffNa
       <div className="card-header">
         <h2>Membresía</h2>
         {canSell && (
-          <Link to={sellLink} className="button with-icon">
+          <Link to={sellLink} className="button secondary with-icon" title="Abre la caja con este cliente para venderle un plan, personal trainer o productos">
             <Icon name="cash" />
-            Renovar en la caja
+            Atender en la caja
           </Link>
         )}
       </div>
