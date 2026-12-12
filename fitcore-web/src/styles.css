@@ -380,10 +380,18 @@ input:disabled {
   gap: 16px;
 }
 
+/* Columnas iguales aunque un campo (fecha, select) pida más ancho: se ajusta a la columna, no la empuja. */
 .grid-3 {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: start;
   gap: 16px;
+}
+
+.grid-3 .field > input,
+.grid-3 .field > select {
+  width: 100%;
+  min-width: 0;
 }
 
 /* ---------- Formularios ---------- */
@@ -1850,6 +1858,24 @@ button.shift-figure:hover strong {
   display: flex;
   gap: 10px;
   margin-left: auto;
+}
+
+/* Inscripción: los datos a la izquierda y, como en la caja, lo que se cobra a la derecha. */
+.signup {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 400px;
+  align-items: start;
+  gap: 16px;
+}
+
+.signup-form {
+  gap: 22px;
+}
+
+@media (max-width: 1100px) {
+  .signup {
+    grid-template-columns: 1fr;
+  }
 }
 
 /* Punto de venta: lo que se vende a la izquierda, la venta y el cobro a la derecha. */

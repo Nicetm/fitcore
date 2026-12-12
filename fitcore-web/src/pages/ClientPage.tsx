@@ -559,11 +559,11 @@ function ClientDataCard({ name, detail, editable, onSaved }: { name: string; det
           </div>
         </form>
       ) : (
-        <dl className="details">
+        <dl className="details details-grid">
           <Detail label="Fecha de nacimiento" value={detail.fecha_nacimiento && formatLongDate(detail.fecha_nacimiento)} />
           <Detail label="Teléfono" value={detail.telefono && formatPhone(detail.telefono)} />
           <Detail label="Correo" value={detail.correo} />
-          <Detail label="Consentimiento de datos de salud" value={new Date(detail.consentimiento_en).toLocaleDateString('es-CL')} />
+          <Detail label="Consentimiento de datos de salud" value={formatShortDate(todayInChile(new Date(detail.consentimiento_en)))} />
         </dl>
       )}
     </article>

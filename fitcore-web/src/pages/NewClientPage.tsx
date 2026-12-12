@@ -1,4 +1,4 @@
-import { PLAN_LABELS, todayInChile, type MembershipPlan } from '@fitcore/shared/membership';
+import { formatShortDate, PLAN_LABELS, planLastDay, todayInChile, type MembershipPlan } from '@fitcore/shared/membership';
 import { MANUAL_PAYMENT_METHODS, money, PAYMENT_METHOD_LABELS, type PaymentMethod } from '@fitcore/shared/payments';
 import { formatPhoneInput, INVALID_PHONE_MESSAGE, normalizePhone, PHONE_INPUT_MAX_LENGTH } from '@fitcore/shared/phone';
 import { formatRut, formatRutInput, normalizeRut } from '@fitcore/shared/rut';
@@ -12,6 +12,8 @@ import { useToast } from '../lib/toast';
 import type { StaffMember } from '../lib/types';
 
 const PLANS = Object.keys(PLAN_LABELS) as MembershipPlan[];
+
+const FORM_ID = 'signup-form';
 
 const CONSENT_TEXT =
   'El cliente autoriza al gimnasio a registrar y usar sus datos de salud (peso, composición corporal, lesiones y molestias) ' +
@@ -36,7 +38,6 @@ export function NewClientPage() {
   const [inicio, setInicio] = useState(todayInChile());
   const [formaPago, setFormaPago] = useState<PaymentMethod>('efectivo');
   const prices = usePlanPrices();
-  const price = prices[plan];
   const [trainerId, setTrainerId] = useState('');
   const [consentimiento, setConsentimiento] = useState(false);
   const [sending, setSending] = useState(false);
@@ -94,112 +95,107 @@ export function NewClientPage() {
     <section>
       <PageHeader title="Nuevo cliente" back={{ to: '/clientes', label: 'Clientes' }} />
 
-      <form className="card form" onSubmit={(event) => void submit(event)}>
-        <fieldset>
-          <legend>Datos personales</legend>
-          <div className="grid-2">
-            <label className="field">
-              <span>RUT</span>
-              <input
-                value={rut}
-                maxLength={12}
-                onChange={(event) => setRut(formatRutInput(event.target.value))}
-                placeholder="12.345.678-5"
-                aria-invalid={rutInvalid}
-                required
-              />
-              {rutInvalid && <small className="error">RUT inválido</small>}
-            </label>
-            <label className="field">
-              <span>Nombre completo</span>
-              <input value={nombre} onChange={(event) => setNombre(event.target.value)} required />
-            </label>
-            <label className="field">
-              <span>Fecha de nacimiento</span>
-              <input type="date" value={fechaNacimiento} onChange={(event) => setFechaNacimiento(event.target.value)} />
-            </label>
-            <label className="field">
-              <span>Teléfono</span>
-              <input
-                type="tel"
-                value={telefono}
-                maxLength={PHONE_INPUT_MAX_LENGTH}
-                onChange={(event) => setTelefono(formatPhoneInput(event.target.value))}
-                placeholder="+56 9 1234 5678"
-              />
-            </label>
-            <label className="field">
-              <span>Correo</span>
-              <input type="email" value={correo} onChange={(event) => setCorreo(event.target.value)} required />
-              <small className="muted">Le llega el código si olvida su clave.</small>
-            </label>
-          </div>
-        </fieldset>
+      <div className="signup">
+        <form id={FORM_ID} className="card form-card signup-form" onSubmit={(event) => void submit(event)}>
+          <fieldset>
+            <legend>Datos personales</legend>
+            <div className="grid-3">
+              <label className="field">
+                <span>RUT</span>
+                <input
+                  value={rut}
+                  maxLength={12}
+                  onChange={(event) => setRut(formatRutInput(event.target.value))}
+                  placeholder="12.345.678-5"
+                  aria-invalid={rutInvalid}
+                  required
+                />
+                {rutInvalid && <small className="error">RUT inválido</small>}
+              </label>
+              <label className="field">
+                <span>Nombre completo</span>
+                <input value={nombre} onChange={(event) => setNombre(event.target.value)} required />
+              </label>
+              <label className="field">
+                <span>Fecha de nacimiento</span>
+                <input type="date" value={fechaNacimiento} onChange={(event) => setFechaNacimiento(event.target.value)} />
+              </label>
+              <label className="field">
+                <span>Teléfono</span>
+                <input
+                  type="tel"
+                  value={telefono}
+                  maxLength={PHONE_INPUT_MAX_LENGTH}
+                  onChange={(event) => setTelefono(formatPhoneInput(event.target.value))}
+                  placeholder="+56 9 1234 5678"
+                />
+              </label>
+              <label className="field">
+                <span>Correo</span>
+                <input type="email" value={correo} onChange={(event) => setCorreo(event.target.value)} required />
+                <small className="muted">Le llega el código si olvida su clave.</small>
+              </label>
+            </div>
+          </fieldset>
 
-        <fieldset>
-          <legend>Membresía</legend>
-          <div className="grid-2">
+          <fieldset>
+            <legend>Plan</legend>
+            <div className="tile-grid">
+              {PLANS.map((value) => (
+                <button
+                  key={value}
+                  type="button"
+                  className={plan === value ? 'tile is-on' : 'tile'}
+                  aria-pressed={plan === value}
+                  disabled={prices[value] === undefined}
+                  onClick={() => setPlan(value)}
+                >
+                  <span className="tile-title">{PLAN_LABELS[value]}</span>
+                  <span className="tile-price">{money.format(prices[value] ?? 0)}</span>
+                  <span className="muted small">hasta el {formatShortDate(planLastDay(value, inicio))}</span>
+                </button>
+              ))}
+            </div>
+          </fieldset>
+
+          <div className="grid-3">
             <label className="field">
-              <span>Plan</span>
-              <select value={plan} onChange={(event) => setPlan(event.target.value as MembershipPlan)}>
-                {PLANS.map((value) => (
-                  <option key={value} value={value}>
-                    {PLAN_LABELS[value]}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="field">
-              <span>Inicio</span>
+              <span>Parte el</span>
               <input type="date" value={inicio} onChange={(event) => setInicio(event.target.value)} required />
             </label>
-            <div className="field">
-              <span>Precio</span>
-              <strong>{price === undefined ? 'Sin precio en la lista' : money.format(price)}</strong>
-              <small className="muted">El de la lista vigente; el admin lo cambia en Configuración.</small>
-            </div>
             <label className="field">
-              <span>Forma de pago</span>
-              <select value={formaPago} onChange={(event) => setFormaPago(event.target.value as PaymentMethod)}>
-                {MANUAL_PAYMENT_METHODS.map((method) => (
-                  <option key={method} value={method}>
-                    {PAYMENT_METHOD_LABELS[method]}
+              <span>Trainer asignado</span>
+              <select value={trainerId} onChange={(event) => setTrainerId(event.target.value)} required>
+                <option value="" disabled>
+                  Elige un trainer
+                </option>
+                {trainers.map((trainer) => (
+                  <option key={trainer.id} value={trainer.id}>
+                    {trainer.nombre}
                   </option>
                 ))}
               </select>
+              <small className="muted">{trainers.length === 0 ? 'No hay trainers activos. Pídele al administrador que los cree.' : 'Le arma su plan en la app.'}</small>
             </label>
           </div>
-        </fieldset>
 
-        <fieldset>
-          <legend>Personal trainer</legend>
-          <label className="field">
-            <span>Trainer asignado</span>
-            <select value={trainerId} onChange={(event) => setTrainerId(event.target.value)} required>
-              <option value="" disabled>
-                Elige un trainer
-              </option>
-              {trainers.map((trainer) => (
-                <option key={trainer.id} value={trainer.id}>
-                  {trainer.nombre}
-                </option>
-              ))}
-            </select>
-            {trainers.length === 0 && <small className="muted">No hay trainers activos. Pídele al administrador que los cree.</small>}
+          <label className="checkbox">
+            <input type="checkbox" checked={consentimiento} onChange={(event) => setConsentimiento(event.target.checked)} required />
+            <span>{CONSENT_TEXT}</span>
           </label>
-        </fieldset>
+        </form>
 
-        <label className="checkbox">
-          <input type="checkbox" checked={consentimiento} onChange={(event) => setConsentimiento(event.target.checked)} required />
-          <span>{CONSENT_TEXT}</span>
-        </label>
-
-        <div className="actions">
-          <button type="submit" className="button" disabled={sending || !consentimiento || price === undefined}>
-            {sending ? 'Inscribiendo…' : `Inscribir y cobrar ${price === undefined ? '' : money.format(price)}`}
-          </button>
-        </div>
-      </form>
+        <SignupSummary
+          firstName={nombre.trim().split(' ')[0]}
+          plan={plan}
+          inicio={inicio}
+          price={prices[plan]}
+          method={formaPago}
+          onMethod={setFormaPago}
+          sending={sending}
+          consented={consentimiento}
+        />
+      </div>
 
       {created && (
         <TemporaryPassword
@@ -211,5 +207,52 @@ export function NewClientPage() {
         />
       )}
     </section>
+  );
+}
+
+interface SignupSummaryProps {
+  firstName: string;
+  plan: MembershipPlan;
+  inicio: string;
+  /** `undefined` mientras carga la lista o si el plan no tiene precio. */
+  price?: number;
+  method: PaymentMethod;
+  onMethod: (method: PaymentMethod) => void;
+  sending: boolean;
+  consented: boolean;
+}
+
+/** Como el ticket de la caja: lo que se cobra y cómo, a la vista mientras se llenan los datos. */
+function SignupSummary({ firstName, plan, inicio, price, method, onMethod, sending, consented }: SignupSummaryProps) {
+  const amount = price === undefined ? '—' : money.format(price);
+  return (
+    <aside className="card pos-ticket">
+      <h2 className="pos-block-title">Inscripción{firstName ? ` de ${firstName}` : ''}</h2>
+      <div className="ticket-line">
+        <div className="ticket-line-main">
+          <strong>Plan {PLAN_LABELS[plan].toLowerCase()}</strong>
+          <span className="muted small">
+            {formatShortDate(inicio)} al {formatShortDate(planLastDay(plan, inicio))}
+          </span>
+        </div>
+        <strong>{amount}</strong>
+      </div>
+      <p className="ticket-total">
+        <span>Total</span>
+        <strong>{amount}</strong>
+      </p>
+      <div className="method-grid" role="group" aria-label="Forma de pago">
+        {MANUAL_PAYMENT_METHODS.map((value) => (
+          <button key={value} type="button" className={method === value ? 'method is-on' : 'method'} aria-pressed={method === value} onClick={() => onMethod(value)}>
+            {PAYMENT_METHOD_LABELS[value]}
+          </button>
+        ))}
+      </div>
+      <button type="submit" form={FORM_ID} className="button charge" disabled={sending || !consented || price === undefined}>
+        {sending ? 'Inscribiendo…' : `Inscribir y cobrar ${price === undefined ? '' : amount}`}
+      </button>
+      {!consented && <p className="muted small">Falta que el cliente autorice el uso de sus datos de salud.</p>}
+      <p className="muted small">El precio es el de la lista vigente. Incluye el primer mes de acompañamiento con el trainer asignado.</p>
+    </aside>
   );
 }
