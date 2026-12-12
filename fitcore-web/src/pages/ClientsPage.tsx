@@ -1,7 +1,8 @@
-import { membershipStatus, PLAN_LABELS } from '@fitcore/shared/membership';
+import { lastRenewalNoticeDay, PLAN_LABELS, todayInChile } from '@fitcore/shared/membership';
 import { formatRut, normalizeRut } from '@fitcore/shared/rut';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
+import { nextSort, PAGE_SIZE, Pagination, TableView, type Column, type Sort } from '../components/DataTable';
 import { Icon } from '../components/Icon';
 import { MembershipBadge } from '../components/MembershipBadge';
 import { PageHeader } from '../components/PageHeader';
@@ -18,59 +19,111 @@ const FILTERS: { value: Filter; label: string }[] = [
   { value: 'vencida', label: 'Vencidos' },
 ];
 
-function matches(client: ClientRow, query: string): boolean {
-  if (!query) return true;
-  const rut = normalizeRut(query);
-  if (rut) return client.rut === rut;
-  const text = query.toLowerCase();
-  return client.nombre.toLowerCase().includes(text) || client.rut.replace('-', '').startsWith(text.replace(/[.-]/g, ''));
+interface Counts {
+  total: number;
+  porVencer: number;
+  vencidos: number;
+}
+
+interface PageResult {
+  clients: ClientRow[];
+  /** Cuántos coinciden con la búsqueda y el filtro, en todas las páginas. */
+  total: number;
+}
+
+/** Escapa los comodines de LIKE para buscar el texto tal cual. */
+const likeText = (text: string) => text.replace(/[\\%_]/g, '\\$&');
+
+/**
+ * Consulta de `vista_clientes` con el filtro de membresía y la búsqueda, resueltos en la base para que el
+ * listado pagine aunque haya miles. Las fechas siguen la misma regla que `membershipStatus`.
+ */
+function clientsQuery(filter: Filter, search: string, options: { head?: boolean } = {}) {
+  const today = todayInChile();
+  let query = supabase.from('vista_clientes').select('*', { count: 'exact', head: options.head });
+  if (filter === 'por-vencer') query = query.gte('vence', today).lte('vence', lastRenewalNoticeDay(today));
+  if (filter === 'vencida') query = query.or(`vence.lt.${today},vence.is.null`);
+
+  const text = search.trim();
+  const rut = normalizeRut(text);
+  if (rut) return query.eq('rut', rut);
+  /** Con números se busca por el comienzo del RUT; sin números, por parte del nombre. */
+  const digits = text.replace(/[.\-\s]/g, '');
+  if (/\d/.test(digits)) return query.like('rut', `${likeText(digits)}%`);
+  if (text) return query.ilike('nombre', `%${likeText(text)}%`);
+  return query;
+}
+
+async function countOf(filter: Filter): Promise<number> {
+  const { count, error } = await clientsQuery(filter, '', { head: true });
+  if (error) throw error;
+  return count ?? 0;
 }
 
 export function ClientsPage() {
   const profile = useProfile();
   const navigate = useNavigate();
-  const [clients, setClients] = useState<ClientRow[]>();
+  const toast = useToast();
+  const [result, setResult] = useState<PageResult>();
+  const [counts, setCounts] = useState<Counts>();
   const [loadFailed, setLoadFailed] = useState(false);
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<Filter>('todos');
-  const toast = useToast();
+  const [sort, setSort] = useState<Sort>({ column: 'nombre', direction: 'asc' });
+  const [page, setPage] = useState(0);
 
   useEffect(() => {
-    supabase
-      .from('vista_clientes')
-      .select('*')
-      .order('nombre')
-      .returns<ClientRow[]>()
-      .then(({ data, error: loadError }) => {
-        if (!loadError) {
-          setClients(data);
-          return;
-        }
-        setLoadFailed(true);
-        toast.error(errorMessage(loadError));
-      });
+    Promise.all([countOf('todos'), countOf('por-vencer'), countOf('vencida')]).then(
+      ([total, porVencer, vencidos]) => setCounts({ total, porVencer, vencidos }),
+      (caught: unknown) => toast.error(errorMessage(caught)),
+    );
   }, [toast]);
 
-  const visible = useMemo(
-    () =>
-      (clients ?? []).filter((client) => {
-        const kind = membershipStatus(client.vence).kind;
-        const byStatus = filter === 'todos' || kind === filter || (filter === 'vencida' && kind === 'sin-membresia');
-        return byStatus && matches(client, query.trim());
-      }),
-    [clients, filter, query],
-  );
+  useEffect(() => {
+    /** Al escribir rápido llegan respuestas fuera de orden: solo vale la de la última consulta. */
+    let current = true;
+    clientsQuery(filter, query)
+      .order(sort.column, { ascending: sort.direction === 'asc', nullsFirst: false })
+      .order('id')
+      .range(page * PAGE_SIZE, (page + 1) * PAGE_SIZE - 1)
+      .returns<ClientRow[]>()
+      .then(({ data, count, error }) => {
+        if (!current) return;
+        if (error) {
+          setLoadFailed(true);
+          toast.error(errorMessage(error));
+          return;
+        }
+        setResult({ clients: data, total: count ?? 0 });
+      });
+    return () => {
+      current = false;
+    };
+  }, [filter, query, sort, page, toast]);
 
-  const counts = useMemo(() => {
-    const kinds = (clients ?? []).map((client) => membershipStatus(client.vence).kind);
-    return { porVencer: kinds.filter((kind) => kind === 'por-vencer').length, vencidos: kinds.filter((kind) => kind === 'vencida').length };
-  }, [clients]);
+  const columns: Column<ClientRow>[] = [
+    {
+      key: 'nombre',
+      header: 'Nombre',
+      sortable: true,
+      render: (client) => (
+        <>
+          {client.nombre}
+          {!client.activo && <span className="badge danger badge-inline">Desactivado</span>}
+        </>
+      ),
+    },
+    { key: 'rut', header: 'RUT', sortable: true, render: (client) => formatRut(client.rut) },
+    ...(profile.rol === 'admin' ? [{ key: 'trainer_nombre', header: 'Trainer', sortable: true, render: (client: ClientRow) => client.trainer_nombre ?? '—' }] : []),
+    { key: 'plan', header: 'Plan', sortable: true, render: (client) => (client.plan ? PLAN_LABELS[client.plan] : '—') },
+    { key: 'vence', header: 'Membresía', sortable: true, render: (client) => <MembershipBadge lastDay={client.vence} /> },
+  ];
 
   return (
     <section>
       <PageHeader
         title={profile.rol === 'trainer' ? 'Mis alumnos' : 'Clientes'}
-        subtitle={clients && `${clients.length} en total · ${counts.porVencer} por vencer · ${counts.vencidos} vencidos`}
+        subtitle={counts && `${counts.total} en total · ${counts.porVencer} por vencer · ${counts.vencidos} vencidos`}
         actions={
           <Link to="/clientes/nuevo" className="button with-icon">
             <Icon name="plus" />
@@ -80,48 +133,51 @@ export function ClientsPage() {
       />
 
       <div className="toolbar">
-        <input className="search" placeholder="Buscar por nombre o RUT" value={query} onChange={(event) => setQuery(event.target.value)} />
+        <input
+          className="search"
+          placeholder="Buscar por nombre o RUT"
+          value={query}
+          onChange={(event) => {
+            setQuery(event.target.value);
+            setPage(0);
+          }}
+        />
         <div className="segmented">
           {FILTERS.map(({ value, label }) => (
-            <button key={value} type="button" className={filter === value ? 'is-on' : ''} onClick={() => setFilter(value)}>
+            <button
+              key={value}
+              type="button"
+              className={filter === value ? 'is-on' : ''}
+              onClick={() => {
+                setFilter(value);
+                setPage(0);
+              }}
+            >
               {label}
             </button>
           ))}
         </div>
       </div>
 
-      {!clients && <p className="muted">{loadFailed ? 'No se pudo cargar la lista.' : 'Cargando…'}</p>}
-      {clients && visible.length === 0 && <p className="muted">{clients.length === 0 ? 'Aún no hay clientes. Crea el primero.' : 'Ningún cliente coincide.'}</p>}
+      {!result && <p className="muted">{loadFailed ? 'No se pudo cargar la lista.' : 'Cargando…'}</p>}
+      {result && result.total === 0 && (
+        <p className="muted">{counts?.total === 0 ? 'Aún no hay clientes. Crea el primero.' : 'Ningún cliente coincide.'}</p>
+      )}
 
-      {visible.length > 0 && (
+      {result && result.total > 0 && (
         <div className="card table-card">
-          <table className="table">
-            <thead>
-              <tr>
-                <th>Nombre</th>
-                <th>RUT</th>
-                {profile.rol === 'admin' && <th>Trainer</th>}
-                <th>Plan</th>
-                <th>Membresía</th>
-              </tr>
-            </thead>
-            <tbody>
-              {visible.map((client) => (
-                <tr key={client.id} onClick={() => navigate(`/clientes/${client.id}`)}>
-                  <td>
-                    {client.nombre}
-                    {!client.activo && <span className="badge danger badge-inline">Desactivado</span>}
-                  </td>
-                  <td>{formatRut(client.rut)}</td>
-                  {profile.rol === 'admin' && <td>{client.trainer_nombre ?? '—'}</td>}
-                  <td>{client.plan ? PLAN_LABELS[client.plan] : '—'}</td>
-                  <td>
-                    <MembershipBadge lastDay={client.vence} />
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <TableView
+            columns={columns}
+            rows={result.clients}
+            rowKey={(client) => client.id}
+            sort={sort}
+            onSort={(column) => {
+              setSort(nextSort(sort, column));
+              setPage(0);
+            }}
+            onRowClick={(client) => navigate(`/clientes/${client.id}`)}
+          />
+          <Pagination page={page} pageSize={PAGE_SIZE} total={result.total} onPage={setPage} />
         </div>
       )}
     </section>

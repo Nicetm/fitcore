@@ -1,7 +1,9 @@
 import { money } from '@fitcore/shared/payments';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { DataTable } from '../components/DataTable';
 import { Dialog } from '../components/Dialog';
 import { Icon } from '../components/Icon';
+import { IconButton } from '../components/IconButton';
 import { PageHeader } from '../components/PageHeader';
 import { errorMessage, supabase } from '../lib/supabase';
 import { useToast } from '../lib/toast';
@@ -92,45 +94,34 @@ export function ProductsPage() {
         <p className="muted">Aún no hay productos. Agrega el primero con «Nuevo producto».</p>
       ) : (
         <div className="card table-card">
-          <table className="table">
-            <thead>
-              <tr>
-                <th>Producto</th>
-                <th>Código de barras</th>
-                <th>Precio</th>
-                <th>Stock</th>
-                <th>Estado</th>
-                <th aria-label="Acciones" />
-              </tr>
-            </thead>
-            <tbody>
-              {products.map((product) => (
-                <tr key={product.id} className="static-row">
-                  <td>
-                    <strong>{product.nombre}</strong>
-                  </td>
-                  <td className="muted">{product.codigo ?? '—'}</td>
-                  <td>{money.format(product.precio)}</td>
-                  <td>
-                    <StockBadge stock={product.stock} />
-                  </td>
-                  <td>{product.activo ? 'A la venta' : <span className="muted">Oculto en la caja</span>}</td>
-                  <td>
-                    <span className="row-actions">
-                      {product.stock !== null && (
-                        <button type="button" className="button secondary" onClick={() => setRestocking(product)}>
-                          Reponer
-                        </button>
-                      )}
-                      <button type="button" className="link" onClick={() => setEditing(toDraft(product))}>
-                        Editar
-                      </button>
-                    </span>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <DataTable
+            rows={products}
+            rowKey={(product) => product.id}
+            initialSort={{ column: 'nombre', direction: 'asc' }}
+            columns={[
+              { key: 'nombre', header: 'Producto', sortValue: (product) => product.nombre, render: (product) => <strong>{product.nombre}</strong> },
+              { key: 'codigo', header: 'Código de barras', sortValue: (product) => product.codigo, render: (product) => <span className="muted">{product.codigo ?? '—'}</span> },
+              { key: 'precio', header: 'Precio', sortValue: (product) => product.precio, render: (product) => money.format(product.precio) },
+              { key: 'stock', header: 'Stock', sortValue: (product) => product.stock, render: (product) => <StockBadge stock={product.stock} /> },
+              {
+                key: 'activo',
+                header: 'Estado',
+                sortValue: (product) => (product.activo ? 0 : 1),
+                render: (product) => (product.activo ? 'A la venta' : <span className="muted">Oculto en la caja</span>),
+              },
+              {
+                key: 'acciones',
+                header: '',
+                className: 'actions-cell',
+                render: (product) => (
+                  <span className="row-actions">
+                    {product.stock !== null && <IconButton icon="restock" label="Reponer stock" onClick={() => setRestocking(product)} />}
+                    <IconButton icon="edit" label="Editar producto" onClick={() => setEditing(toDraft(product))} />
+                  </span>
+                ),
+              },
+            ]}
+          />
         </div>
       )}
 

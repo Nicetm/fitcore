@@ -540,6 +540,64 @@ input[aria-invalid='true'] {
   border-bottom: 1px solid var(--border);
 }
 
+/* Encabezado que ordena: el ícono tenue indica que se puede ordenar; el activo marca el sentido. */
+.sort-header {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+}
+
+.sort-header .svg-icon {
+  opacity: 0.35;
+}
+
+.sort-header:hover,
+.sort-header.is-active {
+  color: var(--text);
+}
+
+.sort-header:hover .svg-icon,
+.sort-header.is-active .svg-icon {
+  opacity: 1;
+}
+
+.sort-header.is-active .svg-icon {
+  color: var(--accent);
+}
+
+.pagination {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  padding: 10px 0 4px;
+  border-top: 1px solid var(--border);
+}
+
+.pagination > .muted {
+  margin-right: auto;
+}
+
+/* Acciones de fila: íconos compactos alineados a la derecha. */
+.table td.actions-cell {
+  width: 1%;
+  white-space: nowrap;
+}
+
+.table .icon-button,
+.pagination .icon-button {
+  width: 30px;
+  height: 30px;
+}
+
 .table tbody tr {
   cursor: pointer;
 }
@@ -1285,14 +1343,17 @@ span.notice-row:hover strong {
 }
 
 /* El último botón de una fila queda junto al borde: su mensaje se alinea a la derecha para no salirse. */
-.row-actions .icon-button:last-child::after {
+.row-actions .icon-button:last-child::after,
+.pagination .icon-button:last-child::after {
   right: 0;
   left: auto;
   transform: translateY(4px);
 }
 
 .row-actions .icon-button:last-child:hover:not(:disabled)::after,
-.row-actions .icon-button:last-child:focus-visible::after {
+.row-actions .icon-button:last-child:focus-visible::after,
+.pagination .icon-button:last-child:hover:not(:disabled)::after,
+.pagination .icon-button:last-child:focus-visible::after {
   transform: none;
 }
 

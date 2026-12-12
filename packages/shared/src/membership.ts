@@ -43,6 +43,11 @@ function isoDate(date: Date): string {
   return date.toISOString().slice(0, 10);
 }
 
+/** Último vencimiento que cuenta como «por vencer» hoy; sirve para filtrar en la base igual que `membershipStatus`. */
+export function lastRenewalNoticeDay(today: string = todayInChile()): string {
+  return isoDate(new Date(Date.parse(`${today}T00:00:00Z`) + RENEWAL_NOTICE_DAYS * DAY_MS));
+}
+
 /**
  * Último día vigente de un plan que parte en `start` («AAAA-MM-DD»). Igual que `ultimo_dia` en la base
  * de datos: se suman los meses (si el día no existe en ese mes, queda el último del mes) y se resta un día.

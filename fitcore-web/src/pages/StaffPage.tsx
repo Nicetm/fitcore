@@ -1,6 +1,8 @@
 import { formatPhone, formatPhoneInput, INVALID_PHONE_MESSAGE, normalizePhone, PHONE_INPUT_MAX_LENGTH } from '@fitcore/shared/phone';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { DataTable } from '../components/DataTable';
 import { ConfirmDialog } from '../components/Dialog';
+import { IconButton } from '../components/IconButton';
 import { PageHeader } from '../components/PageHeader';
 import { TemporaryPassword } from '../components/TemporaryPassword';
 import { useProfile } from '../lib/session';
@@ -94,37 +96,38 @@ export function StaffPage() {
 
       {staff && (
         <div className="card table-card">
-          <table className="table">
-            <thead>
-              <tr>
-                <th>Nombre</th>
-                <th>Rol</th>
-                <th>WhatsApp</th>
-                <th>Estado</th>
-              </tr>
-            </thead>
-            <tbody>
-              {staff.map((member) => (
-                <tr key={member.id}>
-                  <td>{member.nombre}</td>
-                  <td>{ROLE_LABELS[member.rol]}</td>
-                  <td>
-                    <PhoneCell member={member} onSaved={reload} />
-                  </td>
-                  <td>
-                    <span className="phone-cell">
-                      <span className={member.activo ? 'badge ok' : 'badge danger'}>{member.activo ? 'Activo' : 'Desactivado'}</span>
-                      {member.id !== profile.id && (
-                        <button type="button" className={member.activo ? 'link muted-link' : 'link'} onClick={() => setChangingStatus(member)}>
-                          {member.activo ? 'Desactivar' : 'Activar'}
-                        </button>
-                      )}
+          <DataTable
+            rows={staff}
+            rowKey={(member) => member.id}
+            initialSort={{ column: 'nombre', direction: 'asc' }}
+            columns={[
+              { key: 'nombre', header: 'Nombre', sortValue: (member) => member.nombre, render: (member) => member.nombre },
+              { key: 'rol', header: 'Rol', sortValue: (member) => ROLE_LABELS[member.rol], render: (member) => ROLE_LABELS[member.rol] },
+              { key: 'telefono', header: 'WhatsApp', sortValue: (member) => member.telefono, render: (member) => <PhoneCell member={member} onSaved={reload} /> },
+              {
+                key: 'activo',
+                header: 'Estado',
+                sortValue: (member) => (member.activo ? 0 : 1),
+                render: (member) => <span className={member.activo ? 'badge ok' : 'badge danger'}>{member.activo ? 'Activo' : 'Desactivado'}</span>,
+              },
+              {
+                key: 'acciones',
+                header: '',
+                className: 'actions-cell',
+                render: (member) =>
+                  member.id !== profile.id && (
+                    <span className="row-actions">
+                      <IconButton
+                        icon="power"
+                        label={member.activo ? 'Desactivar cuenta' : 'Activar cuenta'}
+                        danger={member.activo}
+                        onClick={() => setChangingStatus(member)}
+                      />
                     </span>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+                  ),
+              },
+            ]}
+          />
         </div>
       )}
 
@@ -186,9 +189,7 @@ function PhoneCell({ member, onSaved }: { member: StaffRow; onSaved: () => void 
     return (
       <span className="phone-cell">
         {member.telefono ? formatPhone(member.telefono) : <span className="muted">Sin registrar</span>}
-        <button type="button" className="link" onClick={() => setEditing(true)}>
-          Editar
-        </button>
+        <IconButton icon="edit" label="Editar WhatsApp" onClick={() => setEditing(true)} />
       </span>
     );
   }
@@ -204,12 +205,8 @@ function PhoneCell({ member, onSaved }: { member: StaffRow; onSaved: () => void 
         aria-label={`WhatsApp de ${member.nombre}`}
         autoFocus
       />
-      <button type="submit" className="link" disabled={saving}>
-        Guardar
-      </button>
-      <button type="button" className="link muted-link" onClick={() => setEditing(false)}>
-        Cancelar
-      </button>
+      <IconButton type="submit" icon="check" label="Guardar" disabled={saving} />
+      <IconButton icon="close" label="Cancelar" onClick={() => setEditing(false)} />
     </form>
   );
 }

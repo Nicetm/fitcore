@@ -2,6 +2,7 @@ import { formatLongDate, todayInChile } from '@fitcore/shared/membership';
 import { money, PAYMENT_METHOD_LABELS, type PaymentMethod } from '@fitcore/shared/payments';
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
+import { DataTable } from '../components/DataTable';
 import { Dialog } from '../components/Dialog';
 import { IconButton } from '../components/IconButton';
 import { PageHeader } from '../components/PageHeader';
@@ -25,6 +26,27 @@ interface ShiftRow {
   efectivo_esperado: number | null;
   efectivo_contado: number | null;
   notas: string | null;
+}
+
+/** Contado menos esperado; `null` mientras la caja no se cierra. */
+function cashDifference(shift: ShiftRow): number | null {
+  return shift.efectivo_contado === null || shift.efectivo_esperado === null ? null : shift.efectivo_contado - shift.efectivo_esperado;
+}
+
+function DifferenceBadge({ difference }: { difference: number | null }) {
+  if (difference === null) return '—';
+  if (difference === 0) return <span className="badge ok">Cuadra</span>;
+  return (
+    <span className="badge danger">
+      {difference > 0 ? '+' : '−'}
+      {money.format(Math.abs(difference))}
+    </span>
+  );
+}
+
+/** Con tarjeta o en línea el comprobante es el voucher; en efectivo o transferencia, la boleta si se anotó. */
+function receiptLabel(sale: Sale): string {
+  return sale.boleta ?? (sale.venta_pagos.every((payment) => payment.forma !== 'efectivo' && payment.forma !== 'transferencia') ? 'Voucher' : '—');
 }
 
 interface DayData {
@@ -80,6 +102,7 @@ export function SalesPage() {
 
   if (!data) return <p className="muted">Cargando…</p>;
   const name = (id: string | null) => (id ? (data.names.get(id) ?? '—') : '—');
+  const attendedBy = (sale: Sale) => (sale.canal === 'en_linea' ? 'App' : sale.turno_id === null ? `${name(sale.cajero)} (sin caja)` : name(sale.cajero));
 
   return (
     <section>
@@ -111,50 +134,41 @@ export function SalesPage() {
         <p className="muted">No se abrió caja este día.</p>
       ) : (
         <div className="card table-card">
-          <table className="table">
-            <thead>
-              <tr>
-                <th>Abrió</th>
-                <th>Cerró</th>
-                <th>Horario</th>
-                <th>Efectivo inicial</th>
-                <th>Efectivo esperado</th>
-                <th>Contado</th>
-                <th>Diferencia</th>
-                <th>Notas</th>
-              </tr>
-            </thead>
-            <tbody>
-              {data.shifts.map((shift) => {
-                const difference = shift.efectivo_contado === null || shift.efectivo_esperado === null ? null : shift.efectivo_contado - shift.efectivo_esperado;
-                return (
-                  <tr key={shift.id} className="static-row">
-                    <td>{name(shift.abierto_por)}</td>
-                    <td>{shift.cerrado_por ? name(shift.cerrado_por) : <span className="badge ok">Abierta</span>}</td>
-                    <td>
-                      {time.format(new Date(shift.abierto_en))} – {shift.cerrado_en ? time.format(new Date(shift.cerrado_en)) : 'ahora'}
-                    </td>
-                    <td>{money.format(shift.fondo_inicial)}</td>
-                    <td>{shift.efectivo_esperado === null ? '—' : money.format(shift.efectivo_esperado)}</td>
-                    <td>{shift.efectivo_contado === null ? '—' : money.format(shift.efectivo_contado)}</td>
-                    <td>
-                      {difference === null ? (
-                        '—'
-                      ) : difference === 0 ? (
-                        <span className="badge ok">Cuadra</span>
-                      ) : (
-                        <span className="badge danger">
-                          {difference > 0 ? '+' : '−'}
-                          {money.format(Math.abs(difference))}
-                        </span>
-                      )}
-                    </td>
-                    <td className="muted small">{shift.notas ?? ''}</td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+          <DataTable
+            rows={data.shifts}
+            rowKey={(shift) => shift.id}
+            initialSort={{ column: 'horario', direction: 'asc' }}
+            columns={[
+              { key: 'abrio', header: 'Abrió', sortValue: (shift) => name(shift.abierto_por), render: (shift) => name(shift.abierto_por) },
+              {
+                key: 'cerro',
+                header: 'Cerró',
+                sortValue: (shift) => (shift.cerrado_por ? name(shift.cerrado_por) : null),
+                render: (shift) => (shift.cerrado_por ? name(shift.cerrado_por) : <span className="badge ok">Abierta</span>),
+              },
+              {
+                key: 'horario',
+                header: 'Horario',
+                sortValue: (shift) => shift.abierto_en,
+                render: (shift) => `${time.format(new Date(shift.abierto_en))} – ${shift.cerrado_en ? time.format(new Date(shift.cerrado_en)) : 'ahora'}`,
+              },
+              { key: 'fondo', header: 'Efectivo inicial', sortValue: (shift) => shift.fondo_inicial, render: (shift) => money.format(shift.fondo_inicial) },
+              {
+                key: 'esperado',
+                header: 'Efectivo esperado',
+                sortValue: (shift) => shift.efectivo_esperado,
+                render: (shift) => (shift.efectivo_esperado === null ? '—' : money.format(shift.efectivo_esperado)),
+              },
+              {
+                key: 'contado',
+                header: 'Contado',
+                sortValue: (shift) => shift.efectivo_contado,
+                render: (shift) => (shift.efectivo_contado === null ? '—' : money.format(shift.efectivo_contado)),
+              },
+              { key: 'diferencia', header: 'Diferencia', sortValue: cashDifference, render: (shift) => <DifferenceBadge difference={cashDifference(shift)} /> },
+              { key: 'notas', header: 'Notas', className: 'muted small', render: (shift) => shift.notas ?? '' },
+            ]}
+          />
         </div>
       )}
 
@@ -163,25 +177,25 @@ export function SalesPage() {
         <p className="muted">Sin ventas este día.</p>
       ) : (
         <div className="card table-card">
-          <table className="table">
-            <thead>
-              <tr>
-                <th>Hora</th>
-                <th>Cliente</th>
-                <th>Detalle</th>
-                <th>Pago</th>
-                <th>Boleta</th>
-                <th>Atendió</th>
-                <th>Total</th>
-                <th aria-label="Acciones" />
-              </tr>
-            </thead>
-            <tbody>
-              {data.sales.map((sale) => (
-                <tr key={sale.id} className={sale.anulada_en ? 'static-row is-cancelled' : 'static-row'}>
-                  <td>{time.format(new Date(sale.creada_en))}</td>
-                  <td>{sale.cliente_id ? <Link to={`/clientes/${sale.cliente_id}`}>{name(sale.cliente_id)}</Link> : <span className="muted">Sin cliente</span>}</td>
-                  <td>
+          <DataTable
+            rows={data.sales}
+            rowKey={(sale) => sale.id}
+            initialSort={{ column: 'hora', direction: 'desc' }}
+            rowClassName={(sale) => (sale.anulada_en ? 'is-cancelled' : undefined)}
+            columns={[
+              { key: 'hora', header: 'Hora', sortValue: (sale) => sale.creada_en, render: (sale) => time.format(new Date(sale.creada_en)) },
+              {
+                key: 'cliente',
+                header: 'Cliente',
+                sortValue: (sale) => (sale.cliente_id ? name(sale.cliente_id) : null),
+                render: (sale) =>
+                  sale.cliente_id ? <Link to={`/clientes/${sale.cliente_id}`}>{name(sale.cliente_id)}</Link> : <span className="muted">Sin cliente</span>,
+              },
+              {
+                key: 'detalle',
+                header: 'Detalle',
+                render: (sale) => (
+                  <>
                     {sale.venta_items.map((item, index) => (
                       <span key={index} className="block small">
                         {item.cantidad > 1 ? `${item.cantidad} × ` : ''}
@@ -190,27 +204,34 @@ export function SalesPage() {
                       </span>
                     ))}
                     {sale.anulada_en && <span className="block small error">Anulada: {sale.motivo_anulacion}</span>}
-                  </td>
-                  <td className="small">
-                    {sale.venta_pagos.map((payment, index) => (
-                      <span key={index} className="block">
-                        {PAYMENT_METHOD_LABELS[payment.forma]} {sale.venta_pagos.length > 1 && money.format(payment.monto)}
-                        {payment.voucher && <span className="muted"> · voucher {payment.voucher}</span>}
-                      </span>
-                    ))}
-                  </td>
-                  <td className="small">{sale.boleta ?? (sale.venta_pagos.every((payment) => payment.forma !== 'efectivo' && payment.forma !== 'transferencia') ? 'Voucher' : '—')}</td>
-                  <td className="small">{sale.canal === 'en_linea' ? 'App' : sale.turno_id === null ? `${name(sale.cajero)} (sin caja)` : name(sale.cajero)}</td>
-                  <td>
-                    <strong>{money.format(sale.total)}</strong>
-                  </td>
-                  <td>
-                    {!sale.anulada_en && sale.canal === 'caja' && <IconButton icon="close" label="Anular venta" danger onClick={() => setCancelling(sale)} />}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+                  </>
+                ),
+              },
+              {
+                key: 'pago',
+                header: 'Pago',
+                className: 'small',
+                sortValue: (sale) => sale.venta_pagos.map((payment) => PAYMENT_METHOD_LABELS[payment.forma]).join(' + '),
+                render: (sale) =>
+                  sale.venta_pagos.map((payment, index) => (
+                    <span key={index} className="block">
+                      {PAYMENT_METHOD_LABELS[payment.forma]} {sale.venta_pagos.length > 1 && money.format(payment.monto)}
+                      {payment.voucher && <span className="muted"> · voucher {payment.voucher}</span>}
+                    </span>
+                  )),
+              },
+              { key: 'boleta', header: 'Boleta', className: 'small', sortValue: (sale) => sale.boleta, render: receiptLabel },
+              { key: 'atendio', header: 'Atendió', className: 'small', sortValue: attendedBy, render: attendedBy },
+              { key: 'total', header: 'Total', sortValue: (sale) => sale.total, render: (sale) => <strong>{money.format(sale.total)}</strong> },
+              {
+                key: 'acciones',
+                header: '',
+                className: 'actions-cell',
+                render: (sale) =>
+                  !sale.anulada_en && sale.canal === 'caja' && <IconButton icon="close" label="Anular venta" danger onClick={() => setCancelling(sale)} />,
+              },
+            ]}
+          />
         </div>
       )}
 

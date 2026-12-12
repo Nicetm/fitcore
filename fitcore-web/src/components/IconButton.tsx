@@ -6,13 +6,15 @@ interface IconButtonProps {
   label: string;
   danger?: boolean;
   disabled?: boolean;
-  onClick: () => void;
+  /** `submit` envía el formulario que lo contiene; entonces no necesita `onClick`. */
+  type?: 'button' | 'submit';
+  onClick?: () => void;
 }
 
 /** Botón solo con ícono. Siempre lleva su explicación al pasar el mouse. */
-export function IconButton({ icon, label, danger, disabled, onClick }: IconButtonProps) {
+export function IconButton({ icon, label, danger, disabled, type = 'button', onClick }: IconButtonProps) {
   return (
-    <button type="button" className={danger ? 'icon-button danger' : 'icon-button'} aria-label={label} data-tooltip={label} disabled={disabled} onClick={onClick}>
+    <button type={type} className={danger ? 'icon-button danger' : 'icon-button'} aria-label={label} data-tooltip={label} disabled={disabled} onClick={onClick}>
       <Icon name={icon} />
     </button>
   );

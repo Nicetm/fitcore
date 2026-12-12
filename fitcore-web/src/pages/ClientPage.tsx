@@ -7,8 +7,10 @@ import { GOAL_LABELS, PLACE_LABELS, type PlanPlace } from '@fitcore/shared/plan'
 import { formatRut, formatRutInput, normalizeRut } from '@fitcore/shared/rut';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router';
+import { DataTable, type Column } from '../components/DataTable';
 import { ConfirmDialog } from '../components/Dialog';
 import { Icon } from '../components/Icon';
+import { IconButton } from '../components/IconButton';
 import { MembershipBadge } from '../components/MembershipBadge';
 import { PageHeader } from '../components/PageHeader';
 import { TemporaryPassword } from '../components/TemporaryPassword';
@@ -338,12 +340,22 @@ export function ClientPage() {
             <h2>Personal trainer</h2>
             <p>{currentAssignment ? <strong>{staffName(currentAssignment.trainer_id)}</strong> : <span className="muted">Sin trainer asignado</span>}</p>
             <History
-              headers={['Trainer', 'Desde', 'Hasta']}
-              rows={data.assignments.map((assignment) => [
-                staffName(assignment.trainer_id),
-                formatShortDate(assignment.desde),
-                assignment.hasta ? formatShortDate(assignment.hasta) : 'Actual',
-              ])}
+              rows={data.assignments}
+              columns={[
+                { key: 'desde', header: 'Desde', sortValue: (assignment) => assignment.desde, render: (assignment) => formatShortDate(assignment.desde) },
+                {
+                  key: 'hasta',
+                  header: 'Hasta',
+                  sortValue: (assignment) => assignment.hasta,
+                  render: (assignment) => (assignment.hasta ? formatShortDate(assignment.hasta) : 'Actual'),
+                },
+                {
+                  key: 'trainer',
+                  header: 'Trainer',
+                  sortValue: (assignment) => staffName(assignment.trainer_id),
+                  render: (assignment) => staffName(assignment.trainer_id),
+                },
+              ]}
             />
             {isAdmin && (
               <ReassignForm
@@ -379,12 +391,17 @@ export function ClientPage() {
               </p>
             )}
             <History
-              headers={['Período', 'Trainer', 'Pago']}
-              rows={data.companionships.map((item) => [
-                `${formatShortDate(item.inicio)} – ${formatShortDate(item.termino)}`,
-                staffName(item.trainer_id),
-                item.monto === null ? 'Incluido' : money.format(item.monto),
-              ])}
+              rows={data.companionships}
+              columns={[
+                {
+                  key: 'periodo',
+                  header: 'Período',
+                  sortValue: (item) => item.inicio,
+                  render: (item) => `${formatShortDate(item.inicio)} – ${formatShortDate(item.termino)}`,
+                },
+                { key: 'trainer', header: 'Trainer', sortValue: (item) => staffName(item.trainer_id), render: (item) => staffName(item.trainer_id) },
+                { key: 'pago', header: 'Pago', sortValue: (item) => item.monto, render: (item) => (item.monto === null ? 'Incluido' : money.format(item.monto)) },
+              ]}
             />
           </article>
 
@@ -498,11 +515,7 @@ function ClientDataCard({ name, detail, editable, onSaved }: { name: string; det
     <article className="card">
       <div className="card-header">
         <h2>Datos del cliente</h2>
-        {editable && !editing && (
-          <button type="button" className="link" onClick={() => setEditing(true)}>
-            Editar
-          </button>
-        )}
+        {editable && !editing && <IconButton icon="edit" label="Editar datos" onClick={() => setEditing(true)} />}
       </div>
       {!detail.correo && !editing && <p className="notice">Sin correo: el cliente no puede recuperar su clave desde la app.</p>}
       {editing ? (
@@ -590,13 +603,18 @@ function EvaluationSummary({ evaluations, staffName }: { evaluations: Evaluation
         {latest.notas && <Detail label="Notas" value={latest.notas} wide />}
       </dl>
       <History
-        headers={['Fecha', 'Peso', 'Grasa corporal', 'Evaluó']}
-        rows={evaluations.map((evaluation) => [
-          formatShortDate(evaluation.fecha),
-          measure(evaluation.peso_kg, 'kg') ?? '—',
-          measure(evaluation.grasa_pct, '%') ?? '—',
-          staffName(evaluation.evaluado_por),
-        ])}
+        rows={evaluations}
+        columns={[
+          { key: 'fecha', header: 'Fecha', sortValue: (evaluation) => evaluation.fecha, render: (evaluation) => formatShortDate(evaluation.fecha) },
+          { key: 'peso', header: 'Peso', sortValue: (evaluation) => evaluation.peso_kg, render: (evaluation) => measure(evaluation.peso_kg, 'kg') ?? '—' },
+          {
+            key: 'grasa',
+            header: 'Grasa corporal',
+            sortValue: (evaluation) => evaluation.grasa_pct,
+            render: (evaluation) => measure(evaluation.grasa_pct, '%') ?? '—',
+          },
+          { key: 'evaluo', header: 'Evaluó', sortValue: (evaluation) => staffName(evaluation.evaluado_por), render: (evaluation) => staffName(evaluation.evaluado_por) },
+        ]}
       />
     </>
   );
@@ -612,30 +630,23 @@ function Detail({ label, value, wide }: { label: string; value: string | null; w
   );
 }
 
-/** Historial plegable: una tabla con encabezado, la fila más reciente primero. */
-function History({ headers, rows }: { headers: string[]; rows: string[][] }) {
+/** Filas por página en los historiales de la ficha, que van en columnas angostas. */
+const HISTORY_PAGE_SIZE = 10;
+
+/** Historial plegable: una tabla con encabezado, ordenada por la primera columna, lo más reciente primero. */
+function History<T extends { id: number }>({ columns, rows }: { columns: Column<T>[]; rows: T[] }) {
   if (rows.length < 2) return null;
   return (
     <details className="history">
       <summary className="muted small">Historial ({rows.length})</summary>
-      <table className="table compact history-table">
-        <thead>
-          <tr>
-            {headers.map((header) => (
-              <th key={header}>{header}</th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((cells, index) => (
-            <tr key={index}>
-              {cells.map((cell, cellIndex) => (
-                <td key={cellIndex}>{cell}</td>
-              ))}
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      <DataTable
+        className="table compact history-table"
+        rows={rows}
+        rowKey={(row) => row.id}
+        columns={columns}
+        initialSort={{ column: columns[0].key, direction: 'desc' }}
+        pageSize={HISTORY_PAGE_SIZE}
+      />
     </details>
   );
 }
@@ -661,6 +672,8 @@ interface MembershipCardProps {
   canConfirmTransfers?: boolean;
   onChanged: () => void;
 }
+
+const paymentMethods = (sale: Sale) => sale.venta_pagos.map((payment) => PAYMENT_METHOD_LABELS[payment.forma]).join(' + ');
 
 /** Hasta cuándo puede entrenar y lo que ha pagado. Se cobra solo en la caja, así hay un único camino. */
 function MembershipCard({ clientId, memberships, request, requestBlocks, staffName, sales, canSell = false, canConfirmTransfers = false, onChanged }: MembershipCardProps) {
@@ -739,20 +752,20 @@ function MembershipCard({ clientId, memberships, request, requestBlocks, staffNa
           {sales.length > 0 && (
             <>
               <h3 className="table-title">Pagos</h3>
-              <table className="table compact history-table">
-                <thead>
-                  <tr>
-                    <th>Fecha</th>
-                    <th>Qué pagó</th>
-                    <th>Forma de pago</th>
-                    <th>Total</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {sales.map((sale) => (
-                    <tr key={sale.id} className={sale.anulada_en ? 'is-cancelled' : undefined}>
-                      <td>{formatShortDate(todayInChile(new Date(sale.creada_en)))}</td>
-                      <td>
+              <DataTable
+                className="table compact history-table"
+                rows={sales}
+                rowKey={(sale) => sale.id}
+                initialSort={{ column: 'fecha', direction: 'desc' }}
+                pageSize={HISTORY_PAGE_SIZE}
+                rowClassName={(sale) => (sale.anulada_en ? 'is-cancelled' : undefined)}
+                columns={[
+                  { key: 'fecha', header: 'Fecha', sortValue: (sale) => sale.creada_en, render: (sale) => formatShortDate(todayInChile(new Date(sale.creada_en))) },
+                  {
+                    key: 'detalle',
+                    header: 'Qué pagó',
+                    render: (sale) => (
+                      <>
                         {sale.venta_items.map((item, index) => (
                           <span key={index} className="block">
                             {item.cantidad > 1 ? `${item.cantidad} × ` : ''}
@@ -760,13 +773,13 @@ function MembershipCard({ clientId, memberships, request, requestBlocks, staffNa
                           </span>
                         ))}
                         {sale.anulada_en && <span className="block error">Anulada: {sale.motivo_anulacion}</span>}
-                      </td>
-                      <td>{sale.venta_pagos.map((payment) => PAYMENT_METHOD_LABELS[payment.forma]).join(' + ')}</td>
-                      <td>{money.format(sale.total)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+                      </>
+                    ),
+                  },
+                  { key: 'forma', header: 'Forma de pago', sortValue: paymentMethods, render: paymentMethods },
+                  { key: 'total', header: 'Total', sortValue: (sale) => sale.total, render: (sale) => money.format(sale.total) },
+                ]}
+              />
             </>
           )}
         </>
