@@ -6,7 +6,7 @@ import { DataTable } from '../components/DataTable';
 import { Dialog } from '../components/Dialog';
 import { IconButton } from '../components/IconButton';
 import { PageHeader } from '../components/PageHeader';
-import { SALE_SELECT } from '../lib/pos';
+import { SALE_SELECT, timeOnDay } from '../lib/pos';
 import { errorMessage, supabase } from '../lib/supabase';
 import { useToast } from '../lib/toast';
 import type { Sale } from '../lib/types';
@@ -62,11 +62,12 @@ async function loadDay(day: string): Promise<DayData> {
   const to = new Date(Date.parse(`${day}T00:00:00Z`) + 2 * DAY_MS).toISOString();
   const [sales, shifts, people] = await Promise.all([
     supabase.from('ventas').select(SALE_SELECT).gte('creada_en', from).lt('creada_en', to).order('creada_en', { ascending: false }).returns<Sale[]>(),
+    /** Los turnos que estuvieron abiertos ese día, también el que se abrió antes y sigue abierto o cerró después. */
     supabase
       .from('turnos_caja')
       .select('id, abierto_por, cerrado_por, abierto_en, cerrado_en, fondo_inicial, efectivo_esperado, efectivo_contado, notas')
-      .gte('abierto_en', from)
       .lt('abierto_en', to)
+      .or(`cerrado_en.is.null,cerrado_en.gte."${from}"`)
       .order('abierto_en')
       .returns<ShiftRow[]>(),
     supabase.from('perfiles').select('id, nombre').returns<{ id: string; nombre: string }[]>(),
@@ -76,7 +77,9 @@ async function loadDay(day: string): Promise<DayData> {
   const onDay = (timestamp: string) => todayInChile(new Date(timestamp)) === day;
   return {
     sales: (sales.data ?? []).filter((sale) => onDay(sale.creada_en)),
-    shifts: (shifts.data ?? []).filter((shift) => onDay(shift.abierto_en)),
+    shifts: (shifts.data ?? []).filter(
+      (shift) => todayInChile(new Date(shift.abierto_en)) <= day && (shift.cerrado_en === null || todayInChile(new Date(shift.cerrado_en)) >= day),
+    ),
     names: new Map((people.data ?? []).map((person) => [person.id, person.nombre])),
   };
 }
@@ -132,7 +135,7 @@ export function SalesPage() {
 
       <h2 className="section-heading">Cuadres de caja</h2>
       {data.shifts.length === 0 ? (
-        <p className="muted">No se abrió caja este día.</p>
+        <p className="muted">No hubo caja abierta este día.</p>
       ) : (
         <div className="card table-card">
           <DataTable
@@ -151,7 +154,7 @@ export function SalesPage() {
                 key: 'horario',
                 header: 'Horario',
                 sortValue: (shift) => shift.abierto_en,
-                render: (shift) => `${time.format(new Date(shift.abierto_en))} – ${shift.cerrado_en ? time.format(new Date(shift.cerrado_en)) : 'ahora'}`,
+                render: (shift) => `${timeOnDay(shift.abierto_en, day)} – ${shift.cerrado_en ? timeOnDay(shift.cerrado_en, day) : 'sigue abierta'}`,
               },
               { key: 'fondo', header: 'Efectivo inicial', sortValue: (shift) => shift.fondo_inicial, render: (shift) => money.format(shift.fondo_inicial) },
               {

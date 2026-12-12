@@ -553,6 +553,7 @@ input[aria-invalid='true'] {
   font: inherit;
   letter-spacing: inherit;
   text-transform: inherit;
+  white-space: nowrap;
 }
 
 .sort-header .svg-icon {

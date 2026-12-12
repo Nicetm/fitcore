@@ -1,9 +1,18 @@
 import type { WeeklySlot } from '@fitcore/shared/companionship';
-import type { MembershipPlan } from '@fitcore/shared/membership';
+import { formatShortDate, todayInChile, type MembershipPlan } from '@fitcore/shared/membership';
 import type { PaymentMethod, RenewalChannel } from '@fitcore/shared/payments';
 import type { Weekday } from '@fitcore/shared/plan';
 import { supabase } from './supabase';
 import type { ClientRow, Product, Sale } from './types';
+
+const clock = new Intl.DateTimeFormat('es-CL', { hour: '2-digit', minute: '2-digit' });
+
+/** Hora de un momento visto desde el día `day` («AAAA-MM-DD»); si fue otro día antepone la fecha, como en una caja que quedó abierta desde ayer. */
+export function timeOnDay(timestamp: string, day: string = todayInChile()): string {
+  const date = new Date(timestamp);
+  const dateInChile = todayInChile(date);
+  return dateInChile === day ? clock.format(date) : `${formatShortDate(dateInChile)}, ${clock.format(date)}`;
+}
 
 /** La caja abierta (hay un solo cajón): quién la abrió y el efectivo que debería haber. */
 export interface Shift {

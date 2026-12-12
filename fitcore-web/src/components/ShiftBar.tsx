@@ -1,13 +1,11 @@
 import { MANUAL_PAYMENT_METHODS, money, PAYMENT_METHOD_LABELS, type PaymentMethod } from '@fitcore/shared/payments';
 import { useState, type FormEvent } from 'react';
-import type { CashMovement, Shift } from '../lib/pos';
+import { timeOnDay, type CashMovement, type Shift } from '../lib/pos';
 import { errorMessage, supabase } from '../lib/supabase';
 import { useToast } from '../lib/toast';
 import type { Sale } from '../lib/types';
 import { Dialog } from './Dialog';
 import { Icon } from './Icon';
-
-const time = new Intl.DateTimeFormat('es-CL', { hour: '2-digit', minute: '2-digit' });
 
 /** Abrir la caja: el turno parte con el efectivo que hay en el cajón para dar vuelto. */
 export function OpenShiftCard({ onOpened }: { onOpened: () => void }) {
@@ -63,7 +61,7 @@ export function ShiftBar({ shift, sales, movements, onChanged }: ShiftBarProps) 
     <div className="shift-bar">
       <span className="shift-status">
         <span className="live-dot" aria-hidden="true" />
-        Caja abierta por {shift.abierto_por.split(' ')[0]} · {time.format(new Date(shift.abierto_en))}
+        Caja abierta por {shift.abierto_por.split(' ')[0]} · {timeOnDay(shift.abierto_en)}
       </span>
       <button type="button" className="shift-figure" onClick={() => setDialog('detalle')} title="Ver lo vendido en esta caja">
         <span className="muted small">Vendido</span>
