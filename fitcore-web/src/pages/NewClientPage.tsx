@@ -123,9 +123,10 @@ export function NewClientPage() {
       <PageHeader title="Nuevo cliente" back={{ to: '/clientes', label: 'Clientes' }} />
 
       <div className="signup">
-        <form id={FORM_ID} className="card form-card signup-form" onSubmit={(event) => void submit(event)}>
-          <fieldset>
-            <legend>Datos personales</legend>
+        {/* Tres tarjetas en el orden en que se atiende: quién es, qué plan lleva y con qué trainer. */}
+        <form id={FORM_ID} className="signup-steps" onSubmit={(event) => void submit(event)}>
+          <article className="card">
+            <h2>Cliente</h2>
             <div className="grid-3">
               <label className="field">
                 <span>RUT</span>
@@ -139,7 +140,7 @@ export function NewClientPage() {
                 />
                 {rutInvalid && <small className="error">RUT inválido</small>}
               </label>
-              <label className="field">
+              <label className="field span-2">
                 <span>Nombre completo</span>
                 <input value={nombre} onChange={(event) => setNombre(event.target.value)} required />
               </label>
@@ -159,15 +160,20 @@ export function NewClientPage() {
               </label>
               <label className="field">
                 <span>Correo</span>
-                <input type="email" value={correo} onChange={(event) => setCorreo(event.target.value)} required />
-                <small className="muted">Le llega el código si olvida su clave.</small>
+                <input type="email" value={correo} onChange={(event) => setCorreo(event.target.value)} placeholder="nombre@correo.cl" required />
               </label>
             </div>
-          </fieldset>
+          </article>
 
-          <fieldset>
-            <legend>Plan</legend>
-            <div className="tile-grid">
+          <article className="card">
+            <div className="card-header">
+              <h2>Plan</h2>
+              <label className="inline-field">
+                <span className="muted small">Parte el</span>
+                <input type="date" value={inicio} onChange={(event) => setInicio(event.target.value)} required />
+              </label>
+            </div>
+            <div className="tile-grid tile-grid-3">
               {PLANS.map((value) => (
                 <button
                   key={value}
@@ -183,57 +189,45 @@ export function NewClientPage() {
                 </button>
               ))}
             </div>
-          </fieldset>
+          </article>
 
-          <div className="grid-3">
-            <label className="field">
-              <span>Parte el</span>
-              <input type="date" value={inicio} onChange={(event) => setInicio(event.target.value)} required />
-            </label>
-          </div>
-
-          <fieldset>
-            <legend>Mes de acompañamiento incluido</legend>
-            <label className="checkbox">
-              <input type="checkbox" checked={declined} onChange={(event) => setDeclined(event.target.checked)} />
-              <span>El cliente no lo quiere (solo el plan)</span>
-            </label>
-            {!declined &&
-              (schedule ? (
-                <CompanionPicker
-                  schedule={schedule}
-                  trainerId={companion.trainerId}
-                  slots={companion.slots}
-                  onChange={(nextTrainer, slots) => setCompanion({ trainerId: nextTrainer, slots })}
-                />
-              ) : (
-                <p className="muted small">Ningún trainer ha publicado horarios. Pídele al administrador que los revise, o marca que no lo quiere.</p>
-              ))}
-          </fieldset>
-
-          <div className="grid-3">
-            <label className="field">
-              <span>Trainer asignado</span>
-              <select value={assignedTrainerId} onChange={(event) => setTrainerId(event.target.value)} required>
-                <option value="" disabled>
-                  Elige un trainer
-                </option>
-                {trainers.map((trainer) => (
-                  <option key={trainer.id} value={trainer.id}>
-                    {trainer.nombre}
+          <article className="card">
+            <div className="card-header">
+              <h2>Personal trainer</h2>
+              <label className="checkbox">
+                <input type="checkbox" checked={declined} onChange={(event) => setDeclined(event.target.checked)} />
+                <span className="small">No quiere el mes incluido</span>
+              </label>
+            </div>
+            {declined ? (
+              <p className="muted small">Solo el plan: no se le reserva acompañamiento. El trainer asignado igual le arma su plan en la app.</p>
+            ) : schedule ? (
+              <CompanionPicker
+                schedule={schedule}
+                trainerId={companion.trainerId}
+                slots={companion.slots}
+                onChange={(nextTrainer, slots) => setCompanion({ trainerId: nextTrainer, slots })}
+              />
+            ) : (
+              <p className="muted small">Ningún trainer ha publicado horarios. Pídele al administrador que los revise, o marca que no lo quiere.</p>
+            )}
+            <div className="grid-3 signup-assigned">
+              <label className="field">
+                <span>Trainer asignado</span>
+                <select value={assignedTrainerId} onChange={(event) => setTrainerId(event.target.value)} required>
+                  <option value="" disabled>
+                    Elige un trainer
                   </option>
-                ))}
-              </select>
-              <small className="muted">
-                {trainers.length === 0 ? 'No hay trainers activos. Pídele al administrador que los cree.' : 'Le arma su plan en la app. Parte igual al del acompañamiento.'}
-              </small>
-            </label>
-          </div>
-
-          <label className="checkbox">
-            <input type="checkbox" checked={consentimiento} onChange={(event) => setConsentimiento(event.target.checked)} required />
-            <span>{CONSENT_TEXT}</span>
-          </label>
+                  {trainers.map((trainer) => (
+                    <option key={trainer.id} value={trainer.id}>
+                      {trainer.nombre}
+                    </option>
+                  ))}
+                </select>
+                <small className="muted">{trainers.length === 0 ? 'No hay trainers activos. Pídele al administrador que los cree.' : 'Le arma el plan en la app.'}</small>
+              </label>
+            </div>
+          </article>
         </form>
 
         <SignupSummary
@@ -244,8 +238,10 @@ export function NewClientPage() {
           companion={declined ? null : { trainer: companionTrainer?.name, slots: companion.slots, end: schedule?.end }}
           method={formaPago}
           onMethod={setFormaPago}
+          consented={consentimiento}
+          onConsent={setConsentimiento}
           sending={sending}
-          missing={[!companionReady && 'Falta elegir el trainer y el horario del acompañamiento.', !consentimiento && 'Falta que el cliente autorice el uso de sus datos de salud.']}
+          missing={[!companionReady && 'Falta elegir el trainer y el horario del acompañamiento.', !consentimiento && 'Falta la autorización de datos de salud.']}
         />
       </div>
 
@@ -272,13 +268,16 @@ interface SignupSummaryProps {
   companion: { trainer?: string; slots: WeeklySlot[]; end?: string } | null;
   method: PaymentMethod;
   onMethod: (method: PaymentMethod) => void;
+  /** Autorización de datos de salud: se confirma con el cliente justo antes de cobrar. */
+  consented: boolean;
+  onConsent: (consented: boolean) => void;
   sending: boolean;
   /** Lo que falta para cobrar; los `false` no cuentan. */
   missing: (string | false)[];
 }
 
 /** Como el ticket de la caja: lo que se cobra y cómo, a la vista mientras se llenan los datos. */
-function SignupSummary({ firstName, plan, inicio, price, companion, method, onMethod, sending, missing }: SignupSummaryProps) {
+function SignupSummary({ firstName, plan, inicio, price, companion, method, onMethod, consented, onConsent, sending, missing }: SignupSummaryProps) {
   const amount = price === undefined ? '—' : money.format(price);
   const pending = missing.filter((item): item is string => item !== false);
   return (
@@ -316,6 +315,10 @@ function SignupSummary({ firstName, plan, inicio, price, companion, method, onMe
           </button>
         ))}
       </div>
+      <label className="checkbox">
+        <input type="checkbox" form={FORM_ID} checked={consented} onChange={(event) => onConsent(event.target.checked)} required />
+        <span className="small">{CONSENT_TEXT}</span>
+      </label>
       <button type="submit" form={FORM_ID} className="button charge" disabled={sending || pending.length > 0 || price === undefined}>
         {sending ? 'Inscribiendo…' : `Inscribir y cobrar ${price === undefined ? '' : amount}`}
       </button>
