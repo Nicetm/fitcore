@@ -1316,7 +1316,10 @@ span.notice-row:hover strong {
   color: var(--accent);
 }
 
-/* Mi perfil: datos y clave en dos columnas que llenan el ancho; la disponibilidad del trainer debajo, a todo el ancho. */
+/*
+ * Mi perfil: datos y clave en dos columnas que llenan el ancho. El trainer los tiene uno sobre otro a la
+ * izquierda y su disponibilidad a la derecha, con la grilla a todo el ancho de su tarjeta.
+ */
 .profile-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1324,24 +1327,54 @@ span.notice-row:hover strong {
   gap: 16px;
 }
 
+.profile-grid.with-availability {
+  grid-template-columns: minmax(300px, 1fr) minmax(0, 2fr);
+}
+
+.profile-column {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
 @media (max-width: 900px) {
-  .profile-grid {
+  .profile-grid,
+  .profile-grid.with-availability {
     grid-template-columns: minmax(0, 1fr);
   }
 }
 
-/* Disponibilidad del trainer: grilla semanal de bloques de 1 hora. */
-.availability-card {
-  grid-column: 1 / -1;
-}
-
+/* Disponibilidad del trainer: grilla semanal de bloques de 1 hora, a todo el ancho. */
 .availability-scroll {
   overflow-x: auto;
 }
 
 .availability-grid {
+  width: 100%;
+  min-width: 320px;
   border-collapse: separate;
   border-spacing: 6px 4px;
+  table-layout: fixed;
+}
+
+.availability-grid thead th:first-child {
+  width: 52px;
+}
+
+.availability-grid td .slot {
+  width: 100%;
+}
+
+.availability-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.availability-footer .actions {
+  margin: 0;
 }
 
 .availability-grid th {
@@ -1373,7 +1406,25 @@ span.notice-row:hover strong {
 
 .slot.is-taken {
   background: var(--accent);
+  color: var(--on-accent);
   cursor: not-allowed;
+}
+
+/* Reservado desde la app y aún sin pagar: se libera si no paga a tiempo. */
+.slot.is-taken.is-pending {
+  background: repeating-linear-gradient(135deg, var(--accent) 0 6px, color-mix(in srgb, var(--accent) 55%, transparent) 6px 12px);
+}
+
+/* Nombre del alumno dentro del bloque; el completo, con las fechas, en el título. */
+.slot-name {
+  display: block;
+  overflow: hidden;
+  padding: 0 4px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  line-height: 20px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .availability-legend {

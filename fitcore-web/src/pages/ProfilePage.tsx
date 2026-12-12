@@ -1,6 +1,6 @@
 import { passwordProblem } from '@fitcore/shared/password';
 import { formatPhoneInput, INVALID_PHONE_MESSAGE, normalizePhone, PHONE_INPUT_MAX_LENGTH } from '@fitcore/shared/phone';
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { AvailabilityCard } from '../components/AvailabilityCard';
 import { PageHeader } from '../components/PageHeader';
 import { useProfile, useSession } from '../lib/session';
@@ -19,6 +19,7 @@ export function ProfilePage() {
   const [password, setPassword] = useState('');
   const [confirmation, setConfirmation] = useState('');
   const [savingPassword, setSavingPassword] = useState(false);
+  const isTrainer = profile.rol === 'trainer';
 
   useEffect(() => {
     supabase
@@ -81,58 +82,65 @@ export function ProfilePage() {
         }
       />
 
-      <div className="profile-grid">
-        <form className="card form-card" onSubmit={(event) => void saveData(event)}>
-          <h2>Mis datos</h2>
-          <label className="field">
-            <span>Nombre completo</span>
-            <input value={nombre} onChange={(event) => setNombre(event.target.value)} required />
-          </label>
-          <label className="field">
-            <span>WhatsApp</span>
-            <input
-              type="tel"
-              value={telefono}
-              maxLength={PHONE_INPUT_MAX_LENGTH}
-              onChange={(event) => setTelefono(formatPhoneInput(event.target.value))}
-              placeholder="+56 9 1234 5678"
-            />
-            {profile.rol === 'trainer' && <small className="muted">Tus alumnos te escriben a este número desde la app.</small>}
-          </label>
-          <label className="field">
-            <span>Correo de ingreso</span>
-            <input value={session?.user.email ?? ''} disabled />
-            <small className="muted">
-              {profile.rol === 'admin' ? 'Se cambia en Personal, con el lápiz de tu fila.' : 'Para cambiarlo, pídeselo al administrador.'}
-            </small>
-          </label>
-          <div className="actions">
-            <button type="submit" className="button" disabled={savingData}>
-              {savingData ? 'Guardando…' : 'Guardar datos'}
-            </button>
-          </div>
-        </form>
+      <div className={isTrainer ? 'profile-grid with-availability' : 'profile-grid'}>
+        <ProfileColumn stacked={isTrainer}>
+          <form className="card form-card" onSubmit={(event) => void saveData(event)}>
+            <h2>Mis datos</h2>
+            <label className="field">
+              <span>Nombre completo</span>
+              <input value={nombre} onChange={(event) => setNombre(event.target.value)} required />
+            </label>
+            <label className="field">
+              <span>WhatsApp</span>
+              <input
+                type="tel"
+                value={telefono}
+                maxLength={PHONE_INPUT_MAX_LENGTH}
+                onChange={(event) => setTelefono(formatPhoneInput(event.target.value))}
+                placeholder="+56 9 1234 5678"
+              />
+              {isTrainer && <small className="muted">Tus alumnos te escriben a este número desde la app.</small>}
+            </label>
+            <label className="field">
+              <span>Correo de ingreso</span>
+              <input value={session?.user.email ?? ''} disabled />
+              <small className="muted">
+                {profile.rol === 'admin' ? 'Se cambia en Personal, con el lápiz de tu fila.' : 'Para cambiarlo, pídeselo al administrador.'}
+              </small>
+            </label>
+            <div className="actions">
+              <button type="submit" className="button" disabled={savingData}>
+                {savingData ? 'Guardando…' : 'Guardar datos'}
+              </button>
+            </div>
+          </form>
 
-        <form className="card form-card" onSubmit={(event) => void savePassword(event)}>
-          <h2>Cambiar clave</h2>
-          <label className="field">
-            <span>Clave nueva</span>
-            <input type="password" autoComplete="new-password" value={password} onChange={(event) => setPassword(event.target.value)} required />
-            <small className="muted">Al menos 8 caracteres, con letras y números.</small>
-          </label>
-          <label className="field">
-            <span>Repite la clave</span>
-            <input type="password" autoComplete="new-password" value={confirmation} onChange={(event) => setConfirmation(event.target.value)} required />
-          </label>
-          <div className="actions">
-            <button type="submit" className="button" disabled={savingPassword}>
-              {savingPassword ? 'Guardando…' : 'Cambiar clave'}
-            </button>
-          </div>
-        </form>
+          <form className="card form-card" onSubmit={(event) => void savePassword(event)}>
+            <h2>Cambiar clave</h2>
+            <label className="field">
+              <span>Clave nueva</span>
+              <input type="password" autoComplete="new-password" value={password} onChange={(event) => setPassword(event.target.value)} required />
+              <small className="muted">Al menos 8 caracteres, con letras y números.</small>
+            </label>
+            <label className="field">
+              <span>Repite la clave</span>
+              <input type="password" autoComplete="new-password" value={confirmation} onChange={(event) => setConfirmation(event.target.value)} required />
+            </label>
+            <div className="actions">
+              <button type="submit" className="button" disabled={savingPassword}>
+                {savingPassword ? 'Guardando…' : 'Cambiar clave'}
+              </button>
+            </div>
+          </form>
+        </ProfileColumn>
 
-        {profile.rol === 'trainer' && <AvailabilityCard trainerId={profile.id} />}
+        {isTrainer && <AvailabilityCard trainerId={profile.id} />}
       </div>
     </section>
   );
+}
+
+/** El trainer tiene sus datos y su clave uno sobre otro, junto a la disponibilidad; el resto, lado a lado. */
+function ProfileColumn({ stacked, children }: { stacked: boolean; children: ReactNode }) {
+  return stacked ? <div className="profile-column">{children}</div> : <>{children}</>;
 }
