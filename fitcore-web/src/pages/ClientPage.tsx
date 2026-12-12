@@ -176,7 +176,7 @@ export function ClientPage() {
   const resetPassword = async () => {
     setConfirmingReset(false);
     try {
-      const result = await invoke<{ claveTemporal: string }>('restablecer-clave', { clienteId: id });
+      const result = await invoke<{ claveTemporal: string }>('restablecer-clave', { personaId: id });
       setTemporaryPassword(result.claveTemporal);
     } catch (caught) {
       toast.error(errorMessage(caught));
