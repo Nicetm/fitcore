@@ -92,7 +92,7 @@ function PricesCard({ prices, onSaved }: { prices: Prices; onSaved: () => void }
   return (
     <form className="card form-card" onSubmit={(event) => void save(event)}>
       <h2>Precios</h2>
-      <p className="muted small">Se muestran en la app al renovar y completan el monto al registrar un pago.</p>
+      <p className="muted small">Son los que cobra la caja y los que ve el cliente en la app al renovar.</p>
       {PLANS.map((plan) => (
         <label key={plan} className="field">
           <span>
@@ -115,7 +115,7 @@ function PricesCard({ prices, onSaved }: { prices: Prices; onSaved: () => void }
           {prices.companion !== undefined && <span className="muted"> · actual {money.format(prices.companion)}</span>}
         </span>
         <input type="number" min={1} step={1} value={companion} onChange={(event) => setCompanion(event.target.value)} required />
-        <small className="muted">Se suma al plan cuando el cliente lo contrata al renovar desde la app.</small>
+        <small className="muted">Un mes, hasta 3 días por semana. Se cobra aparte del plan, en la caja o desde la app.</small>
       </label>
       <div className="actions">
         <button type="submit" className="button" disabled={saving}>

@@ -39,6 +39,8 @@ interface Context {
   nombre: string;
   zonas: Zone[];
   equipoCasa: Equipment[];
+  /** Días por semana que anotó el trainer en la última evaluación; `null` sin evaluación. */
+  diasSemana: number | null;
   routines: PlanRoutineRow[];
 }
 
@@ -87,12 +89,12 @@ async function loadContext(clientId: string, place: PlanPlace): Promise<Context>
     supabase.from('perfiles').select('nombre').eq('id', clientId).single<{ nombre: string }>(),
     supabase
       .from('evaluaciones')
-      .select('zonas_cuidar, equipo_casa')
+      .select('zonas_cuidar, equipo_casa, dias_semana')
       .eq('cliente_id', clientId)
       .order('fecha', { ascending: false })
       .order('id', { ascending: false })
       .limit(1)
-      .maybeSingle<{ zonas_cuidar: Zone[]; equipo_casa: Equipment[] }>(),
+      .maybeSingle<{ zonas_cuidar: Zone[]; equipo_casa: Equipment[]; dias_semana: number }>(),
     supabase
       .from('planes')
       .select('rutinas(id, nombre, orden, dias, ejercicios_rutina(id, orden, ejercicio_id, series, reps_min, reps_max, descanso_seg, carga_kg))')
@@ -126,6 +128,7 @@ async function loadContext(clientId: string, place: PlanPlace): Promise<Context>
     nombre: profile.data!.nombre,
     zonas: evaluation.data?.zonas_cuidar ?? [],
     equipoCasa: evaluation.data?.equipo_casa ?? [],
+    diasSemana: evaluation.data?.dias_semana ?? null,
     routines,
   };
 }
@@ -174,6 +177,8 @@ export function PlanEditorPage() {
   }, [dirty]);
 
   const equipment = place === 'gimnasio' ? ALL_EQUIPMENT : (context?.equipoCasa ?? []);
+  /** Días de la semana con al menos una rutina, para compararlos con los de la evaluación. */
+  const plannedDays = WEEKDAYS.filter((day) => routines.some((routine) => routine.dias.includes(day)));
   const available = useMemo(() => exercisesForEquipment(equipment), [equipment]);
 
   const updateRoutine = (index: number, change: Partial<PlanRoutineRow>) =>
@@ -296,6 +301,16 @@ export function PlanEditorPage() {
         <p className="notice">Zonas a cuidar: {context.zonas.map((zone) => ZONE_LABELS[zone]).join(', ')}. Los ejercicios que las exigen se marcan en naranjo.</p>
       )}
 
+      {/* Lo que dijo el cliente en la evaluación y lo que pide este plan deben calzar. */}
+      {/* Solo en el gimnasio: el plan casa es un complemento y suele tener menos días. */}
+      {place === 'gimnasio' && context.diasSemana !== null && plannedDays.length > 0 && plannedDays.length !== context.diasSemana && (
+        <p className="notice notice-warning">
+          En la evaluación dijo que entrena {context.diasSemana} {context.diasSemana === 1 ? 'día' : 'días'} por semana, y este plan tiene rutinas{' '}
+          {plannedDays.length} {plannedDays.length === 1 ? 'día' : 'días'} ({plannedDays.map((day) => WEEKDAY_LABELS[day]).join(', ')}). Ajusta los días de las
+          rutinas o actualiza la evaluación.
+        </p>
+      )}
+
       {routines.map((routine, routineIndex) => (
         <article key={routine.id ?? `nueva-${routineIndex}`} className="card routine">
           <div className="routine-header">
@@ -337,7 +352,9 @@ export function PlanEditorPage() {
                   <th>Series</th>
                   <th>Reps / seg</th>
                   <th>Descanso (s)</th>
-                  <th>Carga inicial (kg)</th>
+                  <th title="Con esta carga parte la app. Después la sube o la baja sola según cómo le fue al cliente en cada serie.">
+                    Carga inicial (kg) <span className="muted">ⓘ</span>
+                  </th>
                   <th />
                 </tr>
               </thead>

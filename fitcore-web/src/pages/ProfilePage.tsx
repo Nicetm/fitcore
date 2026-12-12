@@ -102,7 +102,9 @@ export function ProfilePage() {
           <label className="field">
             <span>Correo de ingreso</span>
             <input value={session?.user.email ?? ''} disabled />
-            <small className="muted">Para cambiarlo, pídeselo al administrador.</small>
+            <small className="muted">
+              {profile.rol === 'admin' ? 'Se cambia en Personal, con el lápiz de tu fila.' : 'Para cambiarlo, pídeselo al administrador.'}
+            </small>
           </label>
           <div className="actions">
             <button type="submit" className="button" disabled={savingData}>

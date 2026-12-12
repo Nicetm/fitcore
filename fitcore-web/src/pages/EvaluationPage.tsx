@@ -166,7 +166,8 @@ export function EvaluationPage() {
           </article>
 
           <article className="card">
-            <h2>Para armar su rutina</h2>
+            <h2>Disponibilidad y equipo en casa</h2>
+            <p className="muted small">Lo anotas tú con lo que te cuenta el cliente. Sirve para armar sus planes: el de gimnasio debería tener estos días.</p>
             <div className="grid-3">
               <label className="field">
                 <span>Días por semana</span>
@@ -189,7 +190,9 @@ export function EvaluationPage() {
               selected={equipoCasa}
               onToggle={(item) => setEquipoCasa(toggle(equipoCasa, item))}
             />
-            <p className="muted small hint">Sin equipo marcado, el plan de casa solo usa ejercicios con el peso del cuerpo.</p>
+            <p className="muted small hint">
+              El plan casa solo propone ejercicios que se pueden hacer con este equipo. Sin nada marcado, solo con el peso del cuerpo.
+            </p>
           </article>
 
           <article className="card">

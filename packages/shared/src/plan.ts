@@ -19,7 +19,8 @@ export type Weekday = 1 | 2 | 3 | 4 | 5 | 6 | 7;
 
 export const WEEKDAYS: Weekday[] = [1, 2, 3, 4, 5, 6, 7];
 
-export const WEEKDAY_SHORT: Record<Weekday, string> = { 1: 'L', 2: 'M', 3: 'M', 4: 'J', 5: 'V', 6: 'S', 7: 'D' };
+/** Dos letras: con una sola, martes y miércoles quedaban ambos «M». */
+export const WEEKDAY_SHORT: Record<Weekday, string> = { 1: 'Lu', 2: 'Ma', 3: 'Mi', 4: 'Ju', 5: 'Vi', 6: 'Sá', 7: 'Do' };
 
 export const WEEKDAY_LABELS: Record<Weekday, string> = {
   1: 'lunes',
