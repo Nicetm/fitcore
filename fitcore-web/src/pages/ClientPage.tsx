@@ -680,6 +680,8 @@ function MembershipCard({ clientId, memberships, request, requestBlocks, staffNa
   const [current] = memberships;
   const status = current && membershipStatus(current.vence);
   const sellLink = `/caja?cliente=${clientId}`;
+  /** El aviso «viene a pagar» ya trae el botón a la caja (con la solicitud cargada): no se repite en el encabezado. */
+  const requestSoldAtGym = canSell && request?.medio === 'en_gimnasio';
   const toast = useToast();
   const [reviewing, setReviewing] = useState<'confirmar' | 'rechazar'>();
 
@@ -699,7 +701,7 @@ function MembershipCard({ clientId, memberships, request, requestBlocks, staffNa
     <article className="card">
       <div className="card-header">
         <h2>Membresía</h2>
-        {canSell && (
+        {canSell && !requestSoldAtGym && (
           <Link to={sellLink} className="button secondary with-icon" title="Abre la caja con este cliente para venderle un plan, personal trainer o productos">
             <Icon name="cash" />
             Atender en la caja
@@ -730,9 +732,9 @@ function MembershipCard({ clientId, memberships, request, requestBlocks, staffNa
               </button>
             </div>
           ) : (
-            request.medio === 'en_gimnasio' &&
-            canSell && (
-              <Link to={sellLink} className="button">
+            requestSoldAtGym && (
+              <Link to={sellLink} className="button with-icon">
+                <Icon name="cash" />
                 Atender en la caja
               </Link>
             )
