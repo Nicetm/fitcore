@@ -322,19 +322,20 @@ as $$ select 'Plan ' || p_plan::text $$;
 
 -- ---------------------------------------------------------------- Horarios de acompañamiento
 
-/** Bloques publicados por los trainers activos para el próximo mes de acompañamiento del cliente. Uso interno. */
-create function public.horarios_para(p_cliente uuid)
+/**
+ * Bloques publicados por los trainers activos para un mes de acompañamiento (`p_inicio` a fin de mes), con
+ * los que ya tomó otro alumno en ese período. `p_cliente` no cuenta como «otro» (sus reservas se reemplazan);
+ * es nulo en una inscripción, cuando el cliente aún no existe. Uso interno.
+ */
+create function public.horarios_periodo(p_inicio date, p_cliente uuid)
 returns table (trainer_id uuid, trainer text, dia smallint, hora smallint, tomado boolean, inicio date, termino date)
 language sql stable security definer set search_path = ''
 as $$
-  with periodo as (
-    select public.inicio_acompanamiento(p_cliente) as inicio,
-           public.ultimo_dia('mensual', public.inicio_acompanamiento(p_cliente)) as termino
-  )
+  with periodo as (select p_inicio as inicio, public.ultimo_dia('mensual', p_inicio) as termino)
   select d.trainer_id, p.nombre, d.dia, d.hora,
     exists (
       select 1 from public.bloques_acompanamiento b
-      where b.trainer_id = d.trainer_id and b.dia = d.dia and b.hora = d.hora and b.cliente_id <> p_cliente
+      where b.trainer_id = d.trainer_id and b.dia = d.dia and b.hora = d.hora and b.cliente_id is distinct from p_cliente
         and daterange(b.inicio, b.termino, '[]') && daterange(periodo.inicio, periodo.termino, '[]')
         and not public.reserva_vencida(b)
     ),
@@ -344,6 +345,12 @@ as $$
   cross join periodo
   order by p.nombre, d.trainer_id, d.dia, d.hora
 $$;
+
+/** Bloques para el próximo mes de acompañamiento del cliente. Uso interno. */
+create function public.horarios_para(p_cliente uuid)
+returns table (trainer_id uuid, trainer text, dia smallint, hora smallint, tomado boolean, inicio date, termino date)
+language sql stable security definer set search_path = ''
+as $$ select * from public.horarios_periodo(public.inicio_acompanamiento(p_cliente), p_cliente) $$;
 
 /** El cliente, desde la app. Sus propias reservas no cuentan como tomadas: una nueva elección las reemplaza. */
 create or replace function public.horarios_acompanamiento()
@@ -368,6 +375,19 @@ begin
     raise exception 'Solo la caja consulta horarios para un cliente' using errcode = '42501';
   end if;
   return query select * from public.horarios_para(p_cliente);
+end
+$$;
+
+/** En la inscripción: horarios para el mes de acompañamiento incluido, que parte con el plan (`p_inicio`). */
+create function public.horarios_alta(p_inicio date)
+returns table (trainer_id uuid, trainer text, dia smallint, hora smallint, tomado boolean, inicio date, termino date)
+language plpgsql stable security definer set search_path = ''
+as $$
+begin
+  if not public.es_caja() then
+    raise exception 'Solo recepción inscribe clientes' using errcode = '42501';
+  end if;
+  return query select * from public.horarios_periodo(p_inicio, null);
 end
 $$;
 
@@ -925,6 +945,9 @@ $$;
 /**
  * Alta de un cliente. Es una venta: la hace recepción con la caja abierta y el plan se cobra al precio de
  * la lista (la caja no fija montos). El primer pago queda como venta del turno abierto.
+ * El mes de acompañamiento incluido parte con el plan y reserva los horarios elegidos con las mismas reglas
+ * que el pagado (publicados por el trainer, un alumno por bloque). Sin trainer de acompañamiento, el cliente
+ * no lo quiso y no se crea.
  */
 drop function public.registrar_cliente(uuid, uuid, text, text, date, text, text, public.plan_membresia, date, integer, public.forma_pago, uuid, boolean);
 create function public.registrar_cliente(
@@ -939,13 +962,17 @@ create function public.registrar_cliente(
   p_inicio date,
   p_forma_pago public.forma_pago,
   p_trainer uuid,
-  p_consentimiento boolean
+  p_consentimiento boolean,
+  p_trainer_acompanamiento uuid,
+  p_bloques jsonb
 ) returns void
 language plpgsql security definer set search_path = ''
 as $$
 declare
   hoy date := public.hoy_chile();
   v_turno bigint := public.turno_abierto();
+  v_acompanamiento bigint;
+  v_fin_acompanamiento date := public.ultimo_dia('mensual', p_inicio);
   v_monto integer;
   v_membresia bigint;
   v_venta bigint;
@@ -981,8 +1008,12 @@ begin
   values (p_id, p_plan, p_inicio, v_vence, v_monto, p_forma_pago, p_creado_por)
   returning id into v_membresia;
   insert into public.asignaciones (cliente_id, trainer_id, desde) values (p_id, p_trainer, hoy);
-  insert into public.acompanamientos (cliente_id, trainer_id, tipo, inicio, termino)
-  values (p_id, p_trainer, 'incluido', hoy, public.ultimo_dia('mensual', hoy));
+  if p_trainer_acompanamiento is not null then
+    insert into public.acompanamientos (cliente_id, trainer_id, tipo, inicio, termino)
+    values (p_id, p_trainer_acompanamiento, 'incluido', p_inicio, v_fin_acompanamiento)
+    returning id into v_acompanamiento;
+    perform public.insertar_bloques(p_id, p_trainer_acompanamiento, p_bloques, p_inicio, v_fin_acompanamiento, null, null, v_acompanamiento);
+  end if;
 
   insert into public.ventas (cliente_id, canal, cajero, turno_id, total)
   values (p_id, 'caja', p_creado_por, v_turno, v_monto)
@@ -1063,18 +1094,18 @@ drop function public.corregir_membresia(bigint, public.plan_membresia, date, int
 -- ---------------------------------------------------------------- Permisos
 
 revoke execute on function
-  public.cambiar_trainer_vigente, public.insertar_bloques, public.agregar_acompanamiento, public.horarios_para,
+  public.cambiar_trainer_vigente, public.insertar_bloques, public.agregar_acompanamiento, public.horarios_para, public.horarios_periodo,
   public.fecha_corta, public.describir_periodo, public.nombre_plan, public.efectivo_esperado, public.crear_venta,
   public.items_de_solicitud, public.monto_solicitud
   from public, anon, authenticated;
 
 revoke execute on function
-  public.es_caja, public.turno_abierto, public.puede_ver_venta, public.horarios_acompanamiento_de, public.caja_abierta,
+  public.es_caja, public.turno_abierto, public.puede_ver_venta, public.horarios_acompanamiento_de, public.horarios_alta, public.caja_abierta,
   public.abrir_turno, public.registrar_movimiento_caja, public.cerrar_turno, public.registrar_venta, public.anular_venta,
   public.confirmar_transferencia, public.rechazar_transferencia, public.guardar_producto, public.reponer_stock, public.mis_avisos
   from public, anon;
 grant execute on function
-  public.es_caja, public.turno_abierto, public.puede_ver_venta, public.horarios_acompanamiento_de, public.caja_abierta,
+  public.es_caja, public.turno_abierto, public.puede_ver_venta, public.horarios_acompanamiento_de, public.horarios_alta, public.caja_abierta,
   public.abrir_turno, public.registrar_movimiento_caja, public.cerrar_turno, public.registrar_venta, public.anular_venta,
   public.confirmar_transferencia, public.rechazar_transferencia, public.guardar_producto, public.reponer_stock, public.mis_avisos
   to authenticated;

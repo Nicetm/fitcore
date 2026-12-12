@@ -36,10 +36,17 @@ export interface TrainerSchedule {
   slots: (WeeklySlot & { taken: boolean })[];
 }
 
+/** Un mes de acompañamiento: desde/hasta y los horarios publicados de cada trainer, con los ya tomados marcados. */
+export interface CompanionSchedule {
+  start: string;
+  end: string;
+  trainers: TrainerSchedule[];
+}
+
 /** Lo que ve la caja de un cliente: su aviso desde la app y los horarios para el próximo mes de acompañamiento. */
 export interface ClientContext {
   request?: { plan: MembershipPlan; medio: RenewalChannel; trainerId: string | null; slots: WeeklySlot[]; creadaEn: string };
-  companion: { start: string; end: string; trainers: TrainerSchedule[] } | undefined;
+  companion: CompanionSchedule | undefined;
 }
 
 /** Línea de la venta. Los precios los pone la base de datos (lista vigente); aquí solo se muestran. */
@@ -123,13 +130,6 @@ export async function loadClientContext(clientId: string): Promise<ClientContext
   const failed = request.error ?? schedule.error;
   if (failed) throw failed;
 
-  const rows = schedule.data ?? [];
-  const trainers = new Map<string, TrainerSchedule>();
-  for (const row of rows) {
-    const trainer = trainers.get(row.trainer_id) ?? { id: row.trainer_id, name: row.trainer, slots: [] };
-    trainer.slots.push({ day: row.dia, hour: row.hora, taken: row.tomado });
-    trainers.set(row.trainer_id, trainer);
-  }
   return {
     request: request.data
       ? {
@@ -140,8 +140,27 @@ export async function loadClientContext(clientId: string): Promise<ClientContext
           creadaEn: request.data.creada_en,
         }
       : undefined,
-    companion: rows[0] ? { start: rows[0].inicio, end: rows[0].termino, trainers: [...trainers.values()] } : undefined,
+    companion: toSchedule(schedule.data ?? []),
   };
+}
+
+/** Agrupa por trainer las filas de `horarios_acompanamiento_de` y `horarios_alta`. Sin filas, nadie publicó horarios. */
+function toSchedule(rows: ScheduleRow[]): CompanionSchedule | undefined {
+  const trainers = new Map<string, TrainerSchedule>();
+  for (const row of rows) {
+    const trainer = trainers.get(row.trainer_id) ?? { id: row.trainer_id, name: row.trainer, slots: [] };
+    trainer.slots.push({ day: row.dia, hour: row.hora, taken: row.tomado });
+    trainers.set(row.trainer_id, trainer);
+  }
+  return rows[0] ? { start: rows[0].inicio, end: rows[0].termino, trainers: [...trainers.values()] } : undefined;
+}
+
+/** Horarios para el mes de acompañamiento incluido en una inscripción, que parte con el plan. */
+export async function loadSignupSchedule(start: string): Promise<CompanionSchedule | undefined> {
+  // Sin tipos generados de la base de datos: se declara la forma de las filas.
+  const { data, error } = await (supabase.rpc('horarios_alta', { p_inicio: start }) as PromiseLike<{ data: ScheduleRow[] | null; error: Error | null }>);
+  if (error) throw error;
+  return toSchedule(data ?? []);
 }
 
 function toItem(line: SaleLine): object {

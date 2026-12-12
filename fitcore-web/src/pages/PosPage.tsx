@@ -1,4 +1,4 @@
-import { describeSlots, formatHour, sameSlot, type WeeklySlot } from '@fitcore/shared/companionship';
+import { describeSlots } from '@fitcore/shared/companionship';
 import {
   formatLongDate,
   formatShortDate,
@@ -11,10 +11,10 @@ import {
   type MembershipPlan,
 } from '@fitcore/shared/membership';
 import { MANUAL_PAYMENT_METHODS, money, PAYMENT_METHOD_LABELS, type PaymentMethod } from '@fitcore/shared/payments';
-import { WEEKDAY_LABELS, WEEKDAYS } from '@fitcore/shared/plan';
 import { formatRut, normalizeRut } from '@fitcore/shared/rut';
 import { useCallback, useEffect, useMemo, useState, type KeyboardEvent } from 'react';
 import { Link, useSearchParams } from 'react-router';
+import { CompanionPicker } from '../components/CompanionPicker';
 import { Icon, type IconName } from '../components/Icon';
 import { IconButton } from '../components/IconButton';
 import { MembershipBadge } from '../components/MembershipBadge';
@@ -232,6 +232,8 @@ function SaleScreen({ catalog, client, done, onSelectClient, onSold, onNext }: S
   const status = client ? membershipStatus(client.vence) : undefined;
   const hasTimeLeft = status?.kind === 'vigente' && status.daysLeft > RENEWAL_NOTICE_DAYS;
   const start = client ? renewalStart(client.vence) : todayInChile();
+  /** El próximo mes de acompañamiento parte después de hoy solo si ya tiene uno vigente o por empezar. */
+  const companionBooked = context?.companion !== undefined && context.companion.start > todayInChile();
 
   return (
     <div className="pos">
@@ -285,13 +287,19 @@ function SaleScreen({ catalog, client, done, onSelectClient, onSold, onNext }: S
                   onClick={() => setLines((current) => [...current, { kind: 'acompanamiento', trainerId: '', slots: [] }])}
                 >
                   <Icon name="plus" />
-                  Agregar · {money.format(companionPrice)} al mes
+                  {companionBooked ? 'Agregar el mes siguiente' : 'Agregar'} · {money.format(companionPrice)} al mes
                 </button>
               )}
             </div>
+            {/* Como con el plan: si ya tiene un mes vigente (pagado o incluido en el alta), el nuevo parte cuando ese termina. */}
+            {companionBooked && (
+              <p className="notice notice-warning">
+                Ya tiene acompañamiento vigente. Si agrega otro mes, parte el {formatLongDate(context.companion.start)}.
+              </p>
+            )}
             {companion && (
               <CompanionPicker
-                companion={context.companion}
+                schedule={context.companion}
                 trainerId={companion.trainerId}
                 slots={companion.slots}
                 onChange={(trainerId, slots) =>
@@ -566,77 +574,6 @@ function TicketLine({ line, price, products, companion, start, onChange }: Ticke
         <IconButton icon="close" label="Quitar de la venta" onClick={() => onChange(null)} />
       </div>
     </li>
-  );
-}
-
-interface CompanionPickerProps {
-  companion: NonNullable<ClientContext['companion']>;
-  trainerId: string;
-  slots: WeeklySlot[];
-  onChange: (trainerId: string, slots: WeeklySlot[]) => void;
-}
-
-/** Trainer y un horario por día (se repite cada semana), entre los que nadie tomó. */
-function CompanionPicker({ companion, trainerId, slots, onChange }: CompanionPickerProps) {
-  const trainer = companion.trainers.find((candidate) => candidate.id === trainerId);
-  const pick = (slot: WeeklySlot) => {
-    const sameDay = slots.find((current) => current.day === slot.day);
-    const others = slots.filter((current) => current.day !== slot.day);
-    onChange(trainerId, sameDay && sameSlot(sameDay, slot) ? others : [...others, slot]);
-  };
-
-  return (
-    <div className="pos-companion">
-      <p className="muted small">
-        Un mes: del {formatShortDate(companion.start)} al {formatShortDate(companion.end)}.
-      </p>
-      <div className="chips">
-        {companion.trainers.map((candidate) => {
-          const free = candidate.slots.filter((slot) => !slot.taken).length;
-          return (
-            <button
-              key={candidate.id}
-              type="button"
-              className={candidate.id === trainerId ? 'chip is-on' : 'chip'}
-              disabled={free === 0}
-              title={free === 0 ? 'Sin horarios libres' : `${free} horarios libres`}
-              onClick={() => onChange(candidate.id, [])}
-            >
-              {candidate.name}
-            </button>
-          );
-        })}
-      </div>
-      {trainer && (
-        <div className="slot-days">
-          {WEEKDAYS.filter((day) => trainer.slots.some((slot) => slot.day === day)).map((day) => (
-            <div key={day} className="slot-day">
-              <span className="muted small slot-day-name">{WEEKDAY_LABELS[day]}</span>
-              <div className="chips">
-                {trainer.slots
-                  .filter((slot) => slot.day === day)
-                  .map((slot) => {
-                    const on = slots.some((current) => sameSlot(current, slot));
-                    return (
-                      <button
-                        key={slot.hour}
-                        type="button"
-                        className={on ? 'chip is-on' : 'chip'}
-                        aria-pressed={on}
-                        disabled={slot.taken}
-                        title={slot.taken ? 'Lo tomó otro alumno' : undefined}
-                        onClick={() => pick(slot)}
-                      >
-                        {slot.taken ? <s>{formatHour(slot.hour)}</s> : formatHour(slot.hour)}
-                      </button>
-                    );
-                  })}
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
-    </div>
   );
 }
 

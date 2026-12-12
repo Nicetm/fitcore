@@ -1,11 +1,14 @@
+import { describeSlots, type WeeklySlot } from '@fitcore/shared/companionship';
 import { formatShortDate, PLAN_LABELS, planLastDay, todayInChile, type MembershipPlan } from '@fitcore/shared/membership';
 import { MANUAL_PAYMENT_METHODS, money, PAYMENT_METHOD_LABELS, type PaymentMethod } from '@fitcore/shared/payments';
 import { formatPhoneInput, INVALID_PHONE_MESSAGE, normalizePhone, PHONE_INPUT_MAX_LENGTH } from '@fitcore/shared/phone';
 import { formatRut, formatRutInput, normalizeRut } from '@fitcore/shared/rut';
 import { useEffect, useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router';
+import { CompanionPicker } from '../components/CompanionPicker';
 import { PageHeader } from '../components/PageHeader';
 import { TemporaryPassword } from '../components/TemporaryPassword';
+import { loadSignupSchedule, type CompanionSchedule } from '../lib/pos';
 import { usePlanPrices } from '../lib/prices';
 import { errorMessage, invoke, supabase } from '../lib/supabase';
 import { useToast } from '../lib/toast';
@@ -38,11 +41,33 @@ export function NewClientPage() {
   const [inicio, setInicio] = useState(todayInChile());
   const [formaPago, setFormaPago] = useState<PaymentMethod>('efectivo');
   const prices = usePlanPrices();
+  /** Trainer asignado elegido a mano; vacío, es el mismo del acompañamiento. */
   const [trainerId, setTrainerId] = useState('');
+  const [schedule, setSchedule] = useState<CompanionSchedule>();
+  const [companion, setCompanion] = useState<{ trainerId: string; slots: WeeklySlot[] }>({ trainerId: '', slots: [] });
+  /** El cliente no quiere el mes de acompañamiento incluido (solo el plan). */
+  const [declined, setDeclined] = useState(false);
   const [consentimiento, setConsentimiento] = useState(false);
   const [sending, setSending] = useState(false);
   const toast = useToast();
   const [created, setCreated] = useState<Created>();
+
+  // Los horarios libres dependen del mes: al cambiar la fecha de inicio se vuelven a consultar y la elección parte de cero.
+  useEffect(() => {
+    let current = true;
+    setCompanion({ trainerId: '', slots: [] });
+    loadSignupSchedule(inicio).then(
+      (loaded) => current && setSchedule(loaded),
+      (caught: unknown) => current && toast.error(errorMessage(caught)),
+    );
+    return () => {
+      current = false;
+    };
+  }, [inicio, toast]);
+
+  const assignedTrainerId = trainerId || companion.trainerId;
+  const companionTrainer = schedule?.trainers.find((trainer) => trainer.id === companion.trainerId);
+  const companionReady = declined || (companion.trainerId !== '' && companion.slots.length > 0);
 
   useEffect(() => {
     supabase
@@ -80,8 +105,10 @@ export function NewClientPage() {
         plan,
         inicio,
         formaPago,
-        trainerId,
+        trainerId: assignedTrainerId,
         consentimiento,
+        acompanamientoTrainerId: declined ? null : companion.trainerId,
+        bloques: declined ? null : companion.slots.map((slot) => ({ dia: slot.day, hora: slot.hour })),
       });
       setCreated(result);
     } catch (caught) {
@@ -163,9 +190,31 @@ export function NewClientPage() {
               <span>Parte el</span>
               <input type="date" value={inicio} onChange={(event) => setInicio(event.target.value)} required />
             </label>
+          </div>
+
+          <fieldset>
+            <legend>Mes de acompañamiento incluido</legend>
+            <label className="checkbox">
+              <input type="checkbox" checked={declined} onChange={(event) => setDeclined(event.target.checked)} />
+              <span>El cliente no lo quiere (solo el plan)</span>
+            </label>
+            {!declined &&
+              (schedule ? (
+                <CompanionPicker
+                  schedule={schedule}
+                  trainerId={companion.trainerId}
+                  slots={companion.slots}
+                  onChange={(nextTrainer, slots) => setCompanion({ trainerId: nextTrainer, slots })}
+                />
+              ) : (
+                <p className="muted small">Ningún trainer ha publicado horarios. Pídele al administrador que los revise, o marca que no lo quiere.</p>
+              ))}
+          </fieldset>
+
+          <div className="grid-3">
             <label className="field">
               <span>Trainer asignado</span>
-              <select value={trainerId} onChange={(event) => setTrainerId(event.target.value)} required>
+              <select value={assignedTrainerId} onChange={(event) => setTrainerId(event.target.value)} required>
                 <option value="" disabled>
                   Elige un trainer
                 </option>
@@ -175,7 +224,9 @@ export function NewClientPage() {
                   </option>
                 ))}
               </select>
-              <small className="muted">{trainers.length === 0 ? 'No hay trainers activos. Pídele al administrador que los cree.' : 'Le arma su plan en la app.'}</small>
+              <small className="muted">
+                {trainers.length === 0 ? 'No hay trainers activos. Pídele al administrador que los cree.' : 'Le arma su plan en la app. Parte igual al del acompañamiento.'}
+              </small>
             </label>
           </div>
 
@@ -190,10 +241,11 @@ export function NewClientPage() {
           plan={plan}
           inicio={inicio}
           price={prices[plan]}
+          companion={declined ? null : { trainer: companionTrainer?.name, slots: companion.slots, end: schedule?.end }}
           method={formaPago}
           onMethod={setFormaPago}
           sending={sending}
-          consented={consentimiento}
+          missing={[!companionReady && 'Falta elegir el trainer y el horario del acompañamiento.', !consentimiento && 'Falta que el cliente autorice el uso de sus datos de salud.']}
         />
       </div>
 
@@ -216,15 +268,19 @@ interface SignupSummaryProps {
   inicio: string;
   /** `undefined` mientras carga la lista o si el plan no tiene precio. */
   price?: number;
+  /** El mes incluido elegido hasta ahora; `null` si el cliente no lo quiere. */
+  companion: { trainer?: string; slots: WeeklySlot[]; end?: string } | null;
   method: PaymentMethod;
   onMethod: (method: PaymentMethod) => void;
   sending: boolean;
-  consented: boolean;
+  /** Lo que falta para cobrar; los `false` no cuentan. */
+  missing: (string | false)[];
 }
 
 /** Como el ticket de la caja: lo que se cobra y cómo, a la vista mientras se llenan los datos. */
-function SignupSummary({ firstName, plan, inicio, price, method, onMethod, sending, consented }: SignupSummaryProps) {
+function SignupSummary({ firstName, plan, inicio, price, companion, method, onMethod, sending, missing }: SignupSummaryProps) {
   const amount = price === undefined ? '—' : money.format(price);
+  const pending = missing.filter((item): item is string => item !== false);
   return (
     <aside className="card pos-ticket">
       <h2 className="pos-block-title">Inscripción{firstName ? ` de ${firstName}` : ''}</h2>
@@ -237,6 +293,18 @@ function SignupSummary({ firstName, plan, inicio, price, method, onMethod, sendi
         </div>
         <strong>{amount}</strong>
       </div>
+      {companion && (
+        <div className="ticket-line">
+          <div className="ticket-line-main">
+            <strong>Acompañamiento{companion.trainer ? ` con ${companion.trainer}` : ''}</strong>
+            <span className="muted small">
+              {companion.slots.length > 0 ? describeSlots(companion.slots) : 'Elige trainer y horario'}
+              {companion.end && ` · hasta el ${formatShortDate(companion.end)}`}
+            </span>
+          </div>
+          <strong>Incluido</strong>
+        </div>
+      )}
       <p className="ticket-total">
         <span>Total</span>
         <strong>{amount}</strong>
@@ -248,11 +316,15 @@ function SignupSummary({ firstName, plan, inicio, price, method, onMethod, sendi
           </button>
         ))}
       </div>
-      <button type="submit" form={FORM_ID} className="button charge" disabled={sending || !consented || price === undefined}>
+      <button type="submit" form={FORM_ID} className="button charge" disabled={sending || pending.length > 0 || price === undefined}>
         {sending ? 'Inscribiendo…' : `Inscribir y cobrar ${price === undefined ? '' : amount}`}
       </button>
-      {!consented && <p className="muted small">Falta que el cliente autorice el uso de sus datos de salud.</p>}
-      <p className="muted small">El precio es el de la lista vigente. Incluye el primer mes de acompañamiento con el trainer asignado.</p>
+      {pending.map((item) => (
+        <p key={item} className="muted small">
+          {item}
+        </p>
+      ))}
+      <p className="muted small">El precio es el de la lista vigente.</p>
     </aside>
   );
 }

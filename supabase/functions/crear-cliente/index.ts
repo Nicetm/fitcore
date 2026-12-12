@@ -1,7 +1,8 @@
 /**
  * Alta de cliente desde la caja (solo recepción): es una venta del plan al precio de la lista.
  * Crea el acceso con RUT y clave temporal, y registra en una transacción el perfil, la membresía,
- * la asignación de trainer, el primer mes de acompañamiento incluido y la venta en la caja abierta.
+ * la asignación de trainer, el mes de acompañamiento incluido con sus horarios (si lo quiere) y la venta
+ * en la caja abierta.
  */
 import { withSupabase } from 'npm:@supabase/server@1';
 import { normalizeEmail } from '../../../packages/shared/src/email.ts';
@@ -25,6 +26,10 @@ interface Body {
   formaPago?: unknown;
   trainerId?: unknown;
   consentimiento?: unknown;
+  /** Trainer del mes de acompañamiento incluido; nulo si el cliente no lo quiere. */
+  acompanamientoTrainerId?: unknown;
+  /** Horarios elegidos para ese mes: [{ dia, hora }]. Los valida la base de datos. */
+  bloques?: unknown;
 }
 
 function optionalText(value: unknown): string | null {
@@ -63,6 +68,8 @@ export default {
       if (roleError) throw fromPostgres(roleError);
       if (role !== 'recepcion') throw new HttpError(403, 'Solo recepción inscribe clientes: el alta se cobra en la caja.');
       const trainerId = requireText(body.trainerId, 'el trainer');
+      const companionTrainerId = optionalText(body.acompanamientoTrainerId);
+      if (companionTrainerId !== null && !Array.isArray(body.bloques)) throw new HttpError(400, 'Elige los horarios del acompañamiento.');
 
       const password = temporaryPassword();
       const { data: created, error: authError } = await ctx.supabaseAdmin.auth.admin.createUser({
@@ -88,6 +95,8 @@ export default {
         p_forma_pago: body.formaPago,
         p_trainer: trainerId,
         p_consentimiento: true,
+        p_trainer_acompanamiento: companionTrainerId,
+        p_bloques: companionTrainerId === null ? null : body.bloques,
       });
       if (registerError) {
         // Sin perfil el acceso queda huérfano: se elimina para poder reintentar el alta.

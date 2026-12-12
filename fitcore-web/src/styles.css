@@ -1884,6 +1884,10 @@ button.shift-figure:hover strong {
   gap: 22px;
 }
 
+.signup-form fieldset > .checkbox {
+  margin-bottom: 12px;
+}
+
 @media (max-width: 1100px) {
   .signup {
     grid-template-columns: 1fr;
