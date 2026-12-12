@@ -134,8 +134,8 @@ export function SalesPage() {
         ))}
       </div>
 
-      <h2 className="section-heading">Cuadres de caja</h2>
-      <div className="card table-card">
+      <div className="card table-card section-card">
+          <h2>Cuadres de caja</h2>
           <DataTable
             empty="No hubo caja abierta este día."
             rows={data.shifts}
@@ -174,8 +174,8 @@ export function SalesPage() {
           />
       </div>
 
-      <h2 className="section-heading">Ventas</h2>
-      <div className="card table-card">
+      <div className="card table-card section-card">
+          <h2>Ventas del día</h2>
           <DataTable
             empty="Sin ventas este día."
             rows={data.sales}

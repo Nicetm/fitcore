@@ -190,10 +190,12 @@ h3 {
 }
 
 /* Fija al desplazar: la cuenta y Cerrar sesión quedan siempre a la vista. */
+/* Con la ventana baja se desplaza por dentro, así Cerrar sesión nunca queda cortado. */
 .sidebar {
   position: sticky;
   top: 0;
   height: 100vh;
+  overflow-y: auto;
   display: flex;
   flex-direction: column;
   gap: 28px;
@@ -560,6 +562,17 @@ input[aria-invalid='true'] {
 .table tbody tr.empty-row:hover,
 .table-card .table tbody tr.empty-row:hover {
   background: none;
+}
+
+/* En lugar del botón de guardar cuando no hay cambios. */
+.saved-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 40px;
+  padding: 0 14px;
+  color: var(--muted);
+  font-weight: 600;
 }
 
 /* Página sin contenido todavía (un plan sin rutinas): explicación y acciones centradas en una tarjeta. */
@@ -1009,13 +1022,20 @@ textarea:focus {
   font-weight: 800;
 }
 
-/* Ingresos: subtítulo de cada bloque bajo la tabla principal. */
-.section-heading {
-  margin: 28px 0 12px;
-  font-size: 1.05rem;
+/* Bloques de una página de reportes (Ventas, Ingresos): cada uno en su tarjeta con su título, uno bajo otro. */
+.section-card {
+  margin-bottom: 16px;
 }
 
-/* Ingresos: precios y datos de transferencia, lado a lado. */
+.table-card.section-card {
+  padding-top: 20px;
+}
+
+.section-card > .stat-row {
+  margin-bottom: 0;
+}
+
+/* Configuración: precios y datos de transferencia, lado a lado. */
 .settings-grid {
   display: grid;
   grid-template-columns: minmax(260px, 1fr) minmax(0, 2fr);
@@ -1282,6 +1302,20 @@ span.notice-row:hover strong {
 .day-chip.is-on {
   border-color: var(--accent);
   color: var(--accent);
+}
+
+/* Mi perfil: datos y clave en dos columnas que llenan el ancho; la disponibilidad del trainer debajo, a todo el ancho. */
+.profile-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 16px;
+}
+
+@media (max-width: 900px) {
+  .profile-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 /* Disponibilidad del trainer: grilla semanal de bloques de 1 hora. */
@@ -1579,6 +1613,7 @@ img.picker-thumb {
   .sidebar {
     z-index: 15;
     height: auto;
+    overflow-y: visible;
     flex-direction: row;
     align-items: center;
     gap: 12px;

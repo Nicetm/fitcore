@@ -1,3 +1,4 @@
+import { formatShortDate, todayInChile } from '@fitcore/shared/membership';
 import { MANUAL_PAYMENT_METHODS, money, PAYMENT_METHOD_LABELS, type PaymentMethod } from '@fitcore/shared/payments';
 import { useState, type FormEvent } from 'react';
 import { timeOnDay, type CashMovement, type Shift } from '../lib/pos';
@@ -60,27 +61,42 @@ export function ShiftBar({ shift, sales, movements, onChanged }: ShiftBarProps) 
   const valid = sales.filter((sale) => sale.anulada_en === null);
   const total = valid.reduce((sum, sale) => sum + sale.total, 0);
 
+  /** Una caja abierta desde otro día junta las ventas de varios días en un solo cuadre. */
+  const openSince = todayInChile(new Date(shift.abierto_en));
+  const stale = openSince !== todayInChile();
+
   return (
-    <div className="shift-bar">
-      <span className="shift-status">
-        <span className="live-dot" aria-hidden="true" />
-        Caja abierta por {shift.abierto_por.split(' ')[0]} · {timeOnDay(shift.abierto_en)}
-      </span>
-      <button type="button" className="shift-figure" onClick={() => setDialog('detalle')} title="Ver lo vendido en esta caja">
-        <span className="muted small">Vendido</span>
-        <strong>{money.format(total)}</strong>
-      </button>
-      <span className="shift-actions">
-        <button type="button" className="button secondary" onClick={() => setDialog('movimiento')}>
-          Ingreso o retiro
+    <>
+      {stale && (
+        <p className="notice notice-warning notice-actions">
+          <span>
+            La caja está abierta desde el {formatShortDate(openSince)}. Ciérrala y cuenta el efectivo antes de seguir: cada día debe tener su propio cuadre.
+          </span>
+          <button type="button" className="button" onClick={() => setDialog('cierre')}>
+            Cerrar caja
+          </button>
+        </p>
+      )}
+      <div className="shift-bar">
+        <span className="shift-status">
+          <span className="live-dot" aria-hidden="true" />
+          Caja abierta por {shift.abierto_por.split(' ')[0]} · {timeOnDay(shift.abierto_en)}
+        </span>
+        <button type="button" className="shift-figure" onClick={() => setDialog('detalle')} title="Ver lo vendido en esta caja">
+          <span className="muted small">Vendido</span>
+          <strong>{money.format(total)}</strong>
         </button>
-        <button type="button" className="button secondary" onClick={() => setDialog('cierre')}>
-          Cerrar caja
-        </button>
-      </span>
+        <span className="shift-actions">
+          <button type="button" className="button secondary" onClick={() => setDialog('movimiento')}>
+            Ingreso o retiro
+          </button>
+          <button type="button" className="button secondary" onClick={() => setDialog('cierre')}>
+            Cerrar caja
+          </button>
+        </span>
+      </div>
 
       {dialog === 'detalle' && <ShiftDetailDialog shift={shift} sales={valid} movements={movements} onClose={() => setDialog(undefined)} />}
-
       {dialog === 'movimiento' && (
         <MovementDialog
           onClose={() => setDialog(undefined)}
@@ -99,7 +115,7 @@ export function ShiftBar({ shift, sales, movements, onChanged }: ShiftBarProps) 
           }}
         />
       )}
-    </div>
+    </>
   );
 }
 

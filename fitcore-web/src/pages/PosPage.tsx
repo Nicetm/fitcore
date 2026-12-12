@@ -1,4 +1,4 @@
-import { describeSlots } from '@fitcore/shared/companionship';
+import { describeSlots, sameSlot, type WeeklySlot } from '@fitcore/shared/companionship';
 import {
   formatLongDate,
   formatShortDate,
@@ -284,7 +284,7 @@ function SaleScreen({ catalog, client, done, onSelectClient, onSold, onNext }: S
                 <button
                   type="button"
                   className="button secondary with-icon"
-                  onClick={() => setLines((current) => [...current, { kind: 'acompanamiento', trainerId: '', slots: [] }])}
+                  onClick={() => setLines((current) => [...current, { kind: 'acompanamiento', ...repeatCurrent(context) }])}
                 >
                   <Icon name="plus" />
                   {companionBooked ? 'Agregar el mes siguiente' : 'Agregar'} · {money.format(companionPrice)} al mes
@@ -294,7 +294,11 @@ function SaleScreen({ catalog, client, done, onSelectClient, onSold, onNext }: S
             {/* Como con el plan: si ya tiene un mes vigente (pagado o incluido en el alta), el nuevo parte cuando ese termina. */}
             {companionBooked && (
               <p className="notice notice-warning">
-                Ya tiene acompañamiento vigente. Si agrega otro mes, parte el {formatLongDate(context.companion.start)}.
+                Ya tiene acompañamiento vigente
+                {context.current &&
+                  ` con ${context.companion.trainers.find((trainer) => trainer.id === context.current?.trainerId)?.name ?? 'su trainer'} (${describeSlots(context.current.slots)})`}
+                . Si agrega otro mes, parte el {formatLongDate(context.companion.start)}
+                {context.current ? ' con el mismo trainer y horario, si siguen libres.' : '.'}
               </p>
             )}
             {companion && (
@@ -451,6 +455,17 @@ function SaleScreen({ catalog, client, done, onSelectClient, onSold, onNext }: S
       </aside>
     </div>
   );
+}
+
+/**
+ * El mes siguiente parte con el trainer y los horarios del vigente, si ese trainer sigue publicándolos y nadie
+ * los tomó para ese mes. Lo que ya no está libre queda sin elegir.
+ */
+function repeatCurrent(context: ClientContext): { trainerId: string; slots: WeeklySlot[] } {
+  const trainer = context.companion?.trainers.find((candidate) => candidate.id === context.current?.trainerId);
+  if (!trainer || !context.current) return { trainerId: '', slots: [] };
+  const free = context.current.slots.filter((slot) => trainer.slots.some((offered) => sameSlot(offered, slot) && !offered.taken));
+  return { trainerId: trainer.id, slots: free };
 }
 
 function ClientSearch({ clients, onSelect }: { clients: ClientRow[]; onSelect: (id: string | null) => void }) {

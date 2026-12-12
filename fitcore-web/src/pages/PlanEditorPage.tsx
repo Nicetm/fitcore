@@ -1,5 +1,6 @@
 import {
   ALL_EQUIPMENT,
+  EQUIPMENT_LABELS,
   exercisesForEquipment,
   getExercise,
   ZONE_LABELS,
@@ -253,8 +254,11 @@ export function PlanEditorPage() {
         back={{ to: `/clientes/${id}`, label: context.nombre }}
         subtitle={
           <>
-            Asigna a cada rutina los días que entrena el cliente. Si un día tiene varias rutinas, se hacen en este orden.
-            {place === 'casa' && ` Solo aparecen ejercicios posibles con su equipo de casa${context.equipoCasa.length === 0 ? ' (sin equipo registrado: peso corporal)' : ''}.`}
+            Marca en cada rutina los días que la hace.
+            {place === 'casa' &&
+              (context.equipoCasa.length === 0
+                ? ' Sin equipo en casa registrado: solo ejercicios con el peso del cuerpo.'
+                : ` Solo ejercicios con su equipo: ${context.equipoCasa.map((item) => EQUIPMENT_LABELS[item].toLowerCase()).join(', ')}.`)}
           </>
         }
         actions={
@@ -266,9 +270,17 @@ export function PlanEditorPage() {
                 Copiar de otro plan
               </button>
             )}
-            <button type="button" className="button" disabled={saving || !dirty} onClick={() => void save()}>
-              {saving ? 'Guardando…' : dirty ? 'Guardar plan' : 'Guardado'}
-            </button>
+            {dirty ? (
+              <button type="button" className="button" disabled={saving} onClick={() => void save()}>
+                {saving ? 'Guardando…' : 'Guardar plan'}
+              </button>
+            ) : (
+              // Sin cambios no hay nada que guardar: se dice con un estado gris, no con un botón naranjo apagado.
+              <span className="saved-state">
+                <Icon name="check" />
+                Sin cambios por guardar
+              </span>
+            )}
           </>
         }
       />

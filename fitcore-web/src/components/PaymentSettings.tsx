@@ -95,10 +95,7 @@ function PricesCard({ prices, onSaved }: { prices: Prices; onSaved: () => void }
       <p className="muted small">Son los que cobra la caja y los que ve el cliente en la app al renovar.</p>
       {PLANS.map((plan) => (
         <label key={plan} className="field">
-          <span>
-            {PLAN_LABELS[plan]}
-            {prices.plans[plan] !== undefined && <span className="muted"> · actual {money.format(prices.plans[plan])}</span>}
-          </span>
+          <span>Plan {PLAN_LABELS[plan].toLowerCase()}</span>
           <input
             type="number"
             min={1}
@@ -107,15 +104,14 @@ function PricesCard({ prices, onSaved }: { prices: Prices; onSaved: () => void }
             onChange={(event) => setValues((current) => ({ ...current, [plan]: event.target.value }))}
             required
           />
+          <PriceHint value={values[plan]} saved={prices.plans[plan]} />
         </label>
       ))}
       <label className="field">
-        <span>
-          Acompañamiento personal (mes)
-          {prices.companion !== undefined && <span className="muted"> · actual {money.format(prices.companion)}</span>}
-        </span>
+        <span>Acompañamiento personal, por mes</span>
         <input type="number" min={1} step={1} value={companion} onChange={(event) => setCompanion(event.target.value)} required />
-        <small className="muted">Un mes, hasta 3 días por semana. Se cobra aparte del plan, en la caja o desde la app.</small>
+        <PriceHint value={companion} saved={prices.companion} />
+        <small className="muted">Hasta 3 días por semana. Se cobra aparte del plan, en la caja o desde la app.</small>
       </label>
       <div className="actions">
         <button type="submit" className="button" disabled={saving}>
@@ -123,6 +119,18 @@ function PricesCard({ prices, onSaved }: { prices: Prices; onSaved: () => void }
         </button>
       </div>
     </form>
+  );
+}
+
+/** Lo escrito con formato de plata, y si cambia, cuánto era. */
+function PriceHint({ value, saved }: { value: string; saved?: number }) {
+  const amount = Number(value);
+  if (value === '' || !Number.isFinite(amount)) return null;
+  return (
+    <small className="muted">
+      {money.format(amount)}
+      {saved !== undefined && saved !== amount && ` · hoy cobra ${money.format(saved)}`}
+    </small>
   );
 }
 

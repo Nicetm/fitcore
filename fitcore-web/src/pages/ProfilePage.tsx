@@ -81,7 +81,7 @@ export function ProfilePage() {
         }
       />
 
-      <div className="grid-2">
+      <div className="profile-grid">
         <form className="card form-card" onSubmit={(event) => void saveData(event)}>
           <h2>Mis datos</h2>
           <label className="field">

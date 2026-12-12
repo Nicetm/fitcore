@@ -47,6 +47,8 @@ export interface CompanionSchedule {
 export interface ClientContext {
   request?: { plan: MembershipPlan; medio: RenewalChannel; trainerId: string | null; slots: WeeklySlot[]; creadaEn: string };
   companion: CompanionSchedule | undefined;
+  /** Acompañamiento vigente o por empezar: para repetir el mismo trainer y horario el mes siguiente. */
+  current?: { trainerId: string; slots: WeeklySlot[]; end: string };
 }
 
 /** Línea de la venta. Los precios los pone la base de datos (lista vigente); aquí solo se muestran. */
@@ -111,7 +113,7 @@ interface ScheduleRow {
 }
 
 export async function loadClientContext(clientId: string): Promise<ClientContext> {
-  const [request, schedule] = await Promise.all([
+  const [request, schedule, booked] = await Promise.all([
     supabase
       .from('solicitudes_renovacion')
       .select('plan, medio, creada_en, acompanamiento_trainer, bloques_acompanamiento(dia, hora)')
@@ -126,11 +128,24 @@ export async function loadClientContext(clientId: string): Promise<ClientContext
       }>(),
     // Sin tipos generados de la base de datos: se declara la forma de las filas.
     supabase.rpc('horarios_acompanamiento_de', { p_cliente: clientId }) as PromiseLike<{ data: ScheduleRow[] | null; error: Error | null }>,
+    supabase
+      .from('bloques_acompanamiento')
+      .select('trainer_id, dia, hora, termino, acompanamiento_id')
+      .eq('cliente_id', clientId)
+      .not('acompanamiento_id', 'is', null)
+      .gte('termino', todayInChile())
+      .order('termino', { ascending: false })
+      .returns<{ trainer_id: string; dia: Weekday; hora: number; termino: string; acompanamiento_id: number }[]>(),
   ]);
-  const failed = request.error ?? schedule.error;
+  const failed = request.error ?? schedule.error ?? booked.error;
   if (failed) throw failed;
 
+  // El acompañamiento que termina último es el que se repite el mes siguiente.
+  const [latest] = booked.data ?? [];
+  const latestBlocks = (booked.data ?? []).filter((block) => block.acompanamiento_id === latest?.acompanamiento_id);
+
   return {
+    current: latest && { trainerId: latest.trainer_id, end: latest.termino, slots: latestBlocks.map((block) => ({ day: block.dia, hour: block.hora })) },
     request: request.data
       ? {
           plan: request.data.plan,

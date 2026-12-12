@@ -188,8 +188,8 @@ language sql stable security definer set search_path = ''
 as $$ select id from public.turnos_caja where cerrado_en is null $$;
 
 /**
- * El admin ve todas las ventas. Recepción, las del turno abierto (comparten el cajón) y las compras de
- * los clientes, para atenderlos. El cliente, sus compras.
+ * El admin ve todas las ventas. Recepción, las del turno abierto (comparten el cajón) y el último pago de
+ * cada cliente, para atenderlo; el historial de ingresos es del admin. El cliente, sus compras.
  */
 create function public.puede_ver_venta(p_venta bigint) returns boolean
 language sql stable security definer set search_path = ''
@@ -197,8 +197,14 @@ as $$
   select exists (
     select 1 from public.ventas v
     where v.id = p_venta and (
-      public.es_admin() or v.cajero = auth.uid() or v.cliente_id = auth.uid()
-      or (public.es_caja() and (v.turno_id = public.turno_abierto() or v.cliente_id is not null))
+      public.es_admin() or v.cliente_id = auth.uid()
+      or (public.es_caja() and (
+        v.turno_id = public.turno_abierto()
+        or v.id = (
+          select max(u.id) from public.ventas u
+          where u.cliente_id = v.cliente_id and u.anulada_en is null
+        )
+      ))
     )
   )
 $$;

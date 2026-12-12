@@ -113,7 +113,8 @@ export function FinancePage() {
         </div>
       </div>
 
-      <div className="card table-card">
+      <div className="card table-card section-card">
+        <h2>Por mes · {year}</h2>
         <table className="table finance-table">
           <thead>
             <tr>
@@ -142,16 +143,17 @@ export function FinancePage() {
         </table>
       </div>
 
-      <h2 className="section-heading">Por forma de pago · {year}</h2>
-      <div className="stat-row">
-        {PAYMENT_METHODS.map((method) => (
-          <div key={method} className="stat">
-            <span className="muted small">{PAYMENT_METHOD_LABELS[method]}</span>
-            <strong className="stat-value">{money.format(byMethod.get(method) ?? 0)}</strong>
-          </div>
-        ))}
-      </div>
-
+      <article className="card section-card">
+        <h2>Por forma de pago · {year}</h2>
+        <div className="stat-row">
+          {PAYMENT_METHODS.map((method) => (
+            <div key={method} className="stat">
+              <span className="muted small">{PAYMENT_METHOD_LABELS[method]}</span>
+              <strong className="stat-value">{money.format(byMethod.get(method) ?? 0)}</strong>
+            </div>
+          ))}
+        </div>
+      </article>
     </section>
   );
 }

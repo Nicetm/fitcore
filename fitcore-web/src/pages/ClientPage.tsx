@@ -258,7 +258,7 @@ export function ClientPage() {
         <div key={notice.id} className="notice notice-actions">
           <span>
             El cliente avisó desde la app que <strong>{ZONE_LABELS[notice.zona].toLowerCase()}</strong> ya no le molesta (
-            {new Date(notice.creado_en).toLocaleDateString('es-CL')}). Si lo apruebas, deja de ser zona a cuidar.
+            {formatShortDate(todayInChile(new Date(notice.creado_en)))}). Si lo apruebas, deja de ser zona a cuidar.
           </span>
           <div className="actions">
             <button type="button" className="button secondary" onClick={() => void resolveNotice(notice.id, false)}>
@@ -430,7 +430,7 @@ function PlansCard({ clientId, plans, hasEvaluation }: { clientId: string; plans
                 <strong>{PLACE_LABELS[place]}</strong>
                 <span className="muted small">
                   {plan
-                    ? `${plan.rutinas.length} ${plan.rutinas.length === 1 ? 'rutina' : 'rutinas'} · actualizado el ${new Date(plan.actualizado_en).toLocaleDateString('es-CL')}`
+                    ? `${plan.rutinas.length} ${plan.rutinas.length === 1 ? 'rutina' : 'rutinas'} · actualizado el ${formatShortDate(todayInChile(new Date(plan.actualizado_en)))}`
                     : place === 'casa'
                       ? 'Opcional · sin plan'
                       : 'Sin plan'}
@@ -554,7 +554,7 @@ function ClientDataCard({ name, detail, editable, onSaved }: { name: string; det
           <Detail label="Fecha de nacimiento" value={detail.fecha_nacimiento && formatLongDate(detail.fecha_nacimiento)} />
           <Detail label="Teléfono" value={detail.telefono && formatPhone(detail.telefono)} />
           <Detail label="Correo" value={detail.correo} />
-          <Detail label="Consentimiento de datos de salud" value={formatShortDate(todayInChile(new Date(detail.consentimiento_en)))} />
+          <Detail label="Autorizó el uso de sus datos de salud" value={`El ${formatShortDate(todayInChile(new Date(detail.consentimiento_en)))}`} />
         </dl>
       )}
     </article>

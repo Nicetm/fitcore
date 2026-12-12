@@ -67,8 +67,8 @@ export function AvailabilityCard({ trainerId }: { trainerId: string }) {
     <article className="card form-card availability-card">
       <h2>Disponibilidad para acompañamiento</h2>
       <p className="muted small">
-        Marca los bloques de 1 hora en que puedes acompañar a un alumno en el gimnasio. Cada bloque admite un solo alumno; los clientes los eligen al
-        renovar desde la app. Los bloques con alumno no se pueden quitar.
+        Marca los bloques de 1 hora en que puedes acompañar a un alumno en el gimnasio. Cada bloque es para un solo alumno, hasta 3 días por semana.
+        Se eligen al inscribirse o renovar, en la caja o desde la app. Los bloques con alumno no se pueden quitar.
       </p>
       <div className="availability-scroll">
         <table className="availability-grid">

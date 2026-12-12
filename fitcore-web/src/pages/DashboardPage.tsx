@@ -138,13 +138,15 @@ interface AdminData {
   contacts: Map<string, Contact>;
   /** Transferencias avisadas desde la app: el admin las confirma al verlas en el banco. Las de «viene a pagar» son de recepción. */
   transfers: RenewalRequest[];
+  /** Clientes que ya avisaron por la app que renuevan (por transferencia o en el gimnasio). */
+  requested: Set<string>;
   /** Ventas no anuladas de este mes (caja, altas y pagos en línea). */
   payments: { total: number; creada_en: string }[];
 }
 
 async function loadAdmin(): Promise<AdminData> {
   const monthStart = `${todayInChile().slice(0, 8)}01`;
-  const [clients, contacts, transfers, payments] = await Promise.all([
+  const [clients, contacts, transfers, payments, requested] = await Promise.all([
     supabase.from('vista_clientes').select('*').eq('activo', true).order('nombre').returns<ClientRow[]>(),
     supabase.from('clientes').select('id, telefono, correo').returns<Contact[]>(),
     supabase
@@ -155,13 +157,15 @@ async function loadAdmin(): Promise<AdminData> {
       .order('creada_en')
       .returns<RenewalRequest[]>(),
     supabase.from('ventas').select('total, creada_en').is('anulada_en', null).gte('creada_en', monthStart).returns<AdminData['payments']>(),
+    supabase.from('solicitudes_renovacion').select('cliente_id').is('atendida_en', null).returns<{ cliente_id: string }[]>(),
   ]);
-  const failed = [clients, contacts, transfers, payments].find((result) => result.error);
+  const failed = [clients, contacts, transfers, payments, requested].find((result) => result.error);
   if (failed?.error) throw failed.error;
   return {
     clients: clients.data ?? [],
     contacts: new Map((contacts.data ?? []).map((row) => [row.id, row])),
     transfers: transfers.data ?? [],
+    requested: new Set((requested.data ?? []).map((row) => row.cliente_id)),
     payments: payments.data ?? [],
   };
 }
@@ -181,7 +185,8 @@ function AdminDashboard() {
   const name = (id: string) => data.clients.find((client) => client.id === id)?.nombre ?? 'Cliente';
   const collectedToday = data.payments.filter((sale) => todayInChile(new Date(sale.creada_en)) === today).reduce((sum, sale) => sum + sale.total, 0);
   const collectedMonth = data.payments.reduce((sum, sale) => sum + sale.total, 0);
-  const expiring = data.clients.filter((client) => membershipStatus(client.vence).kind === 'por-vencer');
+  /** A quien ya avisó que renueva no hay que recordarle nada. */
+  const expiring = data.clients.filter((client) => membershipStatus(client.vence).kind === 'por-vencer' && !data.requested.has(client.id));
   const lapsed = data.clients.filter((client) => {
     const kind = membershipStatus(client.vence).kind;
     return kind === 'vencida' || kind === 'sin-membresia';
@@ -212,7 +217,7 @@ function AdminDashboard() {
         />
         <Panel
           title="Por vencer"
-          hint="Vencen en los próximos días: recuérdales renovar."
+          hint="Vencen en los próximos días y no han avisado que renuevan: recuérdaselo."
           empty="Ninguna membresía vence esta semana."
           rows={expiring.map((client) => ({
             id: client.id,

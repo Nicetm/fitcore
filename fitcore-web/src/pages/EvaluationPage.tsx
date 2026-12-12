@@ -3,6 +3,7 @@ import { formatShortDate, todayInChile } from '@fitcore/shared/membership';
 import { DEFAULT_REEVALUATION_HOURS, GOAL_LABELS, type Goal } from '@fitcore/shared/plan';
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { useNavigate, useParams } from 'react-router';
+import { Dialog } from '../components/Dialog';
 import { PageHeader } from '../components/PageHeader';
 import { useProfile } from '../lib/session';
 import { errorMessage, supabase } from '../lib/supabase';
@@ -65,6 +66,8 @@ export function EvaluationPage() {
   const [nombre, setNombre] = useState('');
   const [previous, setPrevious] = useState<Evaluation>();
   const [sending, setSending] = useState(false);
+  /** Guardada: se ofrece el paso siguiente, ajustar el plan a lo que cambió. */
+  const [saved, setSaved] = useState(false);
   const toast = useToast();
 
   useEffect(() => {
@@ -111,8 +114,7 @@ export function EvaluationPage() {
       toast.error(insertError.code === '23514' ? 'Revisa los valores: alguna medida está fuera de rango.' : errorMessage(insertError));
       return;
     }
-    toast.success('Evaluación guardada.');
-    navigate(`/clientes/${id}`, { replace: true });
+    setSaved(true);
   };
 
   const measureField = ([key, label, unit]: Measure) => (
@@ -217,6 +219,29 @@ export function EvaluationPage() {
 
         <EvaluationSummary previous={previous} measures={measures} objetivo={objetivo} zonas={zonas} sending={sending} />
       </div>
+
+      {saved && (
+        <Dialog
+          title="Evaluación guardada"
+          onClose={() => navigate(`/clientes/${id}`, { replace: true })}
+          actions={
+            <>
+              <button type="button" className="button secondary" onClick={() => navigate(`/clientes/${id}`, { replace: true })}>
+                Ir a la ficha
+              </button>
+              <button type="button" className="button" onClick={() => navigate(`/clientes/${id}/plan/gimnasio`, { replace: true })}>
+                Revisar plan gimnasio
+              </button>
+            </>
+          }
+        >
+          <p className="dialog-message">
+            El paso siguiente es ajustar sus planes a lo que anotaste: {dias} {dias === '1' ? 'día' : 'días'} por semana
+            {zonas.length > 0 ? `, cuidando ${zonas.map((zone) => ZONE_LABELS[zone].toLowerCase()).join(', ')}` : ''} y objetivo{' '}
+            {GOAL_LABELS[objetivo].toLowerCase()}.
+          </p>
+        </Dialog>
+      )}
     </section>
   );
 }
