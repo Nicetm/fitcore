@@ -197,7 +197,10 @@ insert into alumnos values
   (9, 'Martín Soto Fuentes', 17012345, '1989-02-27', '+56999990011', 'martin.soto@correo.cl', 5, null,
      (public.hoy_chile() - 74 - interval '3 months')::date, '{Mensual,Mensual,Mensual}', '{efectivo,efectivo,debito}'),
   (10, 'Isidora Vargas Rojas', 20123456, '2001-07-11', '+56900001122', 'isidora.vargas@correo.cl', 5, null,
-     public.hoy_chile() - 10, '{Mensual}', '{debito}');
+     public.hoy_chile() - 10, '{Mensual}', '{debito}'),
+  -- Cuenta real del dueño para probar la app; se recrea en cada reinicio de la base.
+  (11, 'Pablo Santibañes Miranda', 15060791, null, '+56964890184', 'pcsm.cs@gmail.com', 1, null,
+     public.hoy_chile() - 3, '{Mensual}', '{efectivo}');
 
 select pg_temp.usuario(pg_temp.alumno(n), lower(pg_temp.rut(rut_cuerpo)) || '@clientes.fitcore.invalid') from alumnos;
 insert into public.perfiles (id, rol, nombre, debe_cambiar_clave)
@@ -378,7 +381,8 @@ insert into evaluaciones_demo values
   (7, -35, 76.0, 15.5, 36.5, 80, 'ganar_musculo', '{}', 3, 'Noches', '{}', 20, null),
   (8, -45, 58.0, 25.0, 21.0, 68, 'salud', '{shoulder}', 2, 'Tardes', '{}', 20, 'Molestia en hombro izquierdo al levantar sobre la cabeza.'),
   (9, -160, 85.0, 25.0, 33.0, 95, 'bajar_grasa', '{}', 3, 'Tardes', '{}', 20, null),
-  (10, -9, 55.0, 23.0, 21.0, 66, 'ganar_musculo', '{}', 3, 'Tardes', '{}', 20, 'Primera vez en un gimnasio.');
+  (10, -9, 55.0, 23.0, 21.0, 66, 'ganar_musculo', '{}', 3, 'Tardes', '{}', 20, 'Primera vez en un gimnasio.'),
+  (11, -3, null, null, null, null, 'ganar_musculo', '{}', 3, null, '{dumbbell,bands}', 20, 'Cuenta para probar la app.');
 
 insert into public.evaluaciones (cliente_id, fecha, peso_kg, grasa_pct, masa_muscular_kg, cintura_cm, objetivo, zonas_cuidar, dias_semana, horarios, equipo_casa, horas_reevaluacion, notas, evaluado_por, creado_en)
 select pg_temp.alumno(e.n), public.hoy_chile() + e.dias, e.peso, e.grasa, e.musculo, e.cintura, e.objetivo, e.zonas, e.dias_semana, e.horarios, e.equipo, e.horas, e.notas,
@@ -510,7 +514,28 @@ insert into rutinas_demo values
   (9, 'gimnasio', 0, 'Fuerza básica', '{1,3,5}', 0, 'back-squat', 3, 8, 10, 120, 60),
   (9, 'gimnasio', 0, 'Fuerza básica', '{1,3,5}', 1, 'bench-press', 3, 8, 10, 120, 50),
   (9, 'gimnasio', 0, 'Fuerza básica', '{1,3,5}', 2, 'lat-pulldown', 3, 10, 12, 60, 45),
-  (9, 'gimnasio', 0, 'Fuerza básica', '{1,3,5}', 3, 'front-plank', 3, 30, 45, 45, null);
+  (9, 'gimnasio', 0, 'Fuerza básica', '{1,3,5}', 3, 'front-plank', 3, 30, 45, 45, null),
+  -- Pablo: cuenta de pruebas, tres días en el gimnasio y una rutina para la casa.
+  (11, 'gimnasio', 0, 'Torso', '{1}', 0, 'bench-press', 4, 8, 10, 120, 40),
+  (11, 'gimnasio', 0, 'Torso', '{1}', 1, 'lat-pulldown', 3, 10, 12, 90, 40),
+  (11, 'gimnasio', 0, 'Torso', '{1}', 2, 'dumbbell-shoulder-press', 3, 10, 12, 90, 12),
+  (11, 'gimnasio', 0, 'Torso', '{1}', 3, 'seated-cable-row', 3, 10, 12, 60, 40),
+  (11, 'gimnasio', 0, 'Torso', '{1}', 4, 'cable-triceps-pushdown', 3, 12, 15, 45, 20),
+  (11, 'gimnasio', 1, 'Pierna', '{3}', 0, 'leg-press', 4, 10, 12, 120, 100),
+  (11, 'gimnasio', 1, 'Pierna', '{3}', 1, 'romanian-deadlift', 3, 10, 12, 90, 16),
+  (11, 'gimnasio', 1, 'Pierna', '{3}', 2, 'leg-extension', 3, 12, 15, 60, 30),
+  (11, 'gimnasio', 1, 'Pierna', '{3}', 3, 'leg-curl', 3, 12, 15, 60, 30),
+  (11, 'gimnasio', 1, 'Pierna', '{3}', 4, 'front-plank', 3, 30, 45, 45, null),
+  (11, 'gimnasio', 2, 'Cuerpo completo', '{5}', 0, 'goblet-squat', 3, 10, 12, 90, 16),
+  (11, 'gimnasio', 2, 'Cuerpo completo', '{5}', 1, 'incline-dumbbell-press', 3, 10, 12, 90, 14),
+  (11, 'gimnasio', 2, 'Cuerpo completo', '{5}', 2, 'dumbbell-row', 3, 10, 12, 60, 16),
+  (11, 'gimnasio', 2, 'Cuerpo completo', '{5}', 3, 'biceps-curl', 3, 10, 12, 45, 10),
+  (11, 'gimnasio', 2, 'Cuerpo completo', '{5}', 4, 'dead-bug', 3, 10, 12, 45, null),
+  (11, 'casa', 0, 'Casa con mancuernas', '{}', 0, 'goblet-squat', 3, 12, 15, 60, 10),
+  (11, 'casa', 0, 'Casa con mancuernas', '{}', 1, 'push-up', 3, 8, 12, 60, null),
+  (11, 'casa', 0, 'Casa con mancuernas', '{}', 2, 'band-row', 3, 12, 15, 60, null),
+  (11, 'casa', 0, 'Casa con mancuernas', '{}', 3, 'reverse-lunge', 3, 10, 12, 60, 6),
+  (11, 'casa', 0, 'Casa con mancuernas', '{}', 4, 'side-plank', 3, 30, 45, 45, null);
 -- Isidora (10) acaba de evaluarse y aún no tiene plan.
 
 insert into public.planes (cliente_id, lugar, actualizado_por, actualizado_en)
