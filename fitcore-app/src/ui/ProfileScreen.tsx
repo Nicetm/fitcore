@@ -8,26 +8,31 @@ import { useAccount } from '../account/AccountGate';
 import { loadPendingZoneNotices, notifyZoneRelief } from '../account/careZones';
 import { loadMyCompanionship, loadMyData, loadMyMembership, type MyCompanionship, type MyData, type MyMembership } from '../account/myData';
 import { loadMyTrainer, type MyTrainer } from '../account/trainer';
-import type { Preferences, WeightUnit, Zone } from '../domain/types';
+import type { Equipment, Preferences, WeightUnit, Zone } from '../domain/types';
 import { ActionButton } from './ActionButton';
 import { ChangePasswordSheet } from './ChangePasswordSheet';
 import { ContactTrainerSheet } from './ContactTrainerSheet';
+import { HomeEquipmentSheet } from './HomeEquipmentSheet';
 import { Icon } from './Icons';
 import { MyDataSheet } from './MyDataSheet';
-import { ZONE_LABELS } from './labels';
+import { EQUIPMENT_LABELS, ZONE_LABELS } from './labels';
 import { UnitToggle } from './UnitToggle';
 
 interface ProfileScreenProps {
   /** Zonas a cuidar registradas por el trainer en la última evaluación. */
   careZones: Zone[];
+  /** Equipo que el alumno marcó que tiene en casa. */
+  homeEquipment: Equipment[];
+  /** Vuelve a leer el plan después de guardar el equipo. */
+  onHomeEquipmentSaved: () => void;
   preferences: Preferences;
   unit: WeightUnit;
   onChange: (preferences: Preferences) => void;
   onUnitChange: (unit: WeightUnit) => void;
 }
 
-/** Cuenta y preferencias del cliente. El plan, el equipo y las lesiones los define el trainer. */
-export function ProfileScreen({ careZones, preferences, unit, onChange, onUnitChange }: ProfileScreenProps) {
+/** Cuenta y preferencias del cliente, y el equipo que tiene en casa. El plan y las lesiones los define el trainer. */
+export function ProfileScreen({ careZones, homeEquipment, onHomeEquipmentSaved, preferences, unit, onChange, onUnitChange }: ProfileScreenProps) {
   const { account, signOut, rename, openRenewal } = useAccount();
   const [pending, setPending] = useState<Zone[]>([]);
   const [sending, setSending] = useState<Zone>();
@@ -40,7 +45,7 @@ export function ProfileScreen({ careZones, preferences, unit, onChange, onUnitCh
   const [membership, setMembership] = useState<MyMembership>();
   const [companionship, setCompanionship] = useState<MyCompanionship>();
   const [myDataError, setMyDataError] = useState<string>();
-  const [editing, setEditing] = useState<'datos' | 'clave'>();
+  const [editing, setEditing] = useState<'datos' | 'clave' | 'equipo'>();
   const [passwordChanged, setPasswordChanged] = useState(false);
 
   useEffect(() => {
@@ -181,6 +186,23 @@ export function ProfileScreen({ careZones, preferences, unit, onChange, onUnitCh
         {noticeError && <p className="account-error">{noticeError}</p>}
       </Field>
 
+      <Field title="Equipo en casa">
+        <div className="row-card">
+          <span className="thumb" aria-hidden="true">
+            <Icon name="dumbbell" size="md" />
+          </span>
+          <span className="row-main row-stack">
+            <span className="item-text">
+              {homeEquipment.length === 0 ? 'Sin equipo' : homeEquipment.map((item) => EQUIPMENT_LABELS[item]).join(', ')}
+            </span>
+            <span className="muted small">Tu trainer arma tu plan de casa con esto.</span>
+          </span>
+          <button type="button" className="text-button" onClick={() => setEditing('equipo')}>
+            Editar
+          </button>
+        </div>
+      </Field>
+
       <Field title="Antes de entrenar">
         <button
           type="button"
@@ -206,6 +228,16 @@ export function ProfileScreen({ careZones, preferences, unit, onChange, onUnitCh
           onSaved={(saved) => {
             setMyData(saved);
             rename(saved.name);
+            setEditing(undefined);
+          }}
+          onClose={() => setEditing(undefined)}
+        />
+      )}
+      {editing === 'equipo' && (
+        <HomeEquipmentSheet
+          initial={homeEquipment}
+          onSaved={() => {
+            onHomeEquipmentSaved();
             setEditing(undefined);
           }}
           onClose={() => setEditing(undefined)}

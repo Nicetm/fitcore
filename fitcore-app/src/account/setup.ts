@@ -26,13 +26,14 @@ interface PlanRow {
 
 interface EvaluationRow {
   zonas_cuidar: Zone[];
-  equipo_casa: Equipment[];
   dias_semana: number;
 }
 
 interface Snapshot {
   owner: string;
   plans: PlanRow[];
+  /** Lo marca el alumno en Perfil. */
+  homeEquipment?: Equipment[];
   evaluation: EvaluationRow | null;
 }
 
@@ -62,13 +63,14 @@ function toRoutine(row: PlanRow['rutinas'][number]): PlanRoutine {
   };
 }
 
-function toSetup({ plans, evaluation }: Snapshot): TrainingSetup {
+function toSetup({ plans, homeEquipment, evaluation }: Snapshot): TrainingSetup {
   return {
     plans: plans
       .map((plan) => ({ place: plan.lugar, routines: [...plan.rutinas].sort(byOrder).map(toRoutine).filter((routine) => routine.exercises.length > 0) }))
       .filter((plan) => plan.routines.length > 0),
     careZones: evaluation?.zonas_cuidar ?? [],
-    homeEquipment: evaluation?.equipo_casa ?? [],
+    // Copias guardadas antes de que el alumno marcara su equipo no lo traen.
+    homeEquipment: homeEquipment ?? [],
     daysPerWeek: evaluation?.dias_semana ?? null,
   };
 }
@@ -118,19 +120,21 @@ function newsBetween(before: TrainingSetup, after: TrainingSetup): PlanNews[] {
 }
 
 /**
- * Planes y última evaluación definidos por el trainer; sin conexión, la última copia descargada.
+ * Planes y última evaluación definidos por el trainer, y el equipo en casa que marcó el alumno; sin conexión,
+ * la última copia descargada.
  * Las novedades se calculan contra esa copia, así se muestran una sola vez aunque la app estuviera cerrada.
  */
 export async function loadSetup(owner: string): Promise<LoadedSetup | undefined> {
-  const [plans, evaluation] = await Promise.all([
+  const [plans, client, evaluation] = await Promise.all([
     supabase
       .from('planes')
       .select('lugar, rutinas(id, nombre, orden, dias, ejercicios_rutina(id, orden, ejercicio_id, series, reps_min, reps_max, descanso_seg, carga_kg, prescrito_en))')
       .eq('cliente_id', owner)
       .returns<PlanRow[]>(),
+    supabase.from('clientes').select('equipo_casa').eq('id', owner).maybeSingle<{ equipo_casa: Equipment[] }>(),
     supabase
       .from('evaluaciones')
-      .select('zonas_cuidar, equipo_casa, dias_semana')
+      .select('zonas_cuidar, dias_semana')
       .eq('cliente_id', owner)
       .order('fecha', { ascending: false })
       .order('id', { ascending: false })
@@ -139,9 +143,9 @@ export async function loadSetup(owner: string): Promise<LoadedSetup | undefined>
   ]);
 
   const cached = readCache(owner);
-  if (plans.error || evaluation.error) return cached && { setup: toSetup(cached), offline: true, news: [] };
+  if (plans.error || client.error || evaluation.error) return cached && { setup: toSetup(cached), offline: true, news: [] };
 
-  const snapshot: Snapshot = { owner, plans: plans.data ?? [], evaluation: evaluation.data };
+  const snapshot: Snapshot = { owner, plans: plans.data ?? [], homeEquipment: client.data?.equipo_casa ?? [], evaluation: evaluation.data };
   localStorage.setItem(SETUP_CACHE_KEY, JSON.stringify(snapshot));
   const setup = toSetup(snapshot);
   return { setup, offline: false, news: cached ? newsBetween(toSetup(cached), setup) : [] };

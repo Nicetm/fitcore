@@ -1,4 +1,4 @@
-import { EQUIPMENT_LABELS, ZONE_LABELS, type Zone } from '@fitcore/shared/catalog';
+import { ZONE_LABELS, type Zone } from '@fitcore/shared/catalog';
 import { normalizeEmail } from '@fitcore/shared/email';
 import { formatLongDate, formatShortDate, membershipStatus, todayInChile } from '@fitcore/shared/membership';
 import { money, PAYMENT_METHOD_LABELS } from '@fitcore/shared/payments';
@@ -592,7 +592,6 @@ function EvaluationSummary({ evaluations, staffName }: { evaluations: Evaluation
         <Detail label="Grasa corporal" value={measure(latest.grasa_pct, '%') && `${measure(latest.grasa_pct, '%')}${change('grasa_pct', '%')}`} />
         <Detail label="Zonas a cuidar" value={latest.zonas_cuidar.map((zone) => ZONE_LABELS[zone]).join(', ') || 'Ninguna'} />
         <Detail label="Disponibilidad" value={`${latest.dias_semana} días por semana${latest.horarios ? ` · ${latest.horarios}` : ''}`} />
-        <Detail label="Equipo en casa" value={latest.equipo_casa.map((item) => EQUIPMENT_LABELS[item]).join(', ') || 'Sin equipo'} />
         <Detail label="Próxima evaluación" value={`Cada ${latest.horas_reevaluacion} horas entrenadas`} />
         {latest.notas && <Detail label={`Observaciones de ${staffName(latest.evaluado_por)} en la evaluación`} value={latest.notas} wide />}
       </dl>

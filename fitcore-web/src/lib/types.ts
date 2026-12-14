@@ -1,4 +1,4 @@
-import type { Equipment, Zone } from '@fitcore/shared/catalog';
+import type { Zone } from '@fitcore/shared/catalog';
 import type { PaymentMethod, RenewalChannel } from '@fitcore/shared/payments';
 import type { Goal, PlanPlace, Weekday } from '@fitcore/shared/plan';
 
@@ -136,7 +136,6 @@ export interface Evaluation {
   zonas_cuidar: Zone[];
   dias_semana: number;
   horarios: string | null;
-  equipo_casa: Equipment[];
   horas_reevaluacion: number;
   notas: string | null;
   evaluado_por: string;

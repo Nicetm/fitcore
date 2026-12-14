@@ -39,6 +39,7 @@ interface StoredRoutine {
 interface Context {
   nombre: string;
   zonas: Zone[];
+  /** Lo marca el alumno en su app. */
   equipoCasa: Equipment[];
   /** Días por semana que anotó el trainer en la última evaluación; `null` sin evaluación. */
   diasSemana: number | null;
@@ -86,16 +87,17 @@ function move<T>(items: T[], from: number, to: number): T[] {
 }
 
 async function loadContext(clientId: string, place: PlanPlace): Promise<Context> {
-  const [profile, evaluation, plan] = await Promise.all([
+  const [profile, equipment, evaluation, plan] = await Promise.all([
     supabase.from('perfiles').select('nombre').eq('id', clientId).single<{ nombre: string }>(),
+    supabase.from('clientes').select('equipo_casa').eq('id', clientId).single<{ equipo_casa: Equipment[] }>(),
     supabase
       .from('evaluaciones')
-      .select('zonas_cuidar, equipo_casa, dias_semana')
+      .select('zonas_cuidar, dias_semana')
       .eq('cliente_id', clientId)
       .order('fecha', { ascending: false })
       .order('id', { ascending: false })
       .limit(1)
-      .maybeSingle<{ zonas_cuidar: Zone[]; equipo_casa: Equipment[]; dias_semana: number }>(),
+      .maybeSingle<{ zonas_cuidar: Zone[]; dias_semana: number }>(),
     supabase
       .from('planes')
       .select('rutinas(id, nombre, orden, dias, ejercicios_rutina(id, orden, ejercicio_id, series, reps_min, reps_max, descanso_seg, carga_kg))')
@@ -103,7 +105,7 @@ async function loadContext(clientId: string, place: PlanPlace): Promise<Context>
       .eq('lugar', place)
       .maybeSingle<{ rutinas: StoredRoutine[] }>(),
   ]);
-  const failed = [profile, evaluation, plan].find((result) => result.error);
+  const failed = [profile, equipment, evaluation, plan].find((result) => result.error);
   if (failed?.error) throw failed.error;
 
   const routines = [...(plan.data?.rutinas ?? [])]
@@ -128,7 +130,7 @@ async function loadContext(clientId: string, place: PlanPlace): Promise<Context>
   return {
     nombre: profile.data!.nombre,
     zonas: evaluation.data?.zonas_cuidar ?? [],
-    equipoCasa: evaluation.data?.equipo_casa ?? [],
+    equipoCasa: equipment.data!.equipo_casa,
     diasSemana: evaluation.data?.dias_semana ?? null,
     routines,
   };
@@ -257,8 +259,8 @@ export function PlanEditorPage() {
             Marca en cada rutina los días que la hace.
             {place === 'casa' &&
               (context.equipoCasa.length === 0
-                ? ' Sin equipo en casa registrado: solo ejercicios con el peso del cuerpo.'
-                : ` Solo ejercicios con su equipo: ${context.equipoCasa.map((item) => EQUIPMENT_LABELS[item].toLowerCase()).join(', ')}.`)}
+                ? ` ${context.nombre.split(' ')[0]} no ha marcado equipo en su app: solo ejercicios con el peso del cuerpo.`
+                : ` Equipo que ${context.nombre.split(' ')[0]} marcó en su app: ${context.equipoCasa.map((item) => EQUIPMENT_LABELS[item].toLowerCase()).join(', ')}. Solo se ofrecen ejercicios que se hacen con eso.`)}
           </>
         }
         actions={

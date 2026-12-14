@@ -364,7 +364,9 @@ from solicitud;
 /** `dias`: días desde hoy. Algunos alumnos tienen una evaluación al alta y otra de control. */
 create temporary table evaluaciones_demo (
   n integer, dias integer, peso numeric, grasa numeric, musculo numeric, cintura numeric,
-  objetivo public.objetivo, zonas text[], dias_semana smallint, horarios text, equipo text[], horas smallint, notas text
+  objetivo public.objetivo, zonas text[], dias_semana smallint, horarios text,
+  -- Equipo en casa del alumno (se guarda en `clientes`, no en la evaluación).
+  equipo text[], horas smallint, notas text
 );
 insert into evaluaciones_demo values
   (1, -140, 82.0, 22.0, 34.0, 90, 'ganar_musculo', '{}', 3, 'Tardes, después de las 18:00', '{}', 20, null),
@@ -384,11 +386,16 @@ insert into evaluaciones_demo values
   (10, -9, 55.0, 23.0, 21.0, 66, 'ganar_musculo', '{}', 3, 'Tardes', '{}', 20, 'Primera vez en un gimnasio.'),
   (11, -3, null, null, null, null, 'ganar_musculo', '{}', 3, null, '{dumbbell,bands}', 20, 'Cuenta para probar la app.');
 
-insert into public.evaluaciones (cliente_id, fecha, peso_kg, grasa_pct, masa_muscular_kg, cintura_cm, objetivo, zonas_cuidar, dias_semana, horarios, equipo_casa, horas_reevaluacion, notas, evaluado_por, creado_en)
-select pg_temp.alumno(e.n), public.hoy_chile() + e.dias, e.peso, e.grasa, e.musculo, e.cintura, e.objetivo, e.zonas, e.dias_semana, e.horarios, e.equipo, e.horas, e.notas,
+insert into public.evaluaciones (cliente_id, fecha, peso_kg, grasa_pct, masa_muscular_kg, cintura_cm, objetivo, zonas_cuidar, dias_semana, horarios, horas_reevaluacion, notas, evaluado_por, creado_en)
+select pg_temp.alumno(e.n), public.hoy_chile() + e.dias, e.peso, e.grasa, e.musculo, e.cintura, e.objetivo, e.zonas, e.dias_semana, e.horarios, e.horas, e.notas,
   pg_temp.trainer(coalesce(case when a.trainer_inicial is not null and public.hoy_chile() + e.dias < (a.alta + interval '2 months')::date then a.trainer_inicial end, a.trainer)),
   pg_temp.mediodia(public.hoy_chile() + e.dias)
 from evaluaciones_demo e join alumnos a using (n);
+
+-- El equipo en casa lo marca el alumno en la app: el de su última fila del demo.
+update public.clientes c set equipo_casa = e.equipo
+from (select distinct on (n) n, equipo from evaluaciones_demo order by n, dias desc) e
+where c.id = pg_temp.alumno(e.n);
 
 -- Fernanda avisó desde la app que la rodilla ya no le molesta: lo revisa su trainer.
 insert into public.avisos_zona (cliente_id, zona, estado, creado_en) values (pg_temp.alumno(6), 'knee', 'pendiente', now() - interval '1 day');

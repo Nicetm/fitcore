@@ -224,7 +224,15 @@ export function App() {
     return (
       <>
         {tab === 'profile' ? (
-          <ProfileScreen careZones={setup?.careZones ?? []} preferences={preferences} unit={unit} onChange={changePreferences} onUnitChange={changeUnit} />
+          <ProfileScreen
+            careZones={setup?.careZones ?? []}
+            homeEquipment={setup?.homeEquipment ?? []}
+            onHomeEquipmentSaved={() => void loadSetup(account.id).then(applySetup).catch(reportStorageError)}
+            preferences={preferences}
+            unit={unit}
+            onChange={changePreferences}
+            onUnitChange={changeUnit}
+          />
         ) : setup && day ? (
           <HomeScreen
             plan={plan}

@@ -1,4 +1,4 @@
-import { EQUIPMENT_LABELS, HOME_EQUIPMENT, ZONE_LABELS, ZONES, type Equipment, type Zone } from '@fitcore/shared/catalog';
+import { ZONE_LABELS, ZONES, type Zone } from '@fitcore/shared/catalog';
 import { formatShortDate, todayInChile } from '@fitcore/shared/membership';
 import { DEFAULT_REEVALUATION_HOURS, GOAL_LABELS, type Goal } from '@fitcore/shared/plan';
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
@@ -45,7 +45,7 @@ function parseMeasure(value: string): number | null {
 }
 
 /**
- * Evaluación del trainer. Parte de la anterior (objetivo, zonas, días, equipo de casa) para que solo se
+ * Evaluación del trainer. Parte de la anterior (objetivo, zonas, días) para que solo se
  * actualice lo que cambió; las medidas se ingresan de nuevo y, a la derecha, se comparan con las anteriores.
  */
 export function EvaluationPage() {
@@ -60,7 +60,6 @@ export function EvaluationPage() {
   const [zonas, setZonas] = useState<Zone[]>([]);
   const [dias, setDias] = useState('3');
   const [horarios, setHorarios] = useState('');
-  const [equipoCasa, setEquipoCasa] = useState<Equipment[]>([]);
   const [horas, setHoras] = useState(String(DEFAULT_REEVALUATION_HOURS));
   const [notas, setNotas] = useState('');
   const [nombre, setNombre] = useState('');
@@ -87,7 +86,6 @@ export function EvaluationPage() {
         setZonas(data.zonas_cuidar);
         setDias(String(data.dias_semana));
         setHorarios(data.horarios ?? '');
-        setEquipoCasa(data.equipo_casa);
         setHoras(String(data.horas_reevaluacion));
       });
   }, [id]);
@@ -104,7 +102,6 @@ export function EvaluationPage() {
       zonas_cuidar: zonas,
       dias_semana: Number(dias),
       horarios: horarios.trim() || null,
-      equipo_casa: equipoCasa,
       horas_reevaluacion: Number(horas),
       notas: notas.trim() || null,
       evaluado_por: profile.id,
@@ -168,7 +165,7 @@ export function EvaluationPage() {
           </article>
 
           <article className="card">
-            <h2>Disponibilidad y equipo en casa</h2>
+            <h2>Disponibilidad</h2>
             <p className="muted small">Lo anotas tú con lo que te cuenta el cliente. Sirve para armar sus planes: el de gimnasio debería tener estos días.</p>
             <div className="grid-3">
               <label className="field">
@@ -186,15 +183,6 @@ export function EvaluationPage() {
                 <input value={horarios} onChange={(event) => setHorarios(event.target.value)} placeholder="Lun, mié y vie 19:00" />
               </label>
             </div>
-            <h3>Equipo que tiene en casa</h3>
-            <Chips
-              options={HOME_EQUIPMENT.map((item) => [item, EQUIPMENT_LABELS[item]])}
-              selected={equipoCasa}
-              onToggle={(item) => setEquipoCasa(toggle(equipoCasa, item))}
-            />
-            <p className="muted small hint">
-              El plan casa solo propone ejercicios que se pueden hacer con este equipo. Sin nada marcado, solo con el peso del cuerpo.
-            </p>
           </article>
 
           <article className="card">
