@@ -14,7 +14,7 @@ interface PlanTileProps {
 
 /** Plan del catálogo para elegirlo al vender: precio, duración y lo que incluye. */
 export function PlanTile({ plan, start, signup = false, selected, disabled, onSelect }: PlanTileProps) {
-  const items = signup && plan.coach_primer_mes ? ['Primer mes con su trainer, sin costo', ...plan.incluye] : plan.incluye;
+  const items = signup && plan.coach_primer_mes ? ['Primer mes con su coach, sin costo', ...plan.incluye] : plan.incluye;
   return (
     <button type="button" className={selected ? 'tile is-on' : 'tile'} aria-pressed={selected} disabled={disabled} onClick={onSelect}>
       <span className="tile-title">{plan.nombre}</span>

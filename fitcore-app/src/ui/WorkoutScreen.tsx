@@ -115,7 +115,7 @@ export function WorkoutScreen(props: WorkoutScreenProps) {
             <h2 className="exercise-title">{exercise.name}</h2>
             <span className="muted small">
               {exercise.muscle}
-              {item.basis === 'trainer' && ' · carga de tu trainer'}
+              {item.basis === 'trainer' && ' · carga de tu coach'}
               {exercise.maxWeightKg !== undefined && ` · tope ${formatWeight(exercise.maxWeightKg, unit)}`}
             </span>
           </div>
@@ -128,12 +128,12 @@ export function WorkoutScreen(props: WorkoutScreenProps) {
         )}
         {session.removedForPain?.map(({ name, zone }) => (
           <p key={name} className="pain-note">
-            Quitamos {name} de hoy: no hay una alternativa con tu equipo que no exija {ZONE_LABELS[zone].toLowerCase()}. Tu trainer verá el cambio.
+            Quitamos {name} de hoy: no hay una alternativa con tu equipo que no exija {ZONE_LABELS[zone].toLowerCase()}. Tu coach verá el cambio.
           </p>
         ))}
         {item.replacedForPain && (
           <p className="pain-note">
-            Reemplaza hoy a {item.replacedForPain.name}: este ejercicio no exige {ZONE_LABELS[item.replacedForPain.zone].toLowerCase()}. Tu trainer verá el
+            Reemplaza hoy a {item.replacedForPain.name}: este ejercicio no exige {ZONE_LABELS[item.replacedForPain.zone].toLowerCase()}. Tu coach verá el
             cambio.
           </p>
         )}

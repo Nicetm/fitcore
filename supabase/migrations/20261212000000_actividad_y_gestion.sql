@@ -85,7 +85,7 @@ language plpgsql security definer set search_path = ''
 as $$
 begin
   if not public.puede_gestionar(p_cliente) then
-    raise exception 'Solo el administrador o el trainer del cliente pueden editarlo' using errcode = '42501';
+    raise exception 'Solo el administrador o el coach del cliente pueden editarlo' using errcode = '42501';
   end if;
   if p_nombre is null or length(btrim(p_nombre)) = 0 then
     raise exception 'El nombre no puede quedar vacío' using errcode = '22023';
@@ -119,7 +119,7 @@ begin
     raise exception 'La persona no existe' using errcode = '22023';
   end if;
   if not p_activo and v_rol = 'trainer' and exists (select 1 from public.asignaciones where trainer_id = p_persona and hasta is null) then
-    raise exception 'El trainer tiene alumnos asignados: reasígnalos antes de desactivarlo' using errcode = '22023';
+    raise exception 'El coach tiene alumnos asignados: reasígnalos antes de desactivarlo' using errcode = '22023';
   end if;
   update public.perfiles set activo = p_activo where id = p_persona;
 end

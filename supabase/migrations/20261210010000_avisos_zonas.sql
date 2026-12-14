@@ -58,7 +58,7 @@ begin
     raise exception 'El aviso ya fue revisado' using errcode = '22023';
   end if;
   if not public.puede_gestionar(v_aviso.cliente_id) then
-    raise exception 'Solo el administrador o el trainer del cliente pueden revisarlo' using errcode = '42501';
+    raise exception 'Solo el administrador o el coach del cliente pueden revisarlo' using errcode = '42501';
   end if;
 
   if p_aprobar then

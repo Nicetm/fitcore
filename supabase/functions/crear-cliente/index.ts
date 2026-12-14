@@ -65,7 +65,7 @@ export default {
       const { data: role, error: roleError } = await ctx.supabase.rpc('mi_rol');
       if (roleError) throw fromPostgres(roleError);
       if (role !== 'recepcion') throw new HttpError(403, 'Solo recepción inscribe clientes: el alta se cobra en la caja.');
-      const trainerId = requireText(body.trainerId, 'el trainer');
+      const trainerId = requireText(body.trainerId, 'el coach');
       if (body.bloques !== null && body.bloques !== undefined && !Array.isArray(body.bloques)) throw new HttpError(400, 'Horarios del acompañamiento inválidos.');
 
       const password = temporaryPassword();

@@ -270,7 +270,7 @@ function CompanionPicker({ options, enabled, trainer, slots, onToggle, onTrainer
           <Icon name="user" size="md" />
         </span>
         <span className="row-main row-stack">
-          <span className="item-text">Entrenar con un trainer en el gimnasio</span>
+          <span className="item-text">Entrenar con un coach en el gimnasio</span>
           <span className="muted small">
             {money.format(options.price)} · del {formatLongDate(options.start)} al {formatLongDate(options.end)}
           </span>
@@ -280,7 +280,7 @@ function CompanionPicker({ options, enabled, trainer, slots, onToggle, onTrainer
 
       {enabled && (
         <>
-          <p className="eyebrow sheet-label">Trainer</p>
+          <p className="eyebrow sheet-label">Coach</p>
           <div className="menu-list">
             {options.trainers.map((candidate) => {
               const free = candidate.slots.filter((slot) => !slot.taken).length;

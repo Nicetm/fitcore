@@ -38,7 +38,7 @@ export function HomeEquipmentSheet({ initial, onSaved, onClose }: HomeEquipmentS
   return (
     <Sheet
       title="Equipo en casa"
-      subtitle="Marca lo que tienes. Tu trainer lo ve al armar tu plan de casa; sin nada marcado, solo con tu peso corporal."
+      subtitle="Marca lo que tienes. Tu coach lo ve al armar tu plan de casa; sin nada marcado, solo con tu peso corporal."
       onClose={onClose}
     >
       <div className="menu-list">

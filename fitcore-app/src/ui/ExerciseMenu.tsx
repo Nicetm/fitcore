@@ -22,7 +22,7 @@ export function ExerciseMenu({ exercise, started, onClose, onPain, onSkip }: Exe
     return (
       <PainSheet
         exercise={exercise}
-        subtitle="Ajustamos este ejercicio y los siguientes de hoy que exigen esa zona. Tu trainer verá el cambio."
+        subtitle="Ajustamos este ejercicio y los siguientes de hoy que exigen esa zona. Tu coach verá el cambio."
         onClose={onClose}
         onPain={onPain}
       />

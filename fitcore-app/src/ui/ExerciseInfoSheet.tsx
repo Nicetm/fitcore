@@ -47,7 +47,7 @@ export function ExerciseInfoSheet({ planned, unit, onClose, onPain }: ExerciseIn
       </dl>
       {replacedForPain && (
         <p className="banner">
-          Reemplaza hoy a {replacedForPain.name}, que exige {ZONE_LABELS[replacedForPain.zone].toLowerCase()}. Tu trainer verá el cambio.
+          Reemplaza hoy a {replacedForPain.name}, que exige {ZONE_LABELS[replacedForPain.zone].toLowerCase()}. Tu coach verá el cambio.
         </p>
       )}
       <div className="sheet-actions">

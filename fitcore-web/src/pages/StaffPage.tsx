@@ -125,7 +125,7 @@ export function StaffPage() {
 
   return (
     <section>
-      <PageHeader title="Personal" subtitle="Quienes trabajan en el gimnasio: administración, recepción (caja) y personal trainers." />
+      <PageHeader title="Personal" subtitle="Quienes trabajan en el gimnasio: administración, recepción (caja) y coaches." />
 
       <form className="card inline-form" onSubmit={(event) => void submit(event)}>
         <h2>Agregar persona</h2>
@@ -233,7 +233,7 @@ export function StaffPage() {
           title={changingStatus.activo ? 'Desactivar cuenta' : 'Activar cuenta'}
           message={
             changingStatus.activo
-              ? `${changingStatus.nombre} no podrá entrar a la web. Si es trainer y tiene alumnos, primero hay que reasignarlos.`
+              ? `${changingStatus.nombre} no podrá entrar a la web. Si es coach y tiene alumnos, primero hay que reasignarlos.`
               : `${changingStatus.nombre} podrá volver a entrar a la web con su clave actual.`
           }
           confirmLabel={changingStatus.activo ? 'Desactivar' : 'Activar'}

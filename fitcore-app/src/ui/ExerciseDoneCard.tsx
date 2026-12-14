@@ -102,7 +102,7 @@ function MissedSets({ item, unit, onCorrect }: MissedSetsProps) {
           </div>
         );
       })}
-      <p className="muted small">Lo que anotes aquí lo ve tu trainer y define lo que te toca la próxima vez.</p>
+      <p className="muted small">Lo que anotes aquí lo ve tu coach y define lo que te toca la próxima vez.</p>
     </div>
   );
 }

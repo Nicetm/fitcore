@@ -237,10 +237,10 @@ begin
     raise exception 'Solo el personal del gimnasio puede crear clientes' using errcode = '42501';
   end if;
   if rol_creador = 'trainer' and p_trainer <> p_creado_por then
-    raise exception 'Un trainer solo puede asignarse clientes a sí mismo' using errcode = '42501';
+    raise exception 'Un coach solo puede asignarse clientes a sí mismo' using errcode = '42501';
   end if;
   if not exists (select 1 from public.perfiles where id = p_trainer and rol = 'trainer' and activo) then
-    raise exception 'El trainer asignado no existe o no está activo' using errcode = '22023';
+    raise exception 'El coach asignado no existe o no está activo' using errcode = '22023';
   end if;
   if not coalesce(p_consentimiento, false) then
     raise exception 'Falta el consentimiento para el uso de datos de salud' using errcode = '22023';
@@ -309,10 +309,10 @@ declare
   hoy date := public.hoy_chile();
 begin
   if not public.es_admin() then
-    raise exception 'Solo un administrador puede cambiar el trainer' using errcode = '42501';
+    raise exception 'Solo un administrador puede cambiar el coach' using errcode = '42501';
   end if;
   if not exists (select 1 from public.perfiles where id = p_trainer and rol = 'trainer' and activo) then
-    raise exception 'El trainer no existe o no está activo' using errcode = '22023';
+    raise exception 'El coach no existe o no está activo' using errcode = '22023';
   end if;
   if exists (select 1 from public.asignaciones where cliente_id = p_cliente and hasta is null and trainer_id = p_trainer) then
     return;

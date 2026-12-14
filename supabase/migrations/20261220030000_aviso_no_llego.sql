@@ -22,7 +22,7 @@ declare
 begin
   select cliente_id into v_cliente from public.sesiones_entrenamiento where id = p_sesion;
   if v_cliente is null or not public.es_trainer_de(v_cliente) then
-    raise exception 'Solo el trainer del alumno revisa sus entrenamientos' using errcode = '42501';
+    raise exception 'Solo el coach del alumno revisa sus entrenamientos' using errcode = '42501';
   end if;
   update public.sesiones_entrenamiento set no_llego_revisado_en = now() where id = p_sesion and no_llego_revisado_en is null;
 end

@@ -64,7 +64,7 @@ function recoveryMail(code: string) {
 
 async function request(admin: Admin, body: Body): Promise<Response> {
   const client = await findClient(admin, body.rut);
-  if (!client?.correo) throw new HttpError(404, 'No tenemos un correo registrado para ese RUT. Pídele a tu trainer que lo agregue.');
+  if (!client?.correo) throw new HttpError(404, 'No tenemos un correo registrado para ese RUT. Pídele a tu coach que lo agregue.');
 
   const { data: current, error: currentError } = await admin
     .from('recuperaciones_clave')

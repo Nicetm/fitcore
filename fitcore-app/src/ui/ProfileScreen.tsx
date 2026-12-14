@@ -125,13 +125,13 @@ export function ProfileScreen({ careZones, homeEquipment, onHomeEquipmentSaved, 
       </Field>
 
       {trainer !== null && (
-        <Field title="Tu trainer">
+        <Field title="Tu coach">
           <div className="row-card">
             <span className="thumb" aria-hidden="true">
               <Icon name="message" size="md" />
             </span>
             <span className="row-main row-stack">
-              <span className="item-text">{trainer?.name ?? 'Sin trainer asignado'}</span>
+              <span className="item-text">{trainer?.name ?? 'Sin coach asignado'}</span>
               {trainer && !trainer.phone && <span className="muted small">Aún no tiene WhatsApp registrado en el gimnasio</span>}
               {companionship && (
                 <span className="row-section">
@@ -172,7 +172,7 @@ export function ProfileScreen({ careZones, homeEquipment, onHomeEquipmentSaved, 
                 </span>
                 <span className="row-main row-stack">
                   <span className="item-text">{ZONE_LABELS[zone]}</span>
-                  {pending.includes(zone) && <span className="muted small">Aviso enviado a tu trainer</span>}
+                  {pending.includes(zone) && <span className="muted small">Aviso enviado a tu coach</span>}
                 </span>
                 {!pending.includes(zone) && (
                   <button type="button" className="text-button" disabled={sending === zone} onClick={() => void notify(zone)}>
@@ -195,7 +195,7 @@ export function ProfileScreen({ careZones, homeEquipment, onHomeEquipmentSaved, 
             <span className="item-text">
               {homeEquipment.length === 0 ? 'Sin equipo' : homeEquipment.map((item) => EQUIPMENT_LABELS[item]).join(', ')}
             </span>
-            <span className="muted small">Tu trainer arma tu plan de casa con esto.</span>
+            <span className="muted small">Tu coach arma tu plan de casa con esto.</span>
           </span>
           <button type="button" className="text-button" onClick={() => setEditing('equipo')}>
             Editar

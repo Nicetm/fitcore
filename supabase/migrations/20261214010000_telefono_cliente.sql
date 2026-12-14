@@ -12,7 +12,7 @@ declare
   v_correo text := lower(btrim(p_correo));
 begin
   if not public.puede_gestionar(p_cliente) then
-    raise exception 'Solo el administrador o el trainer del cliente pueden cambiar sus datos' using errcode = '42501';
+    raise exception 'Solo el administrador o el coach del cliente pueden cambiar sus datos' using errcode = '42501';
   end if;
   if v_correo is null or v_correo !~ '^[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]+$' then
     raise exception 'Correo inválido' using errcode = '22023';

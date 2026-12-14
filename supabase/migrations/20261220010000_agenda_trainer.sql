@@ -10,7 +10,7 @@ language plpgsql stable security definer set search_path = ''
 as $$
 begin
   if public.mi_rol() is distinct from 'trainer' then
-    raise exception 'Solo los trainers tienen agenda de acompañamiento' using errcode = '42501';
+    raise exception 'Solo los coaches tienen agenda de acompañamiento' using errcode = '42501';
   end if;
   return query
   select b.dia, b.hora, p.nombre, b.inicio, b.termino, b.acompanamiento_id is null

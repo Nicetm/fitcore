@@ -7,7 +7,7 @@ export type Role = 'admin' | 'recepcion' | 'trainer' | 'cliente';
 export const ROLE_LABELS: Record<Role, string> = {
   admin: 'Administrador',
   recepcion: 'Recepción',
-  trainer: 'Personal trainer',
+  trainer: 'Coach',
   cliente: 'Cliente',
 };
 

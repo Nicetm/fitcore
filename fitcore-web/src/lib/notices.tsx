@@ -54,7 +54,7 @@ function toNotice(row: NoticeRow): Notice {
         title: row.medio === 'transferencia' ? `Dice que transfirió ${money.format(row.monto ?? 0)}` : 'Viene a pagar al gimnasio',
         detail: [
           `Plan ${row.plan}`,
-          row.acompanamiento_trainer && slots && `personal trainer con ${row.acompanamiento_trainer} (${slots})`,
+          row.acompanamiento_trainer && slots && `acompañamiento con ${row.acompanamiento_trainer} (${slots})`,
           row.medio === 'transferencia' && 'revisa el banco',
         ]
           .filter(Boolean)

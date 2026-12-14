@@ -121,7 +121,7 @@ export function ClientsPage() {
       ),
     },
     { key: 'rut', header: 'RUT', sortable: true, render: (client) => formatRut(client.rut) },
-    ...(profile.rol === 'admin' ? [{ key: 'trainer_nombre', header: 'Trainer', sortable: true, render: (client: ClientRow) => client.trainer_nombre ?? '—' }] : []),
+    ...(profile.rol === 'admin' ? [{ key: 'trainer_nombre', header: 'Coach', sortable: true, render: (client: ClientRow) => client.trainer_nombre ?? '—' }] : []),
     { key: 'plan_nombre', header: 'Plan', sortable: true, render: (client) => client.plan_nombre ?? '—' },
     { key: 'vence', header: 'Membresía', sortable: true, render: (client) => <MembershipBadge lastDay={client.vence} /> },
   ];

@@ -16,7 +16,7 @@ async function createTrainerChannel(): Promise<void> {
   if (Capacitor.getPlatform() !== 'android') return;
   await PushNotifications.createChannel({
     id: TRAINER_CHANNEL,
-    name: 'Avisos de tu trainer',
+    name: 'Avisos de tu coach',
     description: 'Cambios en tu plan de entrenamiento',
     importance: IMPORTANCE_HIGH,
     vibration: true,

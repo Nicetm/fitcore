@@ -18,7 +18,7 @@ export function CompanionPicker({ schedule, trainerId, slots, onChange }: Compan
   const trainer = schedule.trainers.find((candidate) => candidate.id === trainerId);
 
   if (schedule.trainers.length === 0) {
-    return <p className="muted small">Ningún trainer ha publicado horarios. Pídele al administrador que los revise.</p>;
+    return <p className="muted small">Ningún coach ha publicado horarios. Pídele al administrador que los revise.</p>;
   }
 
   return (

@@ -102,7 +102,7 @@ export function describeChange(change: PlanChange): string {
 
 /** Texto corto para la notificación: el primer cambio y cuántos más hay. */
 export function summarizeChanges(changes: PlanChange[]): string {
-  if (changes.length === 0) return 'Tu trainer revisó tu plan.';
+  if (changes.length === 0) return 'Tu coach revisó tu plan.';
   const [first, ...rest] = changes;
   const more = rest.length === 0 ? '' : rest.length === 1 ? ' y 1 cambio más' : ` y ${rest.length} cambios más`;
   return `${describeChange(first)}${more}.`;

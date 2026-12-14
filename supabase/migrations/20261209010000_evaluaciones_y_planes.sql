@@ -133,7 +133,7 @@ declare
   e_orden integer;
 begin
   if not public.puede_gestionar(p_cliente) then
-    raise exception 'Solo el administrador o el trainer del cliente pueden editar su plan' using errcode = '42501';
+    raise exception 'Solo el administrador o el coach del cliente pueden editar su plan' using errcode = '42501';
   end if;
   if jsonb_typeof(p_rutinas) is distinct from 'array' then
     raise exception 'Plan inválido' using errcode = '22023';

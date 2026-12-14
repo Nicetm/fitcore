@@ -384,7 +384,7 @@ insert into evaluaciones_demo values
   (8, -45, 58.0, 25.0, 21.0, 68, 'salud', '{shoulder}', 2, 'Tardes', '{}', 20, 'Molestia en hombro izquierdo al levantar sobre la cabeza.'),
   (9, -160, 85.0, 25.0, 33.0, 95, 'bajar_grasa', '{}', 3, 'Tardes', '{}', 20, null),
   (10, -9, 55.0, 23.0, 21.0, 66, 'ganar_musculo', '{}', 3, 'Tardes', '{}', 20, 'Primera vez en un gimnasio.'),
-  (11, -3, null, null, null, null, 'ganar_musculo', '{}', 3, null, '{dumbbell,bands}', 20, 'Cuenta para probar la app.');
+  (11, -3, null, null, null, null, 'ganar_musculo', '{}', 3, null, '{rack,barbell,dumbbell,bench,bands}', 20, 'Cuenta para probar la app.');
 
 insert into public.evaluaciones (cliente_id, fecha, peso_kg, grasa_pct, masa_muscular_kg, cintura_cm, objetivo, zonas_cuidar, dias_semana, horarios, horas_reevaluacion, notas, evaluado_por, creado_en)
 select pg_temp.alumno(e.n), public.hoy_chile() + e.dias, e.peso, e.grasa, e.musculo, e.cintura, e.objetivo, e.zonas, e.dias_semana, e.horarios, e.horas, e.notas,

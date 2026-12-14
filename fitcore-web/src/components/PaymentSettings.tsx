@@ -66,8 +66,8 @@ function CompanionPriceCard({ saved, onSaved }: { saved?: number; onSaved: () =>
 
   return (
     <form className="card form-card" onSubmit={(event) => void save(event)}>
-      <h2>Personal trainer</h2>
-      <p className="muted small">Mes de acompañamiento que se compra aparte del plan, en la caja o desde la app.</p>
+      <h2>Acompañamiento con coach</h2>
+      <p className="muted small">Mes de acompañamiento de un coach en el gimnasio, que se compra aparte del plan, en la caja o desde la app.</p>
       <label className="field">
         <span>Precio por mes</span>
         <input type="number" min={1} step={1} value={value} onChange={(event) => setValue(event.target.value)} required />

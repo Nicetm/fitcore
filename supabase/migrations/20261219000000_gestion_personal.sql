@@ -53,7 +53,7 @@ begin
       raise exception 'No puedes cambiar tu propio rol' using errcode = '22023';
     end if;
     if v_actual = 'trainer' and exists (select 1 from public.asignaciones where trainer_id = p_persona and hasta is null) then
-      raise exception 'El trainer tiene alumnos asignados: reasígnalos antes de cambiarle el rol' using errcode = '22023';
+      raise exception 'El coach tiene alumnos asignados: reasígnalos antes de cambiarle el rol' using errcode = '22023';
     end if;
     if v_actual = 'admin' and not exists (
       select 1 from public.perfiles where rol = 'admin' and activo and id <> p_persona

@@ -641,7 +641,7 @@ begin
     raise exception 'El plan % no incluye el primer mes con coach', v_plan.nombre using errcode = '22023';
   end if;
   if not exists (select 1 from public.perfiles where id = p_trainer and rol = 'trainer' and activo) then
-    raise exception 'El trainer asignado no existe o no está activo' using errcode = '22023';
+    raise exception 'El coach asignado no existe o no está activo' using errcode = '22023';
   end if;
   if not coalesce(p_consentimiento, false) then
     raise exception 'Falta el consentimiento para el uso de datos de salud' using errcode = '22023';

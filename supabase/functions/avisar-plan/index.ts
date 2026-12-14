@@ -26,14 +26,14 @@ export default {
 
       const { data: allowed, error: permissionError } = await ctx.supabase.rpc('es_trainer_de', { cliente: clienteId });
       if (permissionError) throw fromPostgres(permissionError);
-      if (!allowed) throw new HttpError(403, 'Solo el trainer del cliente puede avisarle de su plan.');
+      if (!allowed) throw new HttpError(403, 'Solo el coach del cliente puede avisarle de su plan.');
 
       const { data: devices, error: devicesError } = await ctx.supabaseAdmin.from('dispositivos').select('token').eq('cliente_id', clienteId);
       if (devicesError) throw fromPostgres(devicesError);
 
       const result = await sendPush(
         devices.map((device) => device.token),
-        { title: `Tu trainer actualizó tu plan de ${lugar}`, body: resumen, data: { tipo: 'plan', lugar } },
+        { title: `Tu coach actualizó tu plan de ${lugar}`, body: resumen, data: { tipo: 'plan', lugar } },
       );
       if (result.invalidTokens.length > 0) await ctx.supabaseAdmin.from('dispositivos').delete().in('token', result.invalidTokens);
 

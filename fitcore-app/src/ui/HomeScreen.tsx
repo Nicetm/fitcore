@@ -68,7 +68,7 @@ export function HomeScreen(props: HomeScreenProps) {
       {painZones.map((zone) => (
         <section key={zone} className="pain-alert">
           <p>
-            Te ha molestado <strong>{ZONE_LABELS[zone].toLowerCase()}</strong> en tus últimas 3 sesiones. Coméntalo con tu trainer y, si sigue, consulta
+            Te ha molestado <strong>{ZONE_LABELS[zone].toLowerCase()}</strong> en tus últimas 3 sesiones. Coméntalo con tu coach y, si sigue, consulta
             con un profesional de la salud.
           </p>
           <div className="pain-alert-actions">
@@ -107,8 +107,8 @@ export function NoPlanScreen({ offline }: { offline: boolean }) {
         <h1 className="title">{offline ? 'Sin conexión' : 'Tu plan está en preparación'}</h1>
         <p className="muted small">
           {offline
-            ? 'Conéctate a internet para descargar el plan que armó tu trainer.'
-            : 'Tu trainer arma tu plan después de la evaluación. Cuando esté listo aparecerá aquí.'}
+            ? 'Conéctate a internet para descargar el plan que armó tu coach.'
+            : 'Tu coach arma tu plan después de la evaluación. Cuando esté listo aparecerá aquí.'}
         </p>
       </div>
     </div>
@@ -155,7 +155,7 @@ function PlaceSwitch({ setup, current, locked = false, onSelect }: PlaceSwitchPr
         {canChoose && <Icon name="chevron" />}
       </button>
       {open && (
-        <Sheet title="¿Dónde entrenas hoy?" subtitle="Tu trainer armó un plan para cada lugar." onClose={() => setOpen(false)}>
+        <Sheet title="¿Dónde entrenas hoy?" subtitle="Tu coach armó un plan para cada lugar." onClose={() => setOpen(false)}>
           <div className="menu-list">
             {places.map((place) => (
               <button
@@ -229,7 +229,7 @@ function RestDay({ next, now, placeSwitch }: { next?: Upcoming; now: number; pla
         </div>
         {placeSwitch}
       </div>
-      {next ? <NextVisit upcoming={next} now={now} /> : <p className="next-visit">Tu trainer aún no asigna días a tus rutinas.</p>}
+      {next ? <NextVisit upcoming={next} now={now} /> : <p className="next-visit">Tu coach aún no asigna días a tus rutinas.</p>}
     </section>
   );
 }

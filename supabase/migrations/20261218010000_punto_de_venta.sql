@@ -245,10 +245,10 @@ language plpgsql security definer set search_path = ''
 as $$
 begin
   if not public.es_admin() then
-    raise exception 'Solo un administrador puede cambiar el trainer' using errcode = '42501';
+    raise exception 'Solo un administrador puede cambiar el coach' using errcode = '42501';
   end if;
   if not exists (select 1 from public.perfiles where id = p_trainer and rol = 'trainer' and activo) then
-    raise exception 'El trainer no existe o no está activo' using errcode = '22023';
+    raise exception 'El coach no existe o no está activo' using errcode = '22023';
   end if;
   perform public.cambiar_trainer_vigente(p_cliente, p_trainer);
 end
@@ -270,7 +270,7 @@ declare
   b jsonb;
 begin
   if not exists (select 1 from public.perfiles where id = p_trainer and rol = 'trainer' and activo) then
-    raise exception 'El trainer elegido no está disponible' using errcode = '22023';
+    raise exception 'El coach elegido no está disponible' using errcode = '22023';
   end if;
   if jsonb_typeof(p_bloques) is distinct from 'array' or jsonb_array_length(p_bloques) = 0 then
     raise exception 'Elige al menos un horario' using errcode = '22023';
@@ -289,7 +289,7 @@ begin
     v_dia := (b ->> 'dia')::smallint;
     v_hora := (b ->> 'hora')::smallint;
     if not exists (select 1 from public.disponibilidad_trainer where trainer_id = p_trainer and dia = v_dia and hora = v_hora) then
-      raise exception 'El trainer no atiende el %', public.describir_bloque(v_dia, v_hora) using errcode = '22023';
+      raise exception 'El coach no atiende el %', public.describir_bloque(v_dia, v_hora) using errcode = '22023';
     end if;
     begin
       insert into public.bloques_acompanamiento (cliente_id, trainer_id, dia, hora, inicio, termino, solicitud_id, pago_id, acompanamiento_id)
@@ -998,7 +998,7 @@ begin
     raise exception 'El plan % no tiene precio', p_plan using errcode = '22023';
   end if;
   if not exists (select 1 from public.perfiles where id = p_trainer and rol = 'trainer' and activo) then
-    raise exception 'El trainer asignado no existe o no está activo' using errcode = '22023';
+    raise exception 'El coach asignado no existe o no está activo' using errcode = '22023';
   end if;
   if not coalesce(p_consentimiento, false) then
     raise exception 'Falta el consentimiento para el uso de datos de salud' using errcode = '22023';

@@ -387,9 +387,9 @@ export function ClientPage() {
 
           {/* Un solo lugar para el trainer: quién le arma el plan y si lo acompaña en el gimnasio. */}
           <article className="card">
-            <h2>Personal trainer</h2>
+            <h2>Coach</h2>
             <dl className="details">
-              <Detail label="Trainer · le arma el plan en la app" value={currentAssignment ? staffName(currentAssignment.trainer_id) : 'Sin trainer asignado'} />
+              <Detail label="Coach · le arma el plan en la app" value={currentAssignment ? staffName(currentAssignment.trainer_id) : 'Sin coach asignado'} />
               <div>
                 <dt>Acompañamiento en el gimnasio</dt>
                 <dd>
@@ -415,7 +415,7 @@ export function ClientPage() {
               )}
             </dl>
             <History
-              title="Historial de trainers"
+              title="Historial de coaches"
               rows={data.assignments}
               columns={[
                 { key: 'desde', header: 'Desde', sortValue: (assignment) => assignment.desde, render: (assignment) => formatShortDate(assignment.desde) },
@@ -427,7 +427,7 @@ export function ClientPage() {
                 },
                 {
                   key: 'trainer',
-                  header: 'Trainer',
+                  header: 'Coach',
                   sortValue: (assignment) => staffName(assignment.trainer_id),
                   render: (assignment) => staffName(assignment.trainer_id),
                 },
@@ -443,7 +443,7 @@ export function ClientPage() {
                   sortValue: (item) => item.inicio,
                   render: (item) => `${formatShortDate(item.inicio)} – ${formatShortDate(item.termino)}`,
                 },
-                { key: 'trainer', header: 'Trainer', sortValue: (item) => staffName(item.trainer_id), render: (item) => staffName(item.trainer_id) },
+                { key: 'trainer', header: 'Coach', sortValue: (item) => staffName(item.trainer_id), render: (item) => staffName(item.trainer_id) },
                 { key: 'pago', header: 'Pago', sortValue: (item) => item.monto, render: (item) => (item.monto === null ? 'Incluido' : money.format(item.monto)) },
               ]}
             />
@@ -765,7 +765,7 @@ function MembershipCard({
       <div className="card-header">
         <h2>Membresía</h2>
         {canSell && !requestSoldAtGym && (
-          <Link to={sellLink} className="button secondary with-icon" title="Abre la caja con este cliente para venderle un plan, personal trainer o productos">
+          <Link to={sellLink} className="button secondary with-icon" title="Abre la caja con este cliente para venderle un plan, acompañamiento con coach o productos">
             <Icon name="cash" />
             Atender en la caja
           </Link>
@@ -781,7 +781,7 @@ function MembershipCard({
             </strong>
             Plan {request.planes_venta.nombre}
             {request.acompanamiento_trainer &&
-              ` + personal trainer con ${staffName(request.acompanamiento_trainer)}${requestBlocks.length > 0 ? ` (${describeBlocks(requestBlocks)})` : ''}`}
+              ` + acompañamiento con ${staffName(request.acompanamiento_trainer)}${requestBlocks.length > 0 ? ` (${describeBlocks(requestBlocks)})` : ''}`}
             .{request.medio === 'transferencia' && ' Revisa que la plata haya llegado a la cuenta.'}
             {request.medio === 'en_gimnasio' && !canSell && ' Recepción lo atiende en la caja cuando llegue.'}
           </span>
@@ -872,16 +872,16 @@ function ReassignForm({ clientId, trainers, currentId, onDone }: ActionProps & {
       toast.error(errorMessage(error));
       return;
     }
-    toast.success('Trainer cambiado.');
+    toast.success('Coach cambiado.');
     onDone();
   };
 
   return (
     <form className="inline-form" onSubmit={(event) => void submit(event)}>
-      <h3>Cambiar trainer</h3>
-      <select value={trainerId} onChange={(event) => setTrainerId(event.target.value)} aria-label="Trainer" required>
+      <h3>Cambiar coach</h3>
+      <select value={trainerId} onChange={(event) => setTrainerId(event.target.value)} aria-label="Coach" required>
         <option value="" disabled>
-          Elige un trainer
+          Elige un coach
         </option>
         {trainers.map((trainer) => (
           <option key={trainer.id} value={trainer.id}>
@@ -892,7 +892,7 @@ function ReassignForm({ clientId, trainers, currentId, onDone }: ActionProps & {
       <button type="submit" className="button secondary" disabled={!trainerId || trainerId === currentId}>
         Cambiar
       </button>
-      <p className="muted small">El nuevo trainer ve todo el historial del cliente.</p>
+      <p className="muted small">El nuevo coach ve todo el historial del cliente.</p>
     </form>
   );
 }

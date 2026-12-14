@@ -51,7 +51,7 @@ begin
     raise exception 'El aviso ya fue revisado' using errcode = '22023';
   end if;
   if not public.es_trainer_de(v_aviso.cliente_id) then
-    raise exception 'Solo el trainer del cliente puede revisarlo' using errcode = '42501';
+    raise exception 'Solo el coach del cliente puede revisarlo' using errcode = '42501';
   end if;
   if p_aprobar then
     update public.evaluaciones
@@ -86,7 +86,7 @@ declare
   e_orden integer;
 begin
   if not public.es_trainer_de(p_cliente) then
-    raise exception 'Solo el trainer del cliente puede editar su plan' using errcode = '42501';
+    raise exception 'Solo el coach del cliente puede editar su plan' using errcode = '42501';
   end if;
   if jsonb_typeof(p_rutinas) is distinct from 'array' then
     raise exception 'Plan inválido' using errcode = '22023';

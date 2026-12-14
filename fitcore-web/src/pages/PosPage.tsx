@@ -271,7 +271,7 @@ function SaleScreen({ catalog, client, done, onSelectClient, onSold, onNext }: S
         {client && context?.companion && companionPrice !== undefined && (
           <section className="card pos-block">
             <div className="pos-block-head">
-              <h2 className="pos-block-title">Personal trainer</h2>
+              <h2 className="pos-block-title">Acompañamiento con coach</h2>
               {companion ? (
                 <button type="button" className="link" onClick={() => setLines((current) => current.filter((line) => line.kind !== 'acompanamiento'))}>
                   Quitar
@@ -292,9 +292,9 @@ function SaleScreen({ catalog, client, done, onSelectClient, onSold, onNext }: S
               <p className="notice notice-warning">
                 Ya tiene acompañamiento vigente
                 {context.current &&
-                  ` con ${context.companion.trainers.find((trainer) => trainer.id === context.current?.trainerId)?.name ?? 'su trainer'} (${describeSlots(context.current.slots)})`}
+                  ` con ${context.companion.trainers.find((trainer) => trainer.id === context.current?.trainerId)?.name ?? 'su coach'} (${describeSlots(context.current.slots)})`}
                 . Si agrega otro mes, parte el {formatLongDate(context.companion.start)}
-                {context.current ? ' con el mismo trainer y horario, si siguen libres.' : '.'}
+                {context.current ? ' con el mismo coach y horario, si siguen libres.' : '.'}
               </p>
             )}
             {companion && (
@@ -446,7 +446,7 @@ function SaleScreen({ catalog, client, done, onSelectClient, onSold, onNext }: S
             <button type="button" className="button charge" disabled={!canCharge} onClick={() => void charge()}>
               {sending ? 'Cobrando…' : `Cobrar ${money.format(total)}`}
             </button>
-            {companion && !companionReady && <p className="muted small">Falta elegir al trainer y su horario.</p>}
+            {companion && !companionReady && <p className="muted small">Falta elegir al coach y su horario.</p>}
           </>
         )}
       </aside>
@@ -511,7 +511,7 @@ function ClientCard({ client, context, onChange }: { client: ClientRow; context?
         <span className="pos-client-name">
           <strong>{client.nombre}</strong>
           <span className="muted small">
-            {formatRut(client.rut)} · trainer {client.trainer_nombre ?? 'sin asignar'}
+            {formatRut(client.rut)} · coach {client.trainer_nombre ?? 'sin asignar'}
           </span>
         </span>
         <button type="button" className="link" onClick={onChange}>
@@ -536,7 +536,7 @@ function ClientCard({ client, context, onChange }: { client: ClientRow; context?
             Avisó por la app ({formatShortDate(todayInChile(new Date(context.request.creadaEn)))}) que {context.request.medio === 'transferencia' ? 'transfirió' : 'viene a pagar'}
           </strong>
           Plan {context.request.planName}
-          {context.request.slots.length > 0 && ` + personal trainer (${describeSlots(context.request.slots)})`}. Ya está cargado en la venta.
+          {context.request.slots.length > 0 && ` + acompañamiento con coach (${describeSlots(context.request.slots)})`}. Ya está cargado en la venta.
         </p>
       )}
     </div>
@@ -559,7 +559,7 @@ function TicketLine({ line, price, products, plans, companion, start, onChange }
     line.kind === 'plan'
       ? `Plan ${salePlan?.nombre ?? ''}`
       : line.kind === 'acompanamiento'
-        ? `Personal trainer${companion?.trainers.find((trainer) => trainer.id === line.trainerId) ? ` · ${companion.trainers.find((trainer) => trainer.id === line.trainerId)?.name}` : ''}`
+        ? `Acompañamiento${companion?.trainers.find((trainer) => trainer.id === line.trainerId) ? ` con ${companion.trainers.find((trainer) => trainer.id === line.trainerId)?.name}` : ''}`
         : (products.find((product) => product.id === line.productId)?.nombre ?? 'Producto');
   const detail =
     line.kind === 'plan'
@@ -567,7 +567,7 @@ function TicketLine({ line, price, products, plans, companion, start, onChange }
       : line.kind === 'acompanamiento'
         ? line.slots.length > 0
           ? describeSlots(line.slots)
-          : 'Elige trainer y horario'
+          : 'Elige coach y horario'
         : undefined;
 
   return (

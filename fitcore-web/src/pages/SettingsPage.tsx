@@ -6,7 +6,7 @@ import { SalePlansCard } from '../components/SalePlansCard';
 export function SettingsPage() {
   return (
     <section>
-      <PageHeader title="Configuración" subtitle="Los planes que se venden, el precio del personal trainer y la cuenta donde los clientes transfieren." />
+      <PageHeader title="Configuración" subtitle="Los planes que se venden, el precio del acompañamiento con coach y la cuenta donde los clientes transfieren." />
       <SalePlansCard />
       <PaymentSettings />
     </section>

@@ -192,7 +192,7 @@ export function NewClientPage() {
 
           <article className="card">
             <div className="card-header">
-              <h2>Personal trainer</h2>
+              <h2>Coach</h2>
               {coachIncluded && (
                 <label className="checkbox">
                   <input type="checkbox" checked={declined} onChange={(event) => setDeclined(event.target.checked)} />
@@ -201,17 +201,17 @@ export function NewClientPage() {
               )}
             </div>
             <p className="muted small hint-below">
-              Su trainer le arma el plan en la app
+              Su coach le arma el plan en la app
               {planOnly ? '.' : ' y lo acompaña en el gimnasio el primer mes, en los horarios que elija.'}
               {plan && !coachIncluded && ` El plan ${plan.nombre} no trae el primer mes con coach.`}
             </p>
             {planOnly ? (
               <div className="grid-3">
                 <label className="field">
-                  <span>Trainer</span>
+                  <span>Coach</span>
                   <select value={planOnlyTrainerId} onChange={(event) => setPlanOnlyTrainerId(event.target.value)} required>
                     <option value="" disabled>
-                      Elige un trainer
+                      Elige un coach
                     </option>
                     {trainers.map((trainer) => (
                       <option key={trainer.id} value={trainer.id}>
@@ -219,7 +219,7 @@ export function NewClientPage() {
                       </option>
                     ))}
                   </select>
-                  {trainers.length === 0 && <small className="muted">No hay trainers activos. Pídele al administrador que los cree.</small>}
+                  {trainers.length === 0 && <small className="muted">No hay coaches activos. Pídele al administrador que los cree.</small>}
                 </label>
               </div>
             ) : schedule ? (
@@ -230,7 +230,7 @@ export function NewClientPage() {
                 onChange={(nextTrainer, slots) => setCompanion({ trainerId: nextTrainer, slots })}
               />
             ) : (
-              <p className="muted small">Ningún trainer ha publicado horarios. Pídele al administrador que los revise, o marca que no lo quiere.</p>
+              <p className="muted small">Ningún coach ha publicado horarios. Pídele al administrador que los revise, o marca que no lo quiere.</p>
             )}
           </article>
         </form>
@@ -247,7 +247,7 @@ export function NewClientPage() {
           sending={sending}
           missing={[
             !plan && 'Falta elegir el plan.',
-            !trainerReady && (planOnly ? 'Falta elegir el trainer.' : 'Falta elegir el trainer y su horario.'),
+            !trainerReady && (planOnly ? 'Falta elegir el coach.' : 'Falta elegir el coach y su horario.'),
             !consentimiento && 'Falta la autorización de datos de salud.',
           ]}
         />
@@ -307,7 +307,7 @@ function SignupSummary({ firstName, plan, inicio, companion, method, onMethod, c
           <div className="ticket-line-main">
             <strong>Acompañamiento{companion.trainer ? ` con ${companion.trainer}` : ''}</strong>
             <span className="muted small">
-              {companion.slots.length > 0 ? describeSlots(companion.slots) : 'Elige trainer y horario'}
+              {companion.slots.length > 0 ? describeSlots(companion.slots) : 'Elige coach y horario'}
               {companion.end && ` · hasta el ${formatShortDate(companion.end)}`}
             </span>
           </div>

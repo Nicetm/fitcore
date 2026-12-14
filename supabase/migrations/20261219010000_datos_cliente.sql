@@ -12,7 +12,7 @@ language plpgsql security definer set search_path = ''
 as $$
 begin
   if not public.puede_editar_datos_cliente(p_cliente) then
-    raise exception 'Solo recepción o el trainer del cliente corrigen sus datos' using errcode = '42501';
+    raise exception 'Solo recepción o el coach del cliente corrigen sus datos' using errcode = '42501';
   end if;
   if p_nombre is null or length(btrim(p_nombre)) = 0 then
     raise exception 'El nombre no puede quedar vacío' using errcode = '22023';
@@ -32,7 +32,7 @@ declare
   v_correo text := lower(btrim(p_correo));
 begin
   if not public.puede_editar_datos_cliente(p_cliente) then
-    raise exception 'Solo recepción o el trainer del cliente corrigen sus datos' using errcode = '42501';
+    raise exception 'Solo recepción o el coach del cliente corrigen sus datos' using errcode = '42501';
   end if;
   if v_correo is null or v_correo !~ '^[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]+$' then
     raise exception 'Correo inválido' using errcode = '22023';

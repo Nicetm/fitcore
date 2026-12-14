@@ -209,8 +209,8 @@ function PlanDialog({ initial, onClose, onDone }: { initial: Draft; onClose: () 
         <label className="checkbox">
           <input type="checkbox" checked={draft.coachPrimerMes} onChange={(event) => set({ coachPrimerMes: event.target.checked })} />
           <span>
-            Primer mes acompañado por su trainer, sin costo
-            <small className="block muted">Al inscribirlo, recepción le reserva los horarios con su trainer (hasta 3 días por semana).</small>
+            Primer mes acompañado por su coach, sin costo
+            <small className="block muted">Al inscribirlo, recepción le reserva los horarios con su coach (hasta 3 días por semana).</small>
           </span>
         </label>
         <label className="field">

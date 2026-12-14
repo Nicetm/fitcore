@@ -15,7 +15,7 @@ export function PlanNewsSheet({ news, sessionKept, onClose }: PlanNewsSheetProps
   return (
     <Sheet
       title="Novedades en tu plan"
-      subtitle={`Tu trainer actualizó tu plan.${sessionKept ? ' Tu sesión de hoy sigue igual; los cambios rigen desde la próxima.' : ''}`}
+      subtitle={`Tu coach actualizó tu plan.${sessionKept ? ' Tu sesión de hoy sigue igual; los cambios rigen desde la próxima.' : ''}`}
       onClose={onClose}
     >
       {news.map(({ place, changes }) => (
