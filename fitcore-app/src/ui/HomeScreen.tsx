@@ -1,9 +1,9 @@
 import { PLACE_LABELS } from '@fitcore/shared/plan';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { isSameDay, sessionsInWeekOf, weekDays, weekStreak } from '../domain/history';
 import { trainingDaysInWeek, type DayStatus, type Upcoming } from '../domain/schedule';
 import { repeatedPainZones } from '../domain/pain';
-import { estimateMinutes, muscles, sessionLoads, type Plan, type PlannedExercise } from '../domain/routine';
+import { estimateMinutes, muscles, planFor, sessionLoads, type Plan, type PlannedExercise } from '../domain/routine';
 import { activeDuration, countSets, sessionVolumeKg } from '../domain/session';
 import type { PainReport, PlanPlace, Preferences, Session, TrainingSetup, WeightUnit, Zone } from '../domain/types';
 import { ActionButton } from './ActionButton';
@@ -50,6 +50,9 @@ export function HomeScreen(props: HomeScreenProps) {
   const weekDaysTrained = trainingDaysInWeek(history, now);
   const weekVolume = weekSessions.reduce((total, session) => total + sessionVolumeKg(session), 0);
   const painZones = repeatedPainZones(history, [...setup.careZones, ...preferences.dismissedPainAlerts]);
+  /** Con el día cumplido o de descanso en un lugar, igual puede entrenar en el otro (p. ej. el plan de casa). */
+  const shownPlace = planFor(setup, preferences.place) ? preferences.place : (setup.plans[0]?.place ?? preferences.place);
+  const placeSwitch = <PlaceSwitch setup={setup} current={shownPlace} onSelect={props.onSelectPlace} />;
 
   return (
     <div className="screen home">
@@ -77,9 +80,9 @@ export function HomeScreen(props: HomeScreenProps) {
       {plan && (activeSession || day.kind === 'routine') ? (
         <TodayPlan {...props} plan={plan} />
       ) : day.kind === 'done' ? (
-        <DoneToday sessions={day.sessions} next={day.next} unit={unit} now={now} />
+        <DoneToday sessions={day.sessions} next={day.next} unit={unit} now={now} placeSwitch={placeSwitch} />
       ) : (
-        <RestDay next={day.kind === 'rest' ? day.next : undefined} now={now} />
+        <RestDay next={day.kind === 'rest' ? day.next : undefined} now={now} placeSwitch={placeSwitch} />
       )}
 
       <div className="stats">
@@ -131,15 +134,59 @@ function WeekStrip({ history, now }: { history: Session[]; now: number }) {
   );
 }
 
+interface PlaceSwitchProps {
+  setup: TrainingSetup;
+  /** Lugar del plan que se muestra. */
+  current: PlanPlace;
+  /** Con una sesión en curso no se cambia de lugar. */
+  locked?: boolean;
+  onSelect: (place: PlanPlace) => void;
+}
+
+/** Botón del lugar del plan y la hoja para cambiarlo; sin otro lugar con plan, solo muestra el actual. */
+function PlaceSwitch({ setup, current, locked = false, onSelect }: PlaceSwitchProps) {
+  const [open, setOpen] = useState(false);
+  const places = setup.plans.map(({ place }) => place);
+  const canChoose = !locked && places.length > 1;
+  return (
+    <>
+      <button type="button" className="place-button" disabled={!canChoose} onClick={() => setOpen(true)}>
+        {PLACE_LABELS[current]}
+        {canChoose && <Icon name="chevron" />}
+      </button>
+      {open && (
+        <Sheet title="¿Dónde entrenas hoy?" subtitle="Tu trainer armó un plan para cada lugar." onClose={() => setOpen(false)}>
+          <div className="menu-list">
+            {places.map((place) => (
+              <button
+                key={place}
+                type="button"
+                className={place === current ? 'menu-item is-on' : 'menu-item'}
+                onClick={() => {
+                  onSelect(place);
+                  setOpen(false);
+                }}
+              >
+                <strong>{PLACE_LABELS[place]}</strong>
+              </button>
+            ))}
+          </div>
+        </Sheet>
+      )}
+    </>
+  );
+}
+
 interface DoneTodayProps {
   sessions: Session[];
   next?: Upcoming;
   unit: WeightUnit;
   now: number;
+  placeSwitch: ReactNode;
 }
 
 /** Día cumplido: todas las rutinas de hoy hechas, su resumen y cuándo toca volver. */
-function DoneToday({ sessions, next, unit, now }: DoneTodayProps) {
+function DoneToday({ sessions, next, unit, now, placeSwitch }: DoneTodayProps) {
   const duration = sessions.reduce((total, session) => total + activeDuration(session, session.finishedAt ?? now), 0);
   const sets = sessions.map(countSets).reduce((total, count) => ({ done: total.done + count.done, total: total.total + count.total }), { done: 0, total: 0 });
   const volume = sessions.reduce((total, session) => total + sessionVolumeKg(session), 0);
@@ -165,13 +212,14 @@ function DoneToday({ sessions, next, unit, now }: DoneTodayProps) {
           {formatVolume(volume, unit)} {unit}
         </span>
       </div>
+      <div className="hero-meta">{placeSwitch}</div>
       {next && <NextVisit upcoming={next} now={now} />}
     </section>
   );
 }
 
 /** Hoy no tiene rutinas asignadas. */
-function RestDay({ next, now }: { next?: Upcoming; now: number }) {
+function RestDay({ next, now, placeSwitch }: { next?: Upcoming; now: number; placeSwitch: ReactNode }) {
   return (
     <section className="hero">
       <div className="hero-top">
@@ -180,6 +228,7 @@ function RestDay({ next, now }: { next?: Upcoming; now: number }) {
           <h2 className="hero-title">Día de descanso</h2>
         </div>
       </div>
+      <div className="hero-meta">{placeSwitch}</div>
       {next ? <NextVisit upcoming={next} now={now} /> : <p className="next-visit">Tu trainer aún no asigna días a tus rutinas.</p>}
     </section>
   );
@@ -189,10 +238,7 @@ function RestDay({ next, now }: { next?: Upcoming; now: number }) {
 function TodayPlan(props: HomeScreenProps & { plan: Plan }) {
   const { plan, day, setup, activeSession, unit, onStart, onContinue, onContinueAt, onFinish, onSelectPlace, onPain } = props;
   const [info, setInfo] = useState<PlannedExercise>();
-  const [choosingPlace, setChoosingPlace] = useState(false);
   const label = day.kind === 'routine' && day.total !== undefined && day.total > 1 ? `Hoy · Rutina ${day.index} de ${day.total}` : 'Hoy';
-  const places = setup.plans.map(({ place }) => place);
-  const canChoosePlace = activeSession === undefined && places.length > 1;
   const loads = activeSession ? sessionLoads(activeSession) : plan.exercises;
   const progress = activeSession && countSets(activeSession);
   const percent = progress && progress.total > 0 ? Math.round((progress.done / progress.total) * 100) : 0;
@@ -214,10 +260,7 @@ function TodayPlan(props: HomeScreenProps & { plan: Plan }) {
             <Icon name="clock" />
             {estimateMinutes(loads)} min · {loads.length} ejercicios
           </span>
-          <button type="button" className="place-button" disabled={!canChoosePlace} onClick={() => setChoosingPlace(true)}>
-            {PLACE_LABELS[activeSession?.placeId ?? plan.place]}
-            {canChoosePlace && <Icon name="chevron" />}
-          </button>
+          <PlaceSwitch setup={setup} current={activeSession?.placeId ?? plan.place} locked={activeSession !== undefined} onSelect={onSelectPlace} />
         </div>
         <div className="chips">
           {muscles(loads).map((muscle) => (
@@ -286,26 +329,6 @@ function TodayPlan(props: HomeScreenProps & { plan: Plan }) {
             setInfo(undefined);
           }}
         />
-      )}
-
-      {choosingPlace && (
-        <Sheet title="¿Dónde entrenas hoy?" subtitle="Tu trainer armó un plan para cada lugar." onClose={() => setChoosingPlace(false)}>
-          <div className="menu-list">
-            {places.map((place) => (
-              <button
-                key={place}
-                type="button"
-                className={place === plan.place ? 'menu-item is-on' : 'menu-item'}
-                onClick={() => {
-                  onSelectPlace(place);
-                  setChoosingPlace(false);
-                }}
-              >
-                <strong>{PLACE_LABELS[place]}</strong>
-              </button>
-            ))}
-          </div>
-        </Sheet>
       )}
     </>
   );
