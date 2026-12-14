@@ -197,6 +197,7 @@ function DoneToday({ sessions, next, unit, now, placeSwitch }: DoneTodayProps) {
           <p className="eyebrow">Hoy · {[...new Set(sessions.map((session) => session.name))].join(' · ')}</p>
           <h2 className="hero-title">Entrenamiento listo</h2>
         </div>
+        {placeSwitch}
       </div>
       <div className="hero-meta">
         <span className="muted small with-icon">
@@ -212,7 +213,6 @@ function DoneToday({ sessions, next, unit, now, placeSwitch }: DoneTodayProps) {
           {formatVolume(volume, unit)} {unit}
         </span>
       </div>
-      <div className="hero-meta">{placeSwitch}</div>
       {next && <NextVisit upcoming={next} now={now} />}
     </section>
   );
@@ -227,8 +227,8 @@ function RestDay({ next, now, placeSwitch }: { next?: Upcoming; now: number; pla
           <p className="eyebrow">Hoy</p>
           <h2 className="hero-title">Día de descanso</h2>
         </div>
+        {placeSwitch}
       </div>
-      <div className="hero-meta">{placeSwitch}</div>
       {next ? <NextVisit upcoming={next} now={now} /> : <p className="next-visit">Tu trainer aún no asigna días a tus rutinas.</p>}
     </section>
   );
@@ -254,13 +254,13 @@ function TodayPlan(props: HomeScreenProps & { plan: Plan }) {
             </p>
             <h2 className="hero-title">{activeSession?.name ?? plan.routine.name}</h2>
           </div>
+          <PlaceSwitch setup={setup} current={activeSession?.placeId ?? plan.place} locked={activeSession !== undefined} onSelect={onSelectPlace} />
         </div>
         <div className="hero-meta">
           <span className="muted small with-icon">
             <Icon name="clock" />
             {estimateMinutes(loads)} min · {loads.length} ejercicios
           </span>
-          <PlaceSwitch setup={setup} current={activeSession?.placeId ?? plan.place} locked={activeSession !== undefined} onSelect={onSelectPlace} />
         </div>
         <div className="chips">
           {muscles(loads).map((muscle) => (

@@ -749,6 +749,21 @@ a.button {
   cursor: default;
 }
 
+/* Arriba a la derecha de la tarjeta de hoy, en la línea de «Hoy», para que el título use todo el ancho. */
+.hero-top {
+  position: relative;
+}
+
+.hero-top .place-button {
+  position: absolute;
+  top: 0;
+  right: 0;
+}
+
+.hero-top:has(.place-button) .eyebrow {
+  padding-right: 120px;
+}
+
 .progress {
   display: flex;
   align-items: center;
