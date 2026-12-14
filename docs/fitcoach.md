@@ -55,15 +55,29 @@ Preguntas cortas, una por pantalla, con «Paso N de M». Todas se pueden cambiar
 **Gimnasio**: la app arma las rutinas completas, igual que hoy las arma el coach, y se entrena serie a serie con la
 progresión actual (sección 4).
 
-**Pilates, crossfit, ciclismo, aerobox y baile entretenido**: **[DECIDIR]** qué hace la app en cada una:
+**Pilates, crossfit, ciclismo, aerobox y baile entretenido**: **decidido**, cada una tiene **sesión guiada** y además
+**registro** (para cuando la hace en una clase o por su cuenta sin la app).
 
-- **A. Solo registro**: el usuario anota que lo hizo (duración, intensidad y, en ciclismo, distancia). La app lo cuenta
-  en la semana, calcula las calorías gastadas y le recuerda los días que le tocan.
-- **B. Registro + sesión guiada**: además, la app propone qué hacer (por ejemplo, una secuencia de pilates en casa o un
-  entrenamiento de crossfit con tiempos) con su temporizador.
-- **[PROPUESTA] A para empezar.** Pilates, aerobox, baile y crossfit suelen hacerse en clases con un instructor, donde
-  la app no decide qué se hace. Lo que aporta es llevar la cuenta, las calorías y los recordatorios. Si después quieres
-  sesiones guiadas, se agregan de a una disciplina (por ejemplo, pilates en casa primero).
+- **Sesión guiada**: la app arma la sesión del día según el nivel, el objetivo, el equipo y las zonas a cuidar, y la
+  guía paso a paso con temporizador. Al terminar se registra sola (duración, calorías) y pide una valoración, como en
+  gimnasio, para ajustar la próxima.
+- **Registro**: si fue a una clase o salió en bicicleta, anota la actividad (duración, intensidad y, en ciclismo,
+  distancia). Cuenta igual en la semana y en las calorías.
+
+**[PROPUESTA]** Cómo es la sesión guiada de cada una:
+
+| Disciplina | Sesión guiada | Se ajusta con |
+|---|---|---|
+| Pilates | Secuencia de ejercicios de colchoneta (calentamiento, bloque central, elongación), cada uno con imagen, repeticiones o tiempo | Nivel, zonas a cuidar (lumbar, cuello) y valoración |
+| Crossfit | Entrenamiento del día en formato AMRAP (máximas rondas en un tiempo), EMOM (cada minuto) o por tiempo, con ejercicios del catálogo según su equipo | Nivel, equipo, valoración y rondas logradas |
+| Ciclismo | Sesión por intervalos (calentamiento, bloques suaves y fuertes por esfuerzo percibido, vuelta a la calma), en bicicleta fija o al aire libre | Nivel y valoración; registra distancia si es al aire libre |
+| Aerobox | Rounds de combinaciones de golpes y desplazamientos con tiempo de trabajo y descanso | Nivel, zonas a cuidar (hombro, muñeca) y valoración |
+| Baile entretenido | Bloques de pasos con tiempo, de menor a mayor intensidad | Nivel y valoración |
+
+**Contenido que hay que crear**: el gimnasio ya tiene su catálogo de ejercicios con imágenes. Las otras cinco
+disciplinas necesitan el suyo (nombre, imagen o animación, cómo se hace, qué zona exige y su intensidad). **Baile
+entretenido** es la más difícil de guiar sin video y música. **[DECIDIR]** ¿Empezamos baile con bloques de pasos
+descritos y temporizador, o dejamos baile solo con registro hasta tener videos?
 
 **Calorías gastadas por actividad**: se estiman con el valor MET de cada disciplina e intensidad (tabla estándar de
 actividades físicas), el peso y la duración: `kcal = MET × peso (kg) × horas`.
@@ -85,12 +99,17 @@ Basado en la primera versión de la app (commit `282780c`), que ya lo hacía:
 - **Lo que hoy decide el coach**:
   - «No llegué» 2 sesiones seguidas en un ejercicio → ofrece una variante más fácil.
   - Molestia repetida en una zona → recomienda consultar y ofrece agregarla a zonas a cuidar.
-  - **[DECIDIR]** Semana de descarga: ¿una semana más suave cada 5 o 6 semanas, o tras varias sesiones seguidas «Al
-    fallo» o con energía baja?
+  - **[DECIDIR]** Semana de descarga (ver la explicación abajo).
+
+**Qué es la semana de descarga**: después de varias semanas subiendo cargas, el cuerpo acumula cansancio y el avance se
+frena. Una semana de descarga es una semana más suave a propósito: la misma rutina, pero con una serie menos por
+ejercicio y un poco menos de peso (alrededor de 10 %). Sirve para recuperarse y volver a progresar la semana
+siguiente, y baja el riesgo de lesión. **[PROPUESTA]** La app la propone cada 6 semanas, o antes si en 3 sesiones
+seguidas marcó casi todo «Al fallo» o llegó con energía baja. El usuario puede aceptarla o saltarla.
 
 ## 5. Mediciones y resultados
 
-- **Control periódico**: **[PROPUESTA]** cada 4 semanas la app pide un control corto: peso obligatorio; cintura,
+- **Control periódico**: **decidido**, cada 4 semanas la app pide un control corto: peso obligatorio; cintura,
   cadera, pecho, brazo, muslo y % de grasa opcionales; y una foto opcional que no sale del teléfono. Al terminar,
   pregunta si cambió el objetivo o los días y rearma la semana.
 - **Resultados**:
@@ -106,15 +125,18 @@ Basado en la primera versión de la app (commit `282780c`), que ya lo hacía:
 - **Meta de calorías y proteína** según el objetivo (por ejemplo, bajar grasa: un 20 % menos de lo que gasta). Va
   siempre con el aviso de que es una estimación.
 - **Agua**: meta diaria según su peso (unos 35 ml por kg) y registro con botones rápidos (+250 ml, +500 ml).
-- **Comida y dieta semanal**: **[DECIDIR]** cómo se anota lo que come:
-  - **A. Anotar calorías y proteína a mano** por comida (desayuno, almuerzo, once, cena, colaciones). Es simple y no
-    necesita datos externos.
-  - **B. Lista de alimentos incluida en la app** (por ejemplo, 300 a 500 alimentos comunes en Chile con sus
-    calorías), para elegir alimento y porción. Es más cómodo, pero la app pesa más y hay que armar y mantener esa lista.
-  - **C. A, y además una dieta semanal sugerida**: la app arma un menú tipo para la semana según la meta de calorías.
-    Esto ya es asesoría nutricional y requiere más cuidado con el aviso de salud.
-  - **[PROPUESTA] A para empezar**, con un «menú de la semana» donde el usuario planifica sus propias comidas y ve si
-    calza con su meta. B y C quedan para una segunda etapa.
+- **Comida**: **decidido**, el usuario anota lo que comió y la app calcula las calorías.
+  - Por comida (desayuno, almuerzo, once, cena, colaciones) busca el alimento («pan marraqueta», «arroz», «palta»),
+    elige la porción (1 unidad, ½ taza, 100 g) y la app suma calorías y proteína.
+  - Para eso la app trae incluida una **lista de alimentos comunes en Chile** con sus calorías y proteína por porción.
+    **[PROPUESTA]** Partir con 300 a 500 alimentos y preparaciones típicas (marraqueta, palta, porotos, cazuela,
+    completo, empanada, etc.), tomando los valores de la tabla de composición de alimentos chilena, para que funcione
+    sin internet.
+  - Si un alimento no está, lo crea él con sus calorías (por ejemplo, copiándolas de la etiqueta) y queda guardado para
+    la próxima vez.
+  - Los alimentos que más usa aparecen primero, y puede repetir una comida de otro día con un toque.
+- **Dieta semanal**: la semana con lo que comió cada día frente a su meta. **[DECIDIR]** ¿La app además sugiere un menú
+  para la semana? Eso ya es asesoría nutricional y requiere más cuidado con el aviso de salud.
 - **Balance del día y de la semana**: lo que consumió frente a lo que gastó, y el agua frente a la meta.
 
 ## 7. Recordatorios
@@ -133,10 +155,11 @@ Cada uno se activa y desactiva en Perfil.
 
 ## 8. Pantallas
 
-- **Hoy**: qué toca hoy (rutina de gimnasio o clase de otra disciplina), registrar una actividad, agua y calorías del
-  día, racha.
-- **Entrenar** (gimnasio): las mismas pantallas de hoy (serie, descanso, valoración y resumen).
-- **Salud**: comidas del día, menú de la semana, agua y balance.
+- **Hoy**: qué toca hoy (rutina de gimnasio o sesión de otra disciplina), registrar una actividad, pasos, agua y
+  calorías del día, racha.
+- **Entrenar**: en gimnasio, las mismas pantallas de hoy (serie, descanso, valoración y resumen); en las otras
+  disciplinas, la sesión guiada con su temporizador.
+- **Salud**: comidas del día con su buscador de alimentos, semana de comidas, agua y balance.
 - **Progreso**: mediciones, resultados por disciplina y marcas de gimnasio.
 - **Perfil**: datos, objetivo, deportes y días, equipo en casa, zonas a cuidar, recordatorios, unidad, respaldo y
   borrar datos.
@@ -147,24 +170,24 @@ Cada uno se activa y desactiva en Perfil.
 - **[PROPUESTA]** «Guardar respaldo» crea un archivo que el usuario guarda donde quiera, y «Restaurar respaldo» lo
   carga en otro teléfono.
 - **Borrar mis datos** desde Perfil.
-- **[DECIDIR]** ¿Leer pasos y actividad del reloj o del teléfono (Health Connect en Android)? No es un servidor
-  externo, pero agrega permisos. Propongo dejarlo para después.
+- **Pasos y actividad**: **decidido**, por ahora del mismo teléfono (su sensor de pasos), sin reloj. Suman a las
+  calorías gastadas del día y sirven para el recordatorio de moverse. Pide el permiso de actividad física al activarlo.
 
 ## 10. Fases
 
 1. **Base de FitCoach**: app aparte, primer ingreso, deportes y semana, gimnasio con rutinas armadas por la app,
-   registro de las otras disciplinas y calorías gastadas.
+   registro de todas las disciplinas y calorías gastadas.
    *Prueba*: con distintas respuestas la semana y las rutinas cambian de forma coherente, y todo funciona sin internet.
-2. **Salud**: calorías y proteína, comidas, menú de la semana, agua y balance.
-3. **Recordatorios**.
-4. **Mediciones y progreso**.
-5. **El coach de la app**: «No llegué» repetido, molestia repetida y semana de descarga.
-6. **Respaldo y borrado de datos**.
+2. **Sesiones guiadas** de las otras disciplinas, una a la vez, cada una con su catálogo de ejercicios.
+3. **Salud**: calorías y proteína, comidas con lista de alimentos, semana de comidas, agua, pasos y balance.
+4. **Recordatorios**.
+5. **Mediciones y progreso**.
+6. **El coach de la app**: «No llegué» repetido, molestia repetida y semana de descarga.
+7. **Respaldo y borrado de datos**.
 
 ## 11. Preguntas abiertas
 
-1. En pilates, crossfit, ciclismo, aerobox y baile: ¿solo registro o también sesiones guiadas? (sección 3)
-2. Semana de descarga en gimnasio: ¿sí o no, y con qué regla? (sección 4)
-3. Control periódico cada 4 semanas: ¿te parece? (sección 5)
-4. Comida: ¿anotar a mano, lista de alimentos o menú sugerido? (sección 6)
-5. ¿Leer pasos y actividad del reloj o del teléfono? (sección 9)
+1. Semana de descarga en gimnasio: ¿sí, con la regla propuesta? (sección 4)
+2. Baile entretenido: ¿sesión guiada con pasos descritos o solo registro hasta tener videos? (sección 3)
+3. ¿La app sugiere un menú para la semana, o solo muestra lo que comió frente a su meta? (sección 6)
+4. ¿En qué orden armamos las sesiones guiadas de las otras disciplinas? (sección 10, fase 2)
