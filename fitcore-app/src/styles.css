@@ -479,6 +479,24 @@ a.button {
   color: var(--accent);
 }
 
+/* Renovar: cada coach con sus horarios debajo de su nombre al elegirlo. */
+.coach-option {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.coach-option.is-open {
+  padding-bottom: var(--space-3);
+}
+
+.coach-slots {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: 0 var(--space-2);
+}
+
 /* «No llegué»: una fila por serie con lo que realmente hizo. */
 .missed-sets {
   display: flex;

@@ -279,70 +279,73 @@ function CompanionPicker({ options, enabled, trainer, slots, onToggle, onTrainer
         <span className="switch" aria-hidden="true" />
       </button>
 
-      {enabled && !trainer && (
+      {/* Todos los coaches quedan a la vista; los horarios del elegido se abren bajo su nombre, no al final de la lista. */}
+      {enabled && (
         <>
           <p className="eyebrow sheet-label">Elige a tu coach</p>
           <div className="menu-list">
             {options.trainers.map((candidate) => {
               const free = candidate.slots.filter((slot) => !slot.taken).length;
+              const open = candidate.id === trainer?.id;
               return (
-                <button key={candidate.id} type="button" className="menu-item" disabled={free === 0} onClick={() => onTrainer(candidate.id)}>
-                  <span className="item-text">{candidate.name}</span>
-                  <span className="muted small">{free === 0 ? 'Sin horarios libres este mes' : `${free} ${free === 1 ? 'horario libre' : 'horarios libres'}`}</span>
-                </button>
+                <div key={candidate.id} className={open ? 'coach-option is-open' : 'coach-option'}>
+                  <button
+                    type="button"
+                    className={open ? 'menu-item is-on' : 'menu-item'}
+                    aria-expanded={open}
+                    disabled={free === 0}
+                    onClick={() => onTrainer(open ? undefined : candidate.id)}
+                  >
+                    <span className="item-text">{candidate.name}</span>
+                    <span className="muted small">{free === 0 ? 'Sin horarios libres este mes' : `${free} ${free === 1 ? 'horario libre' : 'horarios libres'}`}</span>
+                  </button>
+                  {open && <CoachSlots coach={candidate} slots={slots} onSlots={onSlots} />}
+                </div>
               );
             })}
           </div>
         </>
       )}
-
-      {/* Con un coach elegido la lista se cierra: los horarios quedan justo debajo de su nombre y no se confunden con los de otro. */}
-      {enabled && trainer && (
-        <>
-          <p className="eyebrow sheet-label">Coach</p>
-          <div className="row-card">
-            <span className="row-main row-stack">
-              <span className="item-text">{trainer.name}</span>
-              <span className="muted small">Elige sus horarios abajo</span>
-            </span>
-            <button type="button" className="text-button" onClick={() => onTrainer(undefined)}>
-              Cambiar
-            </button>
-          </div>
-          <p className="eyebrow sheet-label">
-            Horarios de {trainer.name.split(' ')[0]} · hasta {MAX_COMPANION_DAYS} días por semana · {slots.length} de {MAX_COMPANION_DAYS}
-          </p>
-          <div className="slot-days">
-            {WEEKDAYS.filter((day) => trainer.slots.some((slot) => slot.day === day)).map((day) => (
-              <div key={day} className="slot-day">
-                <span className="muted small slot-day-name">{WEEKDAY_LABELS[day]}</span>
-                <div className="chips">
-                  {trainer.slots
-                    .filter((slot) => slot.day === day)
-                    .map((slot) => {
-                      const on = slots.some((current) => sameSlot(current, slot));
-                      return (
-                        <button
-                          key={slot.hour}
-                          type="button"
-                          className={on ? 'mini-button is-selected' : 'mini-button'}
-                          aria-pressed={on}
-                          aria-label={`${WEEKDAY_LABELS[day]} ${formatHour(slot.hour)}${slot.taken ? ', tomado' : ''}`}
-                          disabled={slot.taken || !canPickSlot(slots, slot)}
-                          onClick={() => onSlots(toggleSlot(slots, slot))}
-                        >
-                          {slot.taken ? <s>{formatHour(slot.hour)}</s> : formatHour(slot.hour)}
-                        </button>
-                      );
-                    })}
-                </div>
-              </div>
-            ))}
-          </div>
-          {slots.length === 0 && <p className="muted small">Elige al menos un horario.</p>}
-        </>
-      )}
     </>
+  );
+}
+
+/** Horarios publicados por un coach, para elegir hasta tres días; los que tomó otro alumno se ven tachados. */
+function CoachSlots({ coach, slots, onSlots }: { coach: CompanionTrainer; slots: WeeklySlot[]; onSlots: (slots: WeeklySlot[]) => void }) {
+  return (
+    <div className="coach-slots">
+      <p className="muted small">
+        Hasta {MAX_COMPANION_DAYS} días por semana · {slots.length} de {MAX_COMPANION_DAYS}
+      </p>
+      <div className="slot-days">
+        {WEEKDAYS.filter((day) => coach.slots.some((slot) => slot.day === day)).map((day) => (
+          <div key={day} className="slot-day">
+            <span className="muted small slot-day-name">{WEEKDAY_LABELS[day]}</span>
+            <div className="chips">
+              {coach.slots
+                .filter((slot) => slot.day === day)
+                .map((slot) => {
+                  const on = slots.some((current) => sameSlot(current, slot));
+                  return (
+                    <button
+                      key={slot.hour}
+                      type="button"
+                      className={on ? 'mini-button is-selected' : 'mini-button'}
+                      aria-pressed={on}
+                      aria-label={`${WEEKDAY_LABELS[day]} ${formatHour(slot.hour)}${slot.taken ? ', tomado' : ''}`}
+                      disabled={slot.taken || !canPickSlot(slots, slot)}
+                      onClick={() => onSlots(toggleSlot(slots, slot))}
+                    >
+                      {slot.taken ? <s>{formatHour(slot.hour)}</s> : formatHour(slot.hour)}
+                    </button>
+                  );
+                })}
+            </div>
+          </div>
+        ))}
+      </div>
+      {slots.length === 0 && <p className="muted small">Elige al menos un horario.</p>}
+    </div>
   );
 }
 
