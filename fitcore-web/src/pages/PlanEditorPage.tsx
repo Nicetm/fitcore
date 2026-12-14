@@ -257,10 +257,6 @@ export function PlanEditorPage() {
         subtitle={
           <>
             Marca en cada rutina los días que la hace.
-            {place === 'casa' &&
-              (context.equipoCasa.length === 0
-                ? ` ${context.nombre.split(' ')[0]} no ha marcado equipo en su app: solo ejercicios con el peso del cuerpo.`
-                : ` Equipo que ${context.nombre.split(' ')[0]} marcó en su app: ${context.equipoCasa.map((item) => EQUIPMENT_LABELS[item].toLowerCase()).join(', ')}. Solo se ofrecen ejercicios que se hacen con eso.`)}
           </>
         }
         actions={
@@ -309,6 +305,26 @@ export function PlanEditorPage() {
           onCancel={() => blocker.reset()}
           onConfirm={() => blocker.proceed()}
         />
+      )}
+
+      {place === 'casa' && (
+        <article className="card home-equipment">
+          <h2>Equipo en casa</h2>
+          {context.equipoCasa.length === 0 ? (
+            <p>{context.nombre.split(' ')[0]} no ha marcado equipo en su app: solo se ofrecen ejercicios con el peso del cuerpo.</p>
+          ) : (
+            <>
+              <ul className="chips">
+                {context.equipoCasa.map((item) => (
+                  <li key={item} className="chip is-on">
+                    {EQUIPMENT_LABELS[item]}
+                  </li>
+                ))}
+              </ul>
+              <p className="small">Lo marcó {context.nombre.split(' ')[0]} en su app. Al agregar ejercicios solo se ofrecen los que se hacen con este equipo.</p>
+            </>
+          )}
+        </article>
       )}
 
       {context.zonas.length > 0 && (

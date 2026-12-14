@@ -972,6 +972,25 @@ textarea:focus {
   color: var(--accent);
 }
 
+/* Plan casa: el equipo que marcó el alumno, en su tarjeta para que se lea sobre el fondo. */
+.home-equipment {
+  margin-bottom: 16px;
+}
+
+.home-equipment ul.chips {
+  margin: 0 0 12px;
+  padding: 0;
+  list-style: none;
+}
+
+.home-equipment .chip {
+  cursor: default;
+}
+
+.home-equipment p {
+  margin: 0;
+}
+
 .card-header {
   display: flex;
   align-items: center;
