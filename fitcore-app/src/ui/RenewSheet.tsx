@@ -256,15 +256,16 @@ interface CompanionPickerProps {
   trainer?: CompanionTrainer;
   slots: WeeklySlot[];
   onToggle: () => void;
-  onTrainer: (id: string) => void;
+  /** `undefined`: vuelve a la lista para elegir otro coach. */
+  onTrainer: (id: string | undefined) => void;
   onSlots: (slots: WeeklySlot[]) => void;
 }
 
-/** Acompañamiento en el gimnasio: trainer y hasta tres días por semana, entre los bloques que el trainer publicó y nadie tomó. */
+/** Acompañamiento en el gimnasio: coach y hasta tres días por semana, entre los bloques que el coach publicó y nadie tomó. */
 function CompanionPicker({ options, enabled, trainer, slots, onToggle, onTrainer, onSlots }: CompanionPickerProps) {
   return (
     <>
-      <p className="eyebrow sheet-label">Acompañamiento personal</p>
+      <p className="eyebrow sheet-label">Acompañamiento con coach</p>
       <button type="button" className={enabled ? 'row-card toggle-row is-on' : 'row-card toggle-row'} aria-pressed={enabled} onClick={onToggle}>
         <span className="thumb" aria-hidden="true">
           <Icon name="user" size="md" />
@@ -278,21 +279,14 @@ function CompanionPicker({ options, enabled, trainer, slots, onToggle, onTrainer
         <span className="switch" aria-hidden="true" />
       </button>
 
-      {enabled && (
+      {enabled && !trainer && (
         <>
-          <p className="eyebrow sheet-label">Coach</p>
+          <p className="eyebrow sheet-label">Elige a tu coach</p>
           <div className="menu-list">
             {options.trainers.map((candidate) => {
               const free = candidate.slots.filter((slot) => !slot.taken).length;
               return (
-                <button
-                  key={candidate.id}
-                  type="button"
-                  className={candidate.id === trainer?.id ? 'menu-item is-on' : 'menu-item'}
-                  aria-pressed={candidate.id === trainer?.id}
-                  disabled={free === 0}
-                  onClick={() => onTrainer(candidate.id)}
-                >
+                <button key={candidate.id} type="button" className="menu-item" disabled={free === 0} onClick={() => onTrainer(candidate.id)}>
                   <span className="item-text">{candidate.name}</span>
                   <span className="muted small">{free === 0 ? 'Sin horarios libres este mes' : `${free} ${free === 1 ? 'horario libre' : 'horarios libres'}`}</span>
                 </button>
@@ -302,10 +296,21 @@ function CompanionPicker({ options, enabled, trainer, slots, onToggle, onTrainer
         </>
       )}
 
+      {/* Con un coach elegido la lista se cierra: los horarios quedan justo debajo de su nombre y no se confunden con los de otro. */}
       {enabled && trainer && (
         <>
+          <p className="eyebrow sheet-label">Coach</p>
+          <div className="row-card">
+            <span className="row-main row-stack">
+              <span className="item-text">{trainer.name}</span>
+              <span className="muted small">Elige sus horarios abajo</span>
+            </span>
+            <button type="button" className="text-button" onClick={() => onTrainer(undefined)}>
+              Cambiar
+            </button>
+          </div>
           <p className="eyebrow sheet-label">
-            Horarios · hasta {MAX_COMPANION_DAYS} días por semana · {slots.length} de {MAX_COMPANION_DAYS}
+            Horarios de {trainer.name.split(' ')[0]} · hasta {MAX_COMPANION_DAYS} días por semana · {slots.length} de {MAX_COMPANION_DAYS}
           </p>
           <div className="slot-days">
             {WEEKDAYS.filter((day) => trainer.slots.some((slot) => slot.day === day)).map((day) => (
