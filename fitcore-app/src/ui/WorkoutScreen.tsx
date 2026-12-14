@@ -201,7 +201,9 @@ export function WorkoutScreen(props: WorkoutScreenProps) {
             item={item}
             upcoming={upcomingExercise(session)}
             remainingSeconds={session.ratingEndsAt && Math.max(0, Math.ceil((session.ratingEndsAt - now) / 1000))}
+            unit={unit}
             onRate={(feedback) => dispatch({ type: 'rate-exercise', exerciseIndex, feedback })}
+            onCorrect={(setIndex, value) => dispatch({ type: 'correct-set', exerciseIndex, setIndex, value })}
             onAdvance={() => dispatch({ type: 'advance' })}
           />
         )}

@@ -479,6 +479,30 @@ a.button {
   color: var(--accent);
 }
 
+/* «No llegué»: una fila por serie con lo que realmente hizo. */
+.missed-sets {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.missed-set {
+  display: grid;
+  grid-template-columns: 1fr minmax(0, 200px);
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.missed-set .stepper {
+  height: 48px;
+}
+
+span.stepper-input {
+  display: grid;
+  place-items: center;
+  font-weight: 700;
+}
+
 /* ---------- Filas, miniaturas y avisos ---------- */
 
 .thumb {

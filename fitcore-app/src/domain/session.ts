@@ -19,6 +19,8 @@ export type SessionAction =
   | { type: 'start-set-timer'; exerciseIndex: number; setIndex: number; now: number }
   | { type: 'select-exercise'; exerciseIndex: number }
   | { type: 'rate-exercise'; exerciseIndex: number; feedback: Feedback }
+  /** Con «No llegué»: lo que realmente hizo en una serie ya marcada (repeticiones o segundos). */
+  | { type: 'correct-set'; exerciseIndex: number; setIndex: number; value: number }
   | { type: 'advance' }
   | { type: 'adjust-rest'; seconds: number; now: number }
   | { type: 'end-rest'; now: number }
@@ -82,7 +84,7 @@ function findNextExerciseIndex(session: Session, fromIndex: number): number | un
 }
 
 /** En pausa solo se puede reanudar, terminar, ajustar valores o mirar otro ejercicio. */
-const ALLOWED_WHILE_PAUSED: SessionAction['type'][] = ['resume', 'finish', 'update-set', 'select-exercise', 'rate-exercise'];
+const ALLOWED_WHILE_PAUSED: SessionAction['type'][] = ['resume', 'finish', 'update-set', 'select-exercise', 'rate-exercise', 'correct-set'];
 
 export function sessionReducer(session: Session, action: SessionAction): Session {
   if (session.pausedAt !== undefined && !ALLOWED_WHILE_PAUSED.includes(action.type)) return session;
@@ -108,8 +110,13 @@ export function sessionReducer(session: Session, action: SessionAction): Session
       return startSetTimer(session, action.exerciseIndex, action.setIndex, action.now);
     case 'select-exercise':
       return selectExercise(session, action.exerciseIndex);
-    case 'rate-exercise':
-      return updateExercise(session, action.exerciseIndex, (item) => ({ ...item, feedback: action.feedback }));
+    case 'rate-exercise': {
+      const rated = updateExercise(session, action.exerciseIndex, (item) => ({ ...item, feedback: action.feedback }));
+      // «No llegué» pide corregir las series: la cuenta se detiene y se avanza con «Siguiente».
+      return action.feedback === 'missed' ? { ...rated, ratingEndsAt: undefined } : rated;
+    }
+    case 'correct-set':
+      return correctSet(session, action.exerciseIndex, action.setIndex, action.value);
     case 'advance':
       return advance(session);
     case 'adjust-rest':
@@ -171,6 +178,22 @@ function toggleSet(session: Session, exerciseIndex: number, setIndex: number, no
     completedExerciseIndex: exerciseIndex,
     ratingEndsAt: hasNext ? now + RATING_SECONDS * 1000 : undefined,
   };
+}
+
+/**
+ * Corrige lo hecho en una serie ya marcada de un ejercicio con «No llegué»: entre 1 y lo programado,
+ * porque no llegó. Es lo que se guarda, lo que ve el trainer y de donde parte la próxima sesión.
+ */
+function correctSet(session: Session, exerciseIndex: number, setIndex: number, value: number): Session {
+  const item = session.exercises[exerciseIndex];
+  const set = item?.sets[setIndex];
+  if (!set?.done || item.feedback !== 'missed') return session;
+  const top = item.planned?.value ?? set.value;
+  const corrected = Math.min(top, Math.max(MIN_SET_VALUE, Math.round(value)));
+  return updateExercise(session, exerciseIndex, (current) => ({
+    ...current,
+    sets: current.sets.map((candidate, index) => (index === setIndex ? { ...candidate, value: corrected } : candidate)),
+  }));
 }
 
 /** Volver a un ejercicio terminado reabre su valoración para corregirla, sin cuenta regresiva. */
