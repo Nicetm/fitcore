@@ -19,7 +19,7 @@ import { TrainingHistory } from '../components/TrainingHistory';
 import { describeBlocks } from '../lib/companion';
 import { useNotices } from '../lib/notices';
 import { SALE_SELECT } from '../lib/pos';
-import { describeSet } from '../lib/training';
+import { describeLoad } from '../lib/training';
 import { useProfile } from '../lib/session';
 import { errorMessage, invoke, supabase } from '../lib/supabase';
 import { useToast } from '../lib/toast';
@@ -303,19 +303,33 @@ export function ClientPage() {
               No llegó a lo programado · {session.rutina} en {PLACE_LABELS[session.lugar].toLowerCase()} ·{' '}
               {formatShortDate(todayInChile(new Date(session.iniciada_en)))}
             </strong>
-            <ul className="missed-list">
+            <div className="missed-list">
               {session.ejercicios
                 .filter((exercise) => exercise.esfuerzo === 'missed')
                 .map((exercise) => (
-                  <li key={exercise.nombre}>
-                    <strong>{exercise.nombre}</strong>
-                    {exercise.programado && `: tenía ${exercise.series.length} series de ${describeSet(exercise.medida, exercise.programado)}`}
-                    {exercise.series.length > 0 &&
-                      ` · hizo ${exercise.series.map((set) => describeSet(exercise.medida, set)).join(', ')}`}
-                    {exercise.proxima && ` · la próxima vez la app le propone ${describeSet(exercise.medida, exercise.proxima)}`}
-                  </li>
+                  <div key={exercise.nombre} className="missed-exercise">
+                    <strong className="block">{exercise.nombre}</strong>
+                    {exercise.programado && (
+                      <span className="block">
+                        Programado: {exercise.series.length} series de {describeLoad(exercise.medida, exercise.programado)}
+                      </span>
+                    )}
+                    {exercise.series.length > 0 && (
+                      <>
+                        <span className="block">Hizo:</span>
+                        <ul>
+                          {exercise.series.map((set, index) => (
+                            <li key={index}>
+                              Serie {index + 1}: {describeLoad(exercise.medida, set)}
+                            </li>
+                          ))}
+                        </ul>
+                      </>
+                    )}
+                    {exercise.proxima && <span className="block">Próxima vez: {describeLoad(exercise.medida, exercise.proxima)}</span>}
+                  </div>
                 ))}
-            </ul>
+            </div>
             <span className="small">Si hace falta otro ajuste, cámbialo en el plan.</span>
           </div>
           <div className="actions">

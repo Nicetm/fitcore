@@ -974,7 +974,14 @@ textarea:focus {
 
 /* Aviso de «No llegué» en la ficha: un ejercicio por línea con lo programado, lo hecho y lo próximo. */
 .missed-list {
-  margin: 6px 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 32px;
+  margin: 8px 0;
+}
+
+.missed-exercise ul {
+  margin: 2px 0;
   padding-left: 18px;
 }
 
