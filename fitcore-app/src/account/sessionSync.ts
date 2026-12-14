@@ -1,3 +1,4 @@
+import { nextPrescription, type Prescription } from '../domain/progression';
 import { activeDuration, countSets, sessionVolumeKg } from '../domain/session';
 import type { Session } from '../domain/types';
 import { supabase } from './account';
@@ -19,7 +20,13 @@ function markSynced(id: string): void {
   localStorage.setItem(SYNCED_KEY, JSON.stringify([...synced]));
 }
 
-/** Lo que ve el trainer en la web: resumen y series hechas de cada ejercicio. */
+const toLoad = ({ weightKg, value }: Prescription) => ({ kg: weightKg, valor: value });
+const toLoadOrNull = (prescription: Prescription | undefined) => (prescription ? toLoad(prescription) : null);
+
+/**
+ * Lo que ve el trainer en la web: resumen y series hechas de cada ejercicio, con lo programado para hoy y
+ * lo que la app le propondrá la próxima vez.
+ */
 function toPayload(session: Session & { finishedAt: number }) {
   const sets = countSets(session);
   return {
@@ -41,6 +48,8 @@ function toPayload(session: Session & { finishedAt: number }) {
       esfuerzo: item.feedback ?? null,
       molestia_leve: item.mildPain ?? null,
       reemplazo_de: item.replacedForPain?.name ?? null,
+      programado: item.planned ? toLoad(item.planned) : null,
+      proxima: toLoadOrNull(nextPrescription(item, item.feedback)),
     })),
   };
 }

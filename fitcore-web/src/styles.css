@@ -972,6 +972,12 @@ textarea:focus {
   color: var(--accent);
 }
 
+/* Aviso de «No llegué» en la ficha: un ejercicio por línea con lo programado, lo hecho y lo próximo. */
+.missed-list {
+  margin: 6px 0;
+  padding-left: 18px;
+}
+
 /* Plan casa: el equipo que marcó el alumno, en su tarjeta para que se lea sobre el fondo. */
 .home-equipment {
   margin-bottom: 16px;

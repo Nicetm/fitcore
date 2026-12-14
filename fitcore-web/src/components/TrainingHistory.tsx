@@ -3,6 +3,7 @@ import { PLACE_LABELS } from '@fitcore/shared/plan';
 import { useEffect, useState } from 'react';
 import { errorMessage, supabase } from '../lib/supabase';
 import { useToast } from '../lib/toast';
+import { describeSet } from '../lib/training';
 import type { Activity, TrainingSession } from '../lib/types';
 import { nextSort, PAGE_SIZE, Pagination, TableView, type Column, type Sort } from './DataTable';
 import { Dialog } from './Dialog';
@@ -35,11 +36,6 @@ function lastSessionText(activity: Activity | undefined): string {
   if (!activity?.ultima_sesion) return 'Aún no entrena con la app';
   const days = daysSince(activity.ultima_sesion);
   return days === 0 ? 'Hoy' : days === 1 ? 'Ayer' : `Hace ${days} días`;
-}
-
-function describeSet(measure: TrainingSession['ejercicios'][number]['medida'], { kg, valor }: { kg: number; valor: number }): string {
-  if (measure === 'time') return `${valor} s`;
-  return measure === 'load' ? `${number.format(kg)} kg × ${valor}` : `${valor} reps`;
 }
 
 /** Lo que conviene mirar de una sesión: molestias que avisó y si llegó con poca energía. */

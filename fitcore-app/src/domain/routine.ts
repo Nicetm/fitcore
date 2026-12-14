@@ -202,6 +202,7 @@ function toSessionExercise(planned: PlannedExercise, createId: () => string): Se
     mildPain: planned.mildPain,
     normal: planned.normal,
     replacedForPain: planned.replacedForPain,
+    planned: { weightKg, value },
     sets: Array.from({ length: planned.sets }, () => ({ id: createId(), weightKg, value, done: false })),
   };
 }

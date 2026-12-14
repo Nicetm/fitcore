@@ -86,6 +86,8 @@ export interface SessionExercise {
   exercise: Exercise;
   /** De dónde salió la carga de hoy: lo indicado por el trainer o la progresión automática. */
   basis?: PrescriptionBasis;
+  /** Lo programado para hoy al empezar (las series pueden ajustarse después). Falta en sesiones anteriores. */
+  planned?: { weightKg: number; value: number };
   sets: WorkSet[];
   feedback?: Feedback;
   /** Zona con molestia leve: la carga se redujo y se recomienda parar si el dolor aumenta. */

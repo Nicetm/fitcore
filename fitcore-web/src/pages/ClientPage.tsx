@@ -19,6 +19,7 @@ import { TrainingHistory } from '../components/TrainingHistory';
 import { describeBlocks } from '../lib/companion';
 import { useNotices } from '../lib/notices';
 import { SALE_SELECT } from '../lib/pos';
+import { describeSet } from '../lib/training';
 import { useProfile } from '../lib/session';
 import { errorMessage, invoke, supabase } from '../lib/supabase';
 import { useToast } from '../lib/toast';
@@ -34,6 +35,7 @@ import type {
   RenewalRequest,
   Sale,
   StaffMember,
+  TrainingSession,
 } from '../lib/types';
 
 const PLACES: PlanPlace[] = ['gimnasio', 'casa'];
@@ -65,13 +67,7 @@ interface HealthData {
   missedSessions: MissedSession[];
 }
 
-interface MissedSession {
-  id: string;
-  rutina: string;
-  lugar: PlanPlace;
-  iniciada_en: string;
-  ejercicios: { nombre: string; esfuerzo: string | null }[];
-}
+type MissedSession = Pick<TrainingSession, 'id' | 'rutina' | 'lugar' | 'iniciada_en' | 'ejercicios'>;
 
 /** Aviso del cliente desde la app: una zona a cuidar ya no le molesta. */
 interface ZoneNotice {
@@ -302,16 +298,26 @@ export function ClientPage() {
 
       {data.health?.missedSessions.map((session) => (
         <div key={session.id} className="notice notice-actions">
-          <span>
-            En <strong>{session.rutina}</strong> ({formatShortDate(todayInChile(new Date(session.iniciada_en)))}) no llegó a lo programado en{' '}
-            <strong>
+          <div>
+            <strong className="block">
+              No llegó a lo programado · {session.rutina} en {PLACE_LABELS[session.lugar].toLowerCase()} ·{' '}
+              {formatShortDate(todayInChile(new Date(session.iniciada_en)))}
+            </strong>
+            <ul className="missed-list">
               {session.ejercicios
                 .filter((exercise) => exercise.esfuerzo === 'missed')
-                .map((exercise) => exercise.nombre)
-                .join(', ')}
-            </strong>
-            . La app ya le bajó la exigencia para la próxima vez; si hace falta, ajusta el plan.
-          </span>
+                .map((exercise) => (
+                  <li key={exercise.nombre}>
+                    <strong>{exercise.nombre}</strong>
+                    {exercise.programado && `: tenía ${exercise.series.length} series de ${describeSet(exercise.medida, exercise.programado)}`}
+                    {exercise.series.length > 0 &&
+                      ` · hizo ${exercise.series.map((set) => describeSet(exercise.medida, set)).join(', ')}`}
+                    {exercise.proxima && ` · la próxima vez la app le propone ${describeSet(exercise.medida, exercise.proxima)}`}
+                  </li>
+                ))}
+            </ul>
+            <span className="small">Si hace falta otro ajuste, cámbialo en el plan.</span>
+          </div>
           <div className="actions">
             <Link to={`/clientes/${id}/plan/${session.lugar}`} className="button secondary">
               Ajustar plan

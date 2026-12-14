@@ -160,6 +160,10 @@ export interface TrainingSession {
     esfuerzo: 'very-easy' | 'easy' | 'moderate' | 'failure' | 'missed' | null;
     molestia_leve: Zone | null;
     reemplazo_de: string | null;
+    /** Lo programado para esa sesión; falta en sesiones de versiones anteriores de la app. */
+    programado?: { kg: number; valor: number } | null;
+    /** Lo que la app le propone la próxima vez; falta en sesiones de versiones anteriores de la app. */
+    proxima?: { kg: number; valor: number } | null;
   }[];
 }
 
