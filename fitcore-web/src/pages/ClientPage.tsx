@@ -61,6 +61,16 @@ interface HealthData {
   evaluations: Evaluation[];
   plans: PlanSummary[];
   zoneNotices: ZoneNotice[];
+  /** Entrenamientos con «No llegué» que el trainer aún no revisa. */
+  missedSessions: MissedSession[];
+}
+
+interface MissedSession {
+  id: string;
+  rutina: string;
+  lugar: PlanPlace;
+  iniciada_en: string;
+  ejercicios: { nombre: string; esfuerzo: string | null }[];
 }
 
 /** Aviso del cliente desde la app: una zona a cuidar ya no le molesta. */
@@ -71,19 +81,29 @@ interface ZoneNotice {
 }
 
 async function loadHealth(id: string): Promise<HealthData> {
-  const [evaluations, plans, zoneNotices, activity] = await Promise.all([
+  const [evaluations, plans, zoneNotices, activity, missed] = await Promise.all([
     supabase.from('evaluaciones').select('*').eq('cliente_id', id).order('fecha', { ascending: false }).order('id', { ascending: false }).returns<Evaluation[]>(),
     supabase.from('planes').select('lugar, actualizado_en, rutinas(id)').eq('cliente_id', id).returns<PlanSummary[]>(),
     supabase.from('avisos_zona').select('id, zona, creado_en').eq('cliente_id', id).eq('estado', 'pendiente').order('creado_en').returns<ZoneNotice[]>(),
     supabase.from('vista_actividad').select('*').eq('cliente_id', id).maybeSingle<Activity>(),
+    supabase
+      .from('sesiones_entrenamiento')
+      .select('id, rutina, lugar, iniciada_en, ejercicios')
+      .eq('cliente_id', id)
+      .is('no_llego_revisado_en', null)
+      // `ejercicios` es jsonb: el filtro va como JSON (un arreglo de JS se enviaría como arreglo de Postgres).
+      .filter('ejercicios', 'cs', JSON.stringify([{ esfuerzo: 'missed' }]))
+      .order('iniciada_en')
+      .returns<MissedSession[]>(),
   ]);
-  const failed = [evaluations, plans, zoneNotices, activity].find((result) => result.error);
+  const failed = [evaluations, plans, zoneNotices, activity, missed].find((result) => result.error);
   if (failed?.error) throw failed.error;
   return {
     activity: activity.data ?? undefined,
     evaluations: evaluations.data ?? [],
     plans: plans.data ?? [],
     zoneNotices: zoneNotices.data ?? [],
+    missedSessions: missed.data ?? [],
   };
 }
 
@@ -192,6 +212,15 @@ export function ClientPage() {
     reload();
   };
 
+  const reviewMissed = async (sessionId: string) => {
+    const { error: reviewError } = await supabase.rpc('revisar_no_llego', { p_sesion: sessionId });
+    if (reviewError) {
+      toast.error(errorMessage(reviewError));
+      return;
+    }
+    reload();
+  };
+
   if (!data) return <StatusMessage text={loadFailed ? 'No se pudo cargar el cliente.' : 'Cargando…'} />;
 
   const staffName = (staffId: string) => data.staff.find((member) => member.id === staffId)?.nombre ?? '—';
@@ -266,6 +295,29 @@ export function ClientPage() {
             </button>
             <button type="button" className="button" onClick={() => void resolveNotice(notice.id, true)}>
               Quitar zona
+            </button>
+          </div>
+        </div>
+      ))}
+
+      {data.health?.missedSessions.map((session) => (
+        <div key={session.id} className="notice notice-actions">
+          <span>
+            En <strong>{session.rutina}</strong> ({formatShortDate(todayInChile(new Date(session.iniciada_en)))}) no llegó a lo programado en{' '}
+            <strong>
+              {session.ejercicios
+                .filter((exercise) => exercise.esfuerzo === 'missed')
+                .map((exercise) => exercise.nombre)
+                .join(', ')}
+            </strong>
+            . La app ya le bajó la exigencia para la próxima vez; si hace falta, ajusta el plan.
+          </span>
+          <div className="actions">
+            <Link to={`/clientes/${id}/plan/${session.lugar}`} className="button secondary">
+              Ajustar plan
+            </Link>
+            <button type="button" className="button" onClick={() => void reviewMissed(session.id)}>
+              Revisado
             </button>
           </div>
         </div>

@@ -10,7 +10,7 @@ import { supabase } from './supabase';
 const REFRESH_MS = 60_000;
 
 interface NoticeRow {
-  tipo: 'renovacion' | 'zona' | 'acompanamiento';
+  tipo: 'renovacion' | 'zona' | 'acompanamiento' | 'no_llego';
   cliente_id: string;
   cliente: string;
   creado_en: string;
@@ -23,6 +23,8 @@ interface NoticeRow {
   ver_ficha: boolean;
   /** Lo que pidió renovar, con los precios vigentes. */
   monto: number | null;
+  /** «No llegué»: la rutina y los ejercicios en que no llegó. */
+  detalle: string | null;
 }
 
 /** Aviso que un cliente dejó desde la app y espera que el personal lo atienda. */
@@ -62,6 +64,8 @@ function toNotice(row: NoticeRow): Notice {
       return { ...base, key: `zona:${row.cliente_id}:${row.zona}`, title: 'Zona a cuidar', detail: `${ZONE_LABELS[row.zona!]} ya no le molesta` };
     case 'acompanamiento':
       return { ...base, key: `acompanamiento:${row.cliente_id}`, title: 'Reservó acompañamiento contigo', detail: `${slots} · pendiente de pago` };
+    case 'no_llego':
+      return { ...base, key: `no_llego:${row.cliente_id}:${row.creado_en}`, title: 'No llegó a lo programado', detail: row.detalle ?? '' };
   }
 }
 
