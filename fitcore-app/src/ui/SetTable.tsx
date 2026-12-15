@@ -3,7 +3,7 @@ import { lastDoneSetIndex, MIN_SET_VALUE, nextPendingSetIndex, valueStep } from 
 import type { SessionExercise, WeightUnit, WorkSet } from '../domain/types';
 import { displayWeightStep, fromDisplayWeight, toDisplayWeight } from '../domain/units';
 import { formatClock, formatPrescription } from './format';
-import { Icon } from './Icons';
+import { Icon } from '@fitcore/brand/Icons';
 import { NumberInput } from './NumberInput';
 import { Stepper } from './Stepper';
 

@@ -1,3 +1,4 @@
+import { Icon } from '@fitcore/brand/Icons';
 import { todayInChile } from '@fitcore/shared/membership';
 import { useState } from 'react';
 import type { Activity, Profile, WaterLog } from './domain/types';
@@ -62,10 +63,17 @@ export function App() {
         <ProfileScreen profile={profile} today={today} onEdit={() => setEditing(true)} onDeleteAll={deleteAll} />
       )}
       <nav className="bottom-nav" aria-label="Secciones">
-        <button type="button" className={tab === 'hoy' ? 'is-on' : undefined} onClick={() => setTab('hoy')}>
+        <button type="button" className={tab === 'hoy' ? 'is-on' : undefined} aria-current={tab === 'hoy' ? 'page' : undefined} onClick={() => setTab('hoy')}>
+          <Icon name="home" size="md" />
           Hoy
         </button>
-        <button type="button" className={tab === 'perfil' ? 'is-on' : undefined} onClick={() => setTab('perfil')}>
+        <button
+          type="button"
+          className={tab === 'perfil' ? 'is-on' : undefined}
+          aria-current={tab === 'perfil' ? 'page' : undefined}
+          onClick={() => setTab('perfil')}
+        >
+          <Icon name="user" size="md" />
           Perfil
         </button>
       </nav>

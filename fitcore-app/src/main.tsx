@@ -1,5 +1,6 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
+import '@fitcore/brand/base.css';
 import { AccountGate } from './account/AccountGate';
 import { App } from './App';
 import './styles.css';

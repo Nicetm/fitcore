@@ -1,7 +1,7 @@
 import { MIN_SET_VALUE, valueStep } from '../domain/session';
 import type { Feedback, SessionExercise, WeightUnit } from '../domain/types';
 import { formatWeight } from './format';
-import { Icon } from './Icons';
+import { Icon } from '@fitcore/brand/Icons';
 import { Stepper } from './Stepper';
 
 interface ExerciseDoneCardProps {

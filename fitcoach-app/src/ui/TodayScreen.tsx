@@ -1,3 +1,4 @@
+import { Icon } from '@fitcore/brand/Icons';
 import { formatLongDate } from '@fitcore/shared/membership';
 import { WEEKDAY_SHORT } from '@fitcore/shared/plan';
 import { useState } from 'react';
@@ -83,30 +84,43 @@ export function TodayScreen({ profile, today, activities, waterMl, onAddActivity
           ))
         )}
         <button type="button" className="button ghost block" onClick={() => setRegistering('libre')}>
+          <Icon name="plus" />
           Registrar otra actividad
         </button>
       </section>
 
       <div className="stats">
         <div className="stat">
-          <strong>
-            {progress.done}/{progress.planned}
-          </strong>
+          <span className="row">
+            <strong>
+              {progress.done}/{progress.planned}
+            </strong>
+            <Icon name="calendar" />
+          </span>
           <span className="muted small">sesiones esta semana</span>
         </div>
         <div className="stat">
-          <strong>{resting + activityKcal}</strong>
+          <span className="row">
+            <strong>{resting + activityKcal}</strong>
+            <Icon name="flame" />
+          </span>
           <span className="muted small">kcal que gastas hoy</span>
         </div>
         <div className="stat">
-          <strong>{activityKcal}</strong>
+          <span className="row">
+            <strong>{activityKcal}</strong>
+            <Icon name="dumbbell" />
+          </span>
           <span className="muted small">kcal en actividades</span>
         </div>
       </div>
 
       <section className="card">
         <div className="row">
-          <p className="eyebrow">Agua</p>
+          <p className="eyebrow with-icon">
+            <Icon name="drop" />
+            Agua
+          </p>
           <span className="small">
             {(waterMl / 1000).toLocaleString('es-CL')} de {(waterGoal / 1000).toLocaleString('es-CL')} litros
           </span>
@@ -143,7 +157,7 @@ export function TodayScreen({ profile, today, activities, waterMl, onAddActivity
         </section>
       )}
 
-      <p className="muted small">
+      <p className="notice">
         Gasto en reposo estimado: {resting} kcal al día. Las calorías son estimaciones, no consejo médico.
       </p>
 

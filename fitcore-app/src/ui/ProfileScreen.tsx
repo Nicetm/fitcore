@@ -13,7 +13,7 @@ import { ActionButton } from './ActionButton';
 import { ChangePasswordSheet } from './ChangePasswordSheet';
 import { ContactTrainerSheet } from './ContactTrainerSheet';
 import { HomeEquipmentSheet } from './HomeEquipmentSheet';
-import { Icon } from './Icons';
+import { Icon } from '@fitcore/brand/Icons';
 import { MyDataSheet } from './MyDataSheet';
 import { EQUIPMENT_LABELS, ZONE_LABELS } from './labels';
 import { UnitToggle } from './UnitToggle';

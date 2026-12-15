@@ -1,8 +1,7 @@
-import { exerciseMediaUrl } from '@fitcore/shared/exerciseMedia';
-import { useState, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 
 /**
- * Íconos de la app, todos de línea (sin relleno) y con el mismo trazo: lienzo 24 × 24 y cada dibujo
+ * Íconos de las apps, todos de línea (sin relleno) y con el mismo trazo: lienzo 24 × 24 y cada dibujo
  * ocupa el mismo cuadro (de 3,5 a 20,5) para que se vean del mismo tamaño. Toman el color del texto.
  * Única excepción: los puntos del menú ⋮, que con línea no se verían.
  */
@@ -91,6 +90,9 @@ const PATHS = {
       <circle cx="12" cy="12" r="1" />
     </>
   ),
+  /** Agua: gota. */
+  drop: <path d="M12 3.5c3 4 6.5 7.6 6.5 11a6.5 6.5 0 0 1-13 0c0-3.4 3.5-7 6.5-11z" />,
+  plus: <path d="M12 4.5v15M4.5 12h15" />,
 } satisfies Record<string, ReactNode>;
 
 export type IconName = keyof typeof PATHS;
@@ -105,36 +107,5 @@ export function Icon({ name, size = 'sm' }: { name: IconName; size?: IconSize })
     <svg className="icon" width={pixels} height={pixels} viewBox="0 0 24 24" aria-hidden="true">
       {PATHS[name]}
     </svg>
-  );
-}
-
-/** Ícono por grupo muscular del catálogo, hasta que haya imágenes de cada ejercicio. */
-const MUSCLE_ICONS: Record<string, IconName> = {
-  Pecho: 'barbell',
-  Espalda: 'pullup',
-  Hombros: 'press',
-  Piernas: 'legs',
-  'Femorales y glúteos': 'kettlebell',
-  Brazos: 'curl',
-  Core: 'core',
-};
-
-export function MuscleIcon({ muscle, size = 'md' }: { muscle: string; size?: IconSize }) {
-  return (
-    <span className="thumb" aria-hidden="true">
-      <Icon name={MUSCLE_ICONS[muscle] ?? 'dumbbell'} size={size} />
-    </span>
-  );
-}
-
-/** Miniatura del ejercicio: su animación si existe y carga; si no, el ícono de su grupo muscular. */
-export function ExerciseThumb({ exerciseId, muscle, size = 'md' }: { exerciseId: string; muscle: string; size?: IconSize }) {
-  const url = exerciseMediaUrl(exerciseId);
-  const [failed, setFailed] = useState(false);
-  if (!url || failed) return <MuscleIcon muscle={muscle} size={size} />;
-  return (
-    <span className="thumb thumb-media" aria-hidden="true">
-      <img src={url} alt="" onError={() => setFailed(true)} />
-    </span>
   );
 }

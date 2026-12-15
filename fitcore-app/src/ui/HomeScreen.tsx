@@ -9,9 +9,10 @@ import type { PainReport, PlanPlace, Preferences, Session, TrainingSetup, Weight
 import { ActionButton } from './ActionButton';
 import { ExerciseInfoSheet } from './ExerciseInfoSheet';
 import { formatClock, formatLongDate, formatPrescription, formatVolume, greeting } from './format';
-import { ExerciseThumb, Icon } from './Icons';
+import { Icon } from '@fitcore/brand/Icons';
+import { Logo } from '@fitcore/brand/Logo';
+import { ExerciseThumb } from './ExerciseThumb';
 import { ZONE_LABELS } from './labels';
-import { Logo } from './Logo';
 import { NextVisit } from './NextVisit';
 import { Sheet } from './Sheet';
 import { Stat } from './Stat';
@@ -101,7 +102,7 @@ export function NoPlanScreen({ offline }: { offline: boolean }) {
   return (
     <div className="screen account">
       <div className="account-brand">
-        <Logo size={180} />
+        <Logo size={180} name="FitCore" />
       </div>
       <div className="account-heading">
         <h1 className="title">{offline ? 'Sin conexión' : 'Tu plan está en preparación'}</h1>

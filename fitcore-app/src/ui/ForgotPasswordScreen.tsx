@@ -3,8 +3,8 @@ import { formatRutInput } from '@fitcore/shared/rut';
 import { useState, type FormEvent } from 'react';
 import { AccountError, requestRecoveryCode, resetPasswordWithCode } from '../account/account';
 import { ActionButton } from './ActionButton';
-import { Icon } from './Icons';
-import { Logo } from './Logo';
+import { Icon } from '@fitcore/brand/Icons';
+import { Logo } from '@fitcore/brand/Logo';
 import { useBack } from './useBack';
 
 const CODE_LENGTH = 6;
@@ -62,7 +62,7 @@ export function ForgotPasswordScreen({ initialRut, onBack, onDone }: ForgotPassw
         <Icon name="back" size="md" />
       </button>
       <div className="account-brand">
-        <Logo size={180} />
+        <Logo size={180} name="FitCore" />
       </div>
       <div className="account-heading">
         <h1 className="title">Recuperar clave</h1>

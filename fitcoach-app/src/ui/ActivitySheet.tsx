@@ -1,3 +1,4 @@
+import { Icon } from '@fitcore/brand/Icons';
 import { useState } from 'react';
 import { activityKcal, DISCIPLINE_LABELS, DISCIPLINES, INTENSITIES, INTENSITY_LABELS } from '../domain/disciplines';
 import type { Activity, Discipline, Intensity } from '../domain/types';
@@ -81,6 +82,7 @@ export function ActivitySheet({ suggested, day, weightKg, onSave, onClose }: Act
         Gastaste unas <strong>{kcal} kcal</strong>. Es una estimación según el deporte, la intensidad, la duración y tu peso.
       </p>
       <button type="button" className="button block" onClick={save}>
+        <Icon name="check" />
         Guardar
       </button>
     </Sheet>

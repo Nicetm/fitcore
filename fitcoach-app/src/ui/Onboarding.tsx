@@ -1,3 +1,4 @@
+import { Logo } from '@fitcore/brand/Logo';
 import { ZONE_LABELS, ZONES } from '@fitcore/shared/catalog';
 import { GOAL_LABELS, WEEKDAY_SHORT, WEEKDAYS } from '@fitcore/shared/plan';
 import { useState } from 'react';
@@ -102,6 +103,14 @@ export function Onboarding({ initial, onDone, onCancel }: { initial?: Profile; o
 
       {step === 'datos' && (
         <>
+          {!initial && (
+            <div className="cover">
+              <Logo size={160} name="FitCoach" />
+              <p className="brand">
+                FIT<span className="accent">COACH</span>
+              </p>
+            </div>
+          )}
           <h1 className="title">{initial ? 'Tus datos' : 'Hola, soy tu coach'}</h1>
           <p className="muted">Con estos datos calculo lo que gastas y te armo la semana. Todo queda solo en este teléfono.</p>
           <label className="field">

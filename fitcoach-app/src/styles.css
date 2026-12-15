@@ -1,55 +1,16 @@
-/* Misma identidad visual que FitCore: fondo oscuro, superficies grises y naranjo solo para acciones. */
-:root {
-  --bg: #1f1f1f;
-  --surface: #2a2a2a;
-  --surface-2: #323232;
-  --surface-3: #3a3a3a;
-  --line: #383838;
-  --accent: #ff7900;
-  --text: #ffffff;
-  --muted: #ababab;
-  --on-accent: #1f1f1f;
-  --space-1: 4px;
-  --space-2: 8px;
-  --space-3: 12px;
-  --space-4: 16px;
-  --space-5: 20px;
-  --space-6: 24px;
-  --radius-lg: 20px;
-  --radius-md: 16px;
-  --radius-sm: 12px;
-  --radius-full: 999px;
-  --control-lg: 52px;
-  --control-md: 44px;
-  --text-xs: 0.75rem;
-  --text-sm: 0.875rem;
-  --text-md: 1rem;
-  --text-lg: 1.25rem;
-  --text-xl: 1.75rem;
-  color-scheme: dark;
-  font-family: Roboto, 'Segoe UI', system-ui, sans-serif;
-}
+/*
+ * Estilos de FitCoach. Los colores, medidas, tipografía, fondo, íconos y logo vienen de la base común
+ * (packages/brand/src/base.css), la misma de FitCore.
+ */
 
-* {
-  box-sizing: border-box;
-}
-
-body {
-  margin: 0;
-  background: var(--bg);
-  color: var(--text);
-  font-size: var(--text-md);
-  -webkit-tap-highlight-color: transparent;
-}
-
-button,
-input,
 select {
   font: inherit;
   color: inherit;
 }
 
+/* La sombra bajo el texto hace que se lea sobre la foto de fondo aunque caiga en una zona clara. */
 .screen {
+  text-shadow: 0 1px 3px rgb(0 0 0 / 55%);
   display: flex;
   flex-direction: column;
   gap: var(--space-5);
@@ -339,12 +300,35 @@ select {
 }
 
 .bottom-nav button {
+  display: flex;
   min-height: 64px;
-  border: 0;
-  background: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
   color: var(--muted);
+  font-size: var(--text-xs);
   font-weight: 700;
-  cursor: pointer;
+}
+
+.accent {
+  color: var(--accent);
+}
+
+.with-icon {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/* Portada del primer ingreso: emblema y nombre de la app, como la pantalla de ingreso de FitCore. */
+.cover {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  padding-top: var(--space-4);
+  text-align: center;
 }
 
 .bottom-nav button.is-on {

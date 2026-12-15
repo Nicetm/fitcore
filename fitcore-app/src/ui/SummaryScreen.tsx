@@ -5,7 +5,7 @@ import { findPersonalRecords } from '../domain/strength';
 import type { Session, WeightUnit } from '../domain/types';
 import { formatClock, formatPrescription, formatShortDate, formatVolume } from './format';
 import { ActionButton } from './ActionButton';
-import { Icon } from './Icons';
+import { Icon } from '@fitcore/brand/Icons';
 import { PROGRESSION_TEXT } from './labels';
 import { NextVisit } from './NextVisit';
 import { ProgressRing } from './ProgressRing';

@@ -3,7 +3,7 @@ import { useState, type FormEvent } from 'react';
 import { AccountError, signInWithRut } from '../account/account';
 import { ActionButton } from './ActionButton';
 import { ForgotPasswordScreen } from './ForgotPasswordScreen';
-import { Logo } from './Logo';
+import { Logo } from '@fitcore/brand/Logo';
 
 interface LoginScreenProps {
   initialError?: string;
@@ -36,7 +36,7 @@ export function LoginScreen({ initialError, onSignedIn }: LoginScreenProps) {
   return (
     <form className="screen account" onSubmit={(event) => void submit(event)}>
       <div className="account-brand">
-        <Logo size={220} />
+        <Logo size={220} name="FitCore" />
         <p className="brand">
           FIT<span className="accent">CORE</span>
         </p>

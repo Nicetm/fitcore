@@ -1,4 +1,4 @@
-import { Icon, type IconName } from './Icons';
+import { Icon, type IconName } from '@fitcore/brand/Icons';
 
 export type Tab = 'home' | 'profile';
 

@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Emblema de FitCore sobre el fondo gris; el dibujo ocupa la zona segura central del ícono adaptable. -->
 <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
-    <background android:drawable="@color/ic_launcher_background"/>
-    <foreground android:drawable="@mipmap/ic_launcher_foreground"/>
+    <background android:drawable="@color/fitcoreBackground"/>
+    <foreground android:drawable="@drawable/ic_fitcore_logo"/>
 </adaptive-icon>

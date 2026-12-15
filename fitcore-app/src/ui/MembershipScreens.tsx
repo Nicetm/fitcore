@@ -1,6 +1,6 @@
 import { formatLongDate, membershipStatus } from '@fitcore/shared/membership';
 import { ActionButton } from './ActionButton';
-import { Logo } from './Logo';
+import { Logo } from '@fitcore/brand/Logo';
 import { Sheet } from './Sheet';
 
 interface BlockedProps {
@@ -15,7 +15,7 @@ export function MembershipBlockedScreen({ lastDay, onRenew, onRetry, onSignOut }
   return (
     <div className="screen account">
       <div className="account-brand">
-        <Logo size={180} />
+        <Logo size={180} name="FitCore" />
       </div>
       <div className="account-heading">
         <h1 className="title">Tu plan venció</h1>

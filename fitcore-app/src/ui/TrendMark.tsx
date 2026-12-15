@@ -1,5 +1,5 @@
 import type { Trend } from '../domain/progression';
-import { Icon, type IconName } from './Icons';
+import { Icon, type IconName } from '@fitcore/brand/Icons';
 
 const MARKS: Record<Trend, { icon: IconName; className: string; label: string }> = {
   up: { icon: 'arrow-up', className: 'trend-up', label: 'sube' },

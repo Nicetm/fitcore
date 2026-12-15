@@ -1,4 +1,4 @@
-import { Icon, type IconName } from './Icons';
+import { Icon, type IconName } from '@fitcore/brand/Icons';
 
 interface ActionButtonProps {
   icon: IconName;

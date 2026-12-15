@@ -15,7 +15,7 @@ import {
   type RenewalOptions,
 } from '../account/payments';
 import { ActionButton } from './ActionButton';
-import { Icon } from './Icons';
+import { Icon } from '@fitcore/brand/Icons';
 import { Sheet } from './Sheet';
 
 type Method = 'en_linea' | RenewalChannel;

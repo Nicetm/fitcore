@@ -1,0 +1,165 @@
+/*
+ * Base visual común de FitCore y FitCoach: colores, medidas, tipografía, foto de fondo, íconos y logo.
+ * Toda medida sale de estas variables; no usar valores sueltos.
+ *
+ * Colores (sin negro): fondo gris #1f1f1f, tarjetas #2a2a2a, controles #3a3a3a y acento #FF7900.
+ * El naranjo es solo para acciones, progreso, selección y tiempo; nunca para títulos.
+ *
+ * Texto (rol · tamaño · peso · color):
+ *   título de pantalla .title · xl · bold · blanco
+ *   título de tarjeta u hoja · lg · bold · blanco
+ *   título de sección .section-title · md · bold · blanco
+ *   contenido .item-text, filas y opciones · md · semibold · blanco
+ *   rótulo .eyebrow · sm · semibold · gris
+ *   explicación .muted.small · sm · regular · gris
+ *   dato pequeño (chips, rótulos de métricas, navegación) · xs
+ *
+ * Superficies: tarjetas con borde de 1 px y radio md; controles sin borde y radio sm;
+ * píldoras con radio completo. No se ponen tarjetas dentro de tarjetas.
+ */
+:root {
+  --bg: #1f1f1f;
+  /* Barras fijas (hora, navegación, botón del entrenamiento): dejan ver la foto de fondo, como la web. */
+  --bar: rgb(31 31 31 / 80%);
+  /* Capa gris sobre la foto de fondo y detrás de las hojas abiertas. */
+  --veil: rgb(31 31 31 / 82%);
+  --surface: #2a2a2a;
+  --surface-2: #323232;
+  --surface-3: #3a3a3a;
+  --line: #383838;
+  --accent: #ff7900;
+  --text: #ffffff;
+  --muted: #ababab;
+  --on-accent: #1f1f1f;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --gutter: var(--space-4);
+  --section-gap: var(--space-5);
+
+  --radius-lg: 20px;
+  --radius-md: 16px;
+  --radius-sm: 12px;
+  --radius-full: 999px;
+
+  --control-lg: 52px;
+  --control-md: 44px;
+  --control-sm: 36px;
+
+  --text-xs: 0.75rem;
+  --text-sm: 0.875rem;
+  --text-md: 1rem;
+  --text-lg: 1.25rem;
+  --text-xl: 1.75rem;
+
+  --weight-regular: 400;
+  --weight-semibold: 600;
+  --weight-bold: 800;
+
+  color-scheme: dark;
+  font-family: Inter, Roboto, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  font-size: 16px;
+  line-height: 1.4;
+  background: var(--bg);
+  color: var(--text);
+  -webkit-tap-highlight-color: transparent;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  min-height: 100dvh;
+}
+
+/*
+ * Fondo: la misma foto de gimnasio que la web, apenas visible bajo el negro (foto de Unsplash,
+ * licencia Unsplash). Va incluida en la app para verse sin conexión. Las tarjetas tienen fondo propio.
+ */
+body::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  /*
+   * Igual que la web (foto en grises bajo una capa negra), con la capa más suave: en el teléfono la foto
+   * se agranda y solo se ve su franja central, más oscura que la foto completa que muestra la web.
+   */
+  background:
+    linear-gradient(var(--veil), var(--veil)),
+    url('/fondo-gimnasio.jpg') 25% center / cover no-repeat;
+  filter: grayscale(1);
+}
+
+/* Franja fija bajo la barra de estado: al desplazar, el contenido no pasa por detrás de la hora. */
+body::before {
+  content: '';
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 20;
+  height: env(safe-area-inset-top);
+  background: var(--bar);
+  backdrop-filter: blur(12px);
+}
+
+button,
+input {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  border: none;
+  background: none;
+  cursor: pointer;
+}
+
+ul {
+  list-style: none;
+}
+
+strong {
+  font-weight: var(--weight-semibold);
+}
+
+/* ---------- Íconos y logo ---------- */
+
+.icon {
+  flex-shrink: 0;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.icon .icon-fill {
+  fill: currentColor;
+  stroke: none;
+}
+
+/* En los botones el ícono acompaña a texto en negrita: trazo más grueso para que pese lo mismo. */
+.button .icon {
+  stroke-width: 2.4;
+}
+
+.brand {
+  font-size: var(--text-xl);
+  font-weight: var(--weight-bold);
+  letter-spacing: 0.12em;
+}
+
+.logo {
+  max-width: 70%;
+  height: auto;
+  filter: drop-shadow(0 4px 12px rgb(0 0 0 / 50%));
+}
