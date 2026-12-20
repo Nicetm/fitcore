@@ -123,6 +123,17 @@ button {
   cursor: pointer;
 }
 
+/* Todo lo tocable responde al apretarlo: se atenúa mientras el dedo está encima, para que se note el toque. */
+button,
+a {
+  transition: opacity 0.1s ease;
+}
+
+button:not(:disabled):active,
+a:active {
+  opacity: 0.6;
+}
+
 ul {
   list-style: none;
 }
