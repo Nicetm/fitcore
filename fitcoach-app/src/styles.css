@@ -23,9 +23,12 @@ body {
   overscroll-behavior: none;
 }
 
+/*
+ * Sin posición fija ni índice de capa: así no forma una capa propia y las hojas que se abren dentro (posición fija)
+ * quedan sobre la barra de abajo, como en el resto de la app.
+ */
 .pull-scroller {
-  position: fixed;
-  inset: 0;
+  height: 100dvh;
   overflow-y: auto;
   overscroll-behavior: none;
 }
