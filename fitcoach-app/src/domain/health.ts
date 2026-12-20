@@ -3,6 +3,9 @@ import type { Profile } from './types';
 /** Agua diaria recomendada por kilo de peso. */
 const WATER_ML_PER_KG = 35;
 
+/** Un vaso de agua: lo que suma responder «Sí» al aviso de agua. */
+export const GLASS_ML = 250;
+
 /** Años cumplidos al día `today` («AAAA-MM-DD»). */
 export function ageOn(birthDate: string, today: string): number {
   const [by, bm, bd] = birthDate.split('-').map(Number);

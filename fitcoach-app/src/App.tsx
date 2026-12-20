@@ -6,15 +6,17 @@ import { sessionOnScreen, SessionScreens, TrainingHome } from '@fitcore/training
 import { installBackButton, useBack } from '@fitcore/training/ui/useBack';
 import { useTraining } from '@fitcore/training/ui/useTraining';
 import { useEffect, useMemo, useState } from 'react';
+import { GLASS_ML, waterGoalMl } from './domain/health';
 import { buildSetup } from './domain/plan';
 import { DEFAULT_REMINDERS, plannedReminders, type ReminderSettings } from './domain/reminders';
 import type { Profile, WaterLog } from './domain/types';
-import { onReminderOpened, replaceReminders } from './notifications';
+import { onReminderOpened, replaceReminders, type OpenedReminder } from './notifications';
 import { storage } from './storage';
 import { NoRoutinesScreen } from './ui/NoRoutinesScreen';
 import { Onboarding } from './ui/Onboarding';
 import { ProfileScreen } from './ui/ProfileScreen';
 import { StatsScreen } from './ui/StatsScreen';
+import { WaterCheckSheet } from './ui/WaterCheckSheet';
 
 const TABS: Tab[] = ['home', 'stats', 'profile'];
 
@@ -30,12 +32,14 @@ export function App() {
   const [editing, setEditing] = useState(false);
   const [reminderSettings, setReminderSettings] = useState<ReminderSettings>(storage.loadReminders);
   const [reminderError, setReminderError] = useState<string>();
+  const [openedReminder, setOpenedReminder] = useState<OpenedReminder>();
+  const [askingWater, setAskingWater] = useState(false);
   const setup = useMemo(() => (profile ? buildSetup(profile) : undefined), [profile]);
   const training = useTraining(setup);
   const today = todayInChile(new Date(training.now));
 
   useEffect(installBackButton, []);
-  useEffect(() => onReminderOpened(setTab), []);
+  useEffect(() => onReminderOpened(setOpenedReminder), []);
   useBack(() => setTab('home'), tab !== 'home' && !training.inWorkout && !editing);
 
   useEffect(() => {
@@ -70,6 +74,16 @@ export function App() {
     storage.saveWater(next);
     setWater(next);
   };
+
+  /** Aviso tocado: abre su pestaña; en el de agua, «Sí» suma un vaso y tocar el aviso pregunta en la app. */
+  useEffect(() => {
+    if (!openedReminder) return;
+    setTab(openedReminder.target);
+    if (openedReminder.water === 'drank') addWater(GLASS_ML);
+    if (openedReminder.water === 'unanswered') setAskingWater(true);
+    setOpenedReminder(undefined);
+    // Solo reacciona al aviso tocado; `addWater` usa el agua de este momento.
+  }, [openedReminder]);
 
   /** Borra el perfil, el agua y los entrenamientos; la app vuelve a empezar desde cero. */
   const deleteAll = () => {
@@ -115,6 +129,17 @@ export function App() {
           <NoRoutinesScreen onEdit={() => setEditing(true)} />
         )}
         <BottomNav tab={tab} tabs={TABS} onChange={setTab} />
+        {askingWater && (
+          <WaterCheckSheet
+            waterMl={water[today] ?? 0}
+            goalMl={waterGoalMl(profile)}
+            onDrank={() => {
+              addWater(GLASS_ML);
+              setAskingWater(false);
+            }}
+            onClose={() => setAskingWater(false)}
+          />
+        )}
       </>
     );
   };

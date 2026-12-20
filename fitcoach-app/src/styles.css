@@ -51,6 +51,11 @@
   gap: var(--space-3);
 }
 
+/* Barra de la meta de agua: más alta que la de avance de la sesión para que se lea de un vistazo. */
+.water-progress .progress-track {
+  height: 12px;
+}
+
 .health-water-head {
   display: flex;
   align-items: center;
