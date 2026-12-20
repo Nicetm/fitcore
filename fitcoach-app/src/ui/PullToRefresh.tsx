@@ -1,9 +1,11 @@
 import { Icon } from '@fitcore/brand/Icons';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 
-/** Lo que se mueve el círculo (o el contenido, abajo) por cada píxel arrastrado más allá del borde: como un elástico. */
+/** Lo que avanza el arrastre por cada píxel que se mueve el dedo más allá del borde: como un elástico. */
 const RESISTANCE = 0.4;
 const MAX_PULL_PX = 120;
+/** Estiramiento máximo del contenido desde el borde (6 % de su alto), como el de Android. */
+const MAX_STRETCH = 0.06;
 /** Arrastrar hacia abajo desde arriba al menos esto (ya con la resistencia) recarga al soltar. */
 const REFRESH_AT_PX = 70;
 /** Mientras recarga, el círculo queda flotando a esta altura sobre el contenido. */
@@ -19,16 +21,17 @@ interface PullToRefreshProps {
 }
 
 /**
- * Contenedor con desplazamiento propio para las pestañas. Arriba, al seguir arrastrando hacia abajo, baja un círculo
- * de carga flotante sobre el contenido (que no se mueve) y, al soltar, recarga. Abajo, el contenido se estira y
- * vuelve. Como el desplazamiento es de este contenedor y no de la página, la barra de abajo queda fija.
+ * Contenedor con desplazamiento propio para las pestañas. En los bordes, al seguir arrastrando, el contenido se estira
+ * como un elástico y vuelve al soltar. Arriba además baja un círculo de carga flotante y, si se soltó lo bastante
+ * abajo, recarga sin correr el contenido. Como el desplazamiento es de este contenedor y no de la página, la barra
+ * de abajo queda fija.
  */
 export function PullToRefresh({ onRefresh, children }: PullToRefreshProps) {
   const scroller = useRef<HTMLDivElement>(null);
-  /** Cuánto bajó el círculo de carga (arrastre desde arriba); el contenido no se mueve. */
+  /** Cuánto bajó el círculo de carga (arrastre desde arriba); flota sobre el contenido. */
   const [pull, setPull] = useState(0);
-  /** Cuánto se estiró el contenido hacia arriba (arrastre en el borde de abajo). */
-  const [stretch, setStretch] = useState(0);
+  /** Cuánto se estira el contenido desde el borde al que se llegó; al soltar vuelve a su tamaño. */
+  const [stretch, setStretch] = useState<{ edge: Edge; amount: number }>({ edge: 'top', amount: 0 });
   const [dragging, setDragging] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const refreshRef = useRef(onRefresh);
@@ -68,7 +71,7 @@ export function PullToRefresh({ onRefresh, children }: PullToRefreshProps) {
       pulled = beyond <= 0 ? 0 : Math.min(MAX_PULL_PX, beyond * RESISTANCE);
       if (pulled > 0) event.preventDefault();
       if (edge === 'top') setPull(pulled);
-      else setStretch(pulled);
+      setStretch({ edge, amount: pulled });
     };
 
     const onEnd = () => {
@@ -87,7 +90,7 @@ export function PullToRefresh({ onRefresh, children }: PullToRefreshProps) {
       } else {
         setPull(0);
       }
-      setStretch(0);
+      setStretch((current) => ({ ...current, amount: 0 }));
       edge = undefined;
     };
 
@@ -117,7 +120,17 @@ export function PullToRefresh({ onRefresh, children }: PullToRefreshProps) {
         <Icon name="refresh" size="md" />
       </div>
       {/* Sin estirar no hay transformación: así las hojas (posición fija) se ubican respecto de la pantalla. */}
-      <div className={`pull-content${settling}`} style={stretch === 0 ? undefined : { transform: `translateY(${-stretch}px)` }}>
+      <div
+        className={`pull-content${settling}`}
+        style={
+          stretch.amount === 0
+            ? undefined
+            : {
+                transform: `scaleY(${1 + (stretch.amount / MAX_PULL_PX) * MAX_STRETCH})`,
+                transformOrigin: stretch.edge === 'top' ? 'center top' : 'center bottom',
+              }
+        }
+      >
         {children}
       </div>
     </div>
