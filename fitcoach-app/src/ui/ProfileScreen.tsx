@@ -1,8 +1,8 @@
-import { ZONE_LABELS } from '@fitcore/shared/catalog';
+import { EQUIPMENT_LABELS, ZONE_LABELS } from '@fitcore/shared/catalog';
 import { formatLongDate } from '@fitcore/shared/membership';
 import { describeWeekdays, GOAL_LABELS } from '@fitcore/shared/plan';
 import { useState } from 'react';
-import { DISCIPLINE_LABELS } from '../domain/disciplines';
+import { PLACE_LABELS } from '../domain/places';
 import { ageOn, restingKcal, waterGoalMl } from '../domain/health';
 import type { Profile } from '../domain/types';
 import { Sheet } from './Sheet';
@@ -46,14 +46,23 @@ export function ProfileScreen({ profile, today, onEdit, onDeleteAll }: ProfileSc
       </section>
 
       <section className="card">
-        <p className="eyebrow">Tus deportes</p>
+        <p className="eyebrow">Dónde entrenas</p>
         {profile.practices.map((practice) => (
-          <div key={practice.discipline} className="row">
-            <strong>{DISCIPLINE_LABELS[practice.discipline]}</strong>
+          <div key={practice.place} className="row">
+            <strong>{PLACE_LABELS[practice.place]}</strong>
             <span className="muted small">{describeWeekdays(practice.days)}</span>
           </div>
         ))}
       </section>
+
+      {profile.practices.some((practice) => practice.place === 'casa') && (
+        <section className="card">
+          <p className="eyebrow">Equipo en casa</p>
+          <span>
+            {profile.homeEquipment.length === 0 ? 'Solo tu peso corporal' : profile.homeEquipment.map((item) => EQUIPMENT_LABELS[item]).join(', ')}
+          </span>
+        </section>
+      )}
 
       <section className="card">
         <p className="eyebrow">Zonas a cuidar</p>

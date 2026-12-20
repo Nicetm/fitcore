@@ -1413,12 +1413,6 @@ span.stepper-input {
 
 /* ---------- Cuenta (carga, ingreso, clave, membresía) ---------- */
 
-.loading {
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-3);
-}
-
 .account {
   justify-content: center;
   gap: var(--space-4);

@@ -2,11 +2,13 @@ import { Icon } from '@fitcore/brand/Icons';
 import { formatLongDate } from '@fitcore/shared/membership';
 import { WEEKDAY_SHORT } from '@fitcore/shared/plan';
 import { useState } from 'react';
-import { DISCIPLINE_LABELS, INTENSITY_LABELS } from '../domain/disciplines';
+import { INTENSITY_LABELS, PLACE_LABELS } from '../domain/places';
 import { restingKcal, waterGoalMl } from '../domain/health';
-import type { Activity, Discipline, Profile } from '../domain/types';
+import { routineFor } from '../domain/routine';
+import type { Activity, Place, Profile } from '../domain/types';
 import { activitiesOn, plannedOn, weekdayOfDay, weekOf, weekProgress } from '../domain/week';
 import { ActivitySheet } from './ActivitySheet';
+import { RoutineList } from './RoutineList';
 
 const WATER_STEPS = [250, 500];
 
@@ -28,11 +30,11 @@ function greeting(): string {
 
 /** Qué toca hoy, lo que lleva hecho y la salud del día: calorías gastadas y agua. */
 export function TodayScreen({ profile, today, activities, waterMl, onAddActivity, onRemoveActivity, onAddWater }: TodayScreenProps) {
-  const [registering, setRegistering] = useState<Discipline | 'libre'>();
+  const [registering, setRegistering] = useState<Place | 'libre'>();
   const week = weekOf(today);
   const planned = plannedOn(profile.practices, today);
   const doneToday = activitiesOn(activities, today);
-  const doneDisciplines = new Set(doneToday.map((activity) => activity.discipline));
+  const donePlaces = new Set(doneToday.map((activity) => activity.place));
   const activityKcal = doneToday.reduce((total, activity) => total + activity.kcal, 0);
   const resting = restingKcal(profile, today);
   const waterGoal = waterGoalMl(profile);
@@ -50,14 +52,14 @@ export function TodayScreen({ profile, today, activities, waterMl, onAddActivity
       <div className="week">
         {week.map((day) => {
           const due = plannedOn(profile.practices, day);
-          const done = due.length > 0 && due.every((discipline) => activitiesOn(activities, day).some((activity) => activity.discipline === discipline));
+          const done = due.length > 0 && due.every((place) => activitiesOn(activities, day).some((activity) => activity.place === place));
           return (
             <div key={day} className={['week-day', day === today && 'is-today', done && 'is-done'].filter(Boolean).join(' ')}>
               <span>{WEEKDAY_SHORT[weekdayOfDay(day)]}</span>
               <strong>{Number(day.slice(8))}</strong>
-              <span className="week-dots" aria-label={`${due.length} deportes`}>
-                {due.map((discipline) => (
-                  <i key={discipline} />
+              <span className="week-dots" aria-label={`${due.length} entrenamientos`}>
+                {due.map((place) => (
+                  <i key={place} />
                 ))}
               </span>
             </div>
@@ -70,18 +72,27 @@ export function TodayScreen({ profile, today, activities, waterMl, onAddActivity
         {planned.length === 0 ? (
           <p className="muted">Día de descanso. Si igual te moviste, regístralo.</p>
         ) : (
-          planned.map((discipline) => (
-            <div key={discipline} className="row">
-              <strong>{DISCIPLINE_LABELS[discipline]}</strong>
-              {doneDisciplines.has(discipline) ? (
-                <span className="badge done">Hecho</span>
-              ) : (
-                <button type="button" className="text-button" onClick={() => setRegistering(discipline)}>
-                  Registrar
-                </button>
-              )}
-            </div>
-          ))
+          planned.map((place) => {
+            const routine = routineFor(profile, place, today);
+            return (
+              <div key={place} className="stack">
+                <div className="row">
+                  <strong>
+                    {PLACE_LABELS[place]}
+                    {routine && ` · ${routine.title}`}
+                  </strong>
+                  {donePlaces.has(place) ? (
+                    <span className="badge done">Hecho</span>
+                  ) : (
+                    <button type="button" className="text-button" onClick={() => setRegistering(place)}>
+                      Registrar
+                    </button>
+                  )}
+                </div>
+                {routine && <RoutineList routine={routine} />}
+              </div>
+            );
+          })
         )}
         <button type="button" className="button ghost block" onClick={() => setRegistering('libre')}>
           <Icon name="plus" />
@@ -143,10 +154,9 @@ export function TodayScreen({ profile, today, activities, waterMl, onAddActivity
           {doneToday.map((activity) => (
             <div key={activity.id} className="row">
               <span className="stack">
-                <strong>{DISCIPLINE_LABELS[activity.discipline]}</strong>
+                <strong>{PLACE_LABELS[activity.place]}</strong>
                 <span className="muted small">
-                  {activity.minutes} min · {INTENSITY_LABELS[activity.intensity].toLowerCase()}
-                  {activity.distanceKm !== undefined && ` · ${activity.distanceKm.toLocaleString('es-CL')} km`} · {activity.kcal} kcal
+                  {activity.minutes} min · {INTENSITY_LABELS[activity.intensity].toLowerCase()} · {activity.kcal} kcal
                 </span>
               </span>
               <button type="button" className="text-button" onClick={() => onRemoveActivity(activity.id)}>

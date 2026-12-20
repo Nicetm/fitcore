@@ -1,4 +1,4 @@
-import type { Activity, Discipline, Practice, Weekday } from './types';
+import type { Activity, Place, Practice, Weekday } from './types';
 
 const DAY_MS = 86_400_000;
 
@@ -22,10 +22,10 @@ export function weekOf(isoDay: string): string[] {
   return Array.from({ length: 7 }, (_, index) => toIso(new Date(monday + index * DAY_MS)));
 }
 
-/** Deportes que le tocan un día según los días que eligió. */
-export function plannedOn(practices: Practice[], isoDay: string): Discipline[] {
+/** Lugares donde le toca entrenar un día según los días que eligió. */
+export function plannedOn(practices: Practice[], isoDay: string): Place[] {
   const weekday = weekdayOfDay(isoDay);
-  return practices.filter((practice) => practice.days.includes(weekday)).map((practice) => practice.discipline);
+  return practices.filter((practice) => practice.days.includes(weekday)).map((practice) => practice.place);
 }
 
 export function activitiesOn(activities: Activity[], isoDay: string): Activity[] {
@@ -39,8 +39,8 @@ export function weekProgress(practices: Practice[], activities: Activity[], week
   for (const day of week) {
     const due = plannedOn(practices, day);
     planned += due.length;
-    const doneToday = new Set(activitiesOn(activities, day).map((activity) => activity.discipline));
-    done += due.filter((discipline) => doneToday.has(discipline)).length;
+    const doneToday = new Set(activitiesOn(activities, day).map((activity) => activity.place));
+    done += due.filter((place) => doneToday.has(place)).length;
   }
   return { done, planned };
 }

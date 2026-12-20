@@ -163,3 +163,11 @@ strong {
   height: auto;
   filter: drop-shadow(0 4px 12px rgb(0 0 0 / 50%));
 }
+
+/* Pantalla de carga: emblema, nombre y aviso centrados. */
+.loading {
+  min-height: 100dvh;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+}

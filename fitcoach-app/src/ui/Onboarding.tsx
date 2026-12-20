@@ -1,14 +1,14 @@
 import { Logo } from '@fitcore/brand/Logo';
-import { ZONE_LABELS, ZONES } from '@fitcore/shared/catalog';
+import { EQUIPMENT_LABELS, HOME_EQUIPMENT, ZONE_LABELS, ZONES } from '@fitcore/shared/catalog';
 import { GOAL_LABELS, WEEKDAY_SHORT, WEEKDAYS } from '@fitcore/shared/plan';
 import { useState } from 'react';
-import { DISCIPLINE_LABELS, DISCIPLINES } from '../domain/disciplines';
-import type { Discipline, Goal, Practice, Profile, Sex, Weekday, Zone } from '../domain/types';
+import { PLACE_LABELS, PLACES } from '../domain/places';
+import type { Equipment, Goal, Place, Practice, Profile, Sex, Weekday, Zone } from '../domain/types';
 
 const GOALS = Object.keys(GOAL_LABELS) as Goal[];
 
-type Step = 'datos' | 'objetivo' | 'deportes' | 'dias' | 'zonas' | 'aviso';
-const STEPS: Step[] = ['datos', 'objetivo', 'deportes', 'dias', 'zonas', 'aviso'];
+type Step = 'datos' | 'objetivo' | 'lugares' | 'dias' | 'equipo' | 'zonas' | 'aviso';
+const STEPS: Step[] = ['datos', 'objetivo', 'lugares', 'dias', 'equipo', 'zonas', 'aviso'];
 
 interface Draft {
   name: string;
@@ -18,6 +18,7 @@ interface Draft {
   height: string;
   goal: Goal;
   practices: Practice[];
+  homeEquipment: Equipment[];
   careZones: Zone[];
 }
 
@@ -31,9 +32,10 @@ function toDraft(profile?: Profile): Draft {
         height: String(profile.heightCm),
         goal: profile.goal,
         practices: profile.practices,
+        homeEquipment: profile.homeEquipment,
         careZones: profile.careZones,
       }
-    : { name: '', sex: '', birthDate: '', weight: '', height: '', goal: 'salud', practices: [], careZones: [] };
+    : { name: '', sex: '', birthDate: '', weight: '', height: '', goal: 'salud', practices: [], homeEquipment: [], careZones: [] };
 }
 
 function toggle<T>(values: T[], value: T): T[] {
@@ -45,30 +47,33 @@ export function Onboarding({ initial, onDone, onCancel }: { initial?: Profile; o
   const [step, setStep] = useState<Step>('datos');
   const [draft, setDraft] = useState(() => toDraft(initial));
   const set = (change: Partial<Draft>) => setDraft((current) => ({ ...current, ...change }));
-  const index = STEPS.indexOf(step);
+  const trainsAtHome = draft.practices.some((practice) => practice.place === 'casa');
+  const steps = trainsAtHome ? STEPS : STEPS.filter((current) => current !== 'equipo');
+  const index = steps.indexOf(step);
 
   const weight = Number(draft.weight.replace(',', '.'));
   const height = Number(draft.height);
   const canContinue: Record<Step, boolean> = {
     datos: draft.name.trim() !== '' && draft.sex !== '' && draft.birthDate !== '' && weight >= 30 && weight <= 300 && height >= 100 && height <= 250,
     objetivo: true,
-    deportes: draft.practices.length > 0,
+    lugares: draft.practices.length > 0,
     dias: draft.practices.every((practice) => practice.days.length > 0),
+    equipo: true,
     zonas: true,
     aviso: true,
   };
 
-  const toggleDiscipline = (discipline: Discipline) =>
+  const togglePlace = (place: Place) =>
     set({
-      practices: draft.practices.some((practice) => practice.discipline === discipline)
-        ? draft.practices.filter((practice) => practice.discipline !== discipline)
-        : [...draft.practices, { discipline, days: [] }],
+      practices: draft.practices.some((practice) => practice.place === place)
+        ? draft.practices.filter((practice) => practice.place !== place)
+        : [...draft.practices, { place, days: [] }],
     });
 
-  const toggleDay = (discipline: Discipline, day: Weekday) =>
+  const toggleDay = (place: Place, day: Weekday) =>
     set({
       practices: draft.practices.map((practice) =>
-        practice.discipline === discipline ? { ...practice, days: toggle(practice.days, day).sort((a, b) => a - b) } : practice,
+        practice.place === place ? { ...practice, days: toggle(practice.days, day).sort((a, b) => a - b) } : practice,
       ),
     });
 
@@ -81,21 +86,22 @@ export function Onboarding({ initial, onDone, onCancel }: { initial?: Profile; o
       heightCm: height,
       goal: draft.goal,
       practices: draft.practices,
+      homeEquipment: trainsAtHome ? draft.homeEquipment : [],
       careZones: draft.careZones,
       acceptedHealthNoticeAt: initial?.acceptedHealthNoticeAt ?? Date.now(),
     });
 
-  const next = () => (step === 'aviso' ? finish() : setStep(STEPS[index + 1]));
-  const back = () => (index === 0 ? onCancel?.() : setStep(STEPS[index - 1]));
+  const next = () => (step === 'aviso' ? finish() : setStep(steps[index + 1]));
+  const back = () => (index === 0 ? onCancel?.() : setStep(steps[index - 1]));
 
   return (
     <div className="screen">
       <div className="stack">
         <p className="eyebrow">
-          Paso {index + 1} de {STEPS.length}
+          Paso {index + 1} de {steps.length}
         </p>
         <div className="steps" aria-hidden="true">
-          {STEPS.map((current, position) => (
+          {steps.map((current, position) => (
             <i key={current} className={position <= index ? 'is-on' : undefined} />
           ))}
         </div>
@@ -157,16 +163,16 @@ export function Onboarding({ initial, onDone, onCancel }: { initial?: Profile; o
         </>
       )}
 
-      {step === 'deportes' && (
+      {step === 'lugares' && (
         <>
-          <h1 className="title">¿Qué deportes haces?</h1>
-          <p className="muted">Elige uno o varios.</p>
+          <h1 className="title">¿Dónde entrenas?</h1>
+          <p className="muted">Elige uno o los dos.</p>
           <div className="option-list">
-            {DISCIPLINES.map((discipline) => {
-              const on = draft.practices.some((practice) => practice.discipline === discipline);
+            {PLACES.map((place) => {
+              const on = draft.practices.some((practice) => practice.place === place);
               return (
-                <button key={discipline} type="button" className={on ? 'option is-on' : 'option'} aria-pressed={on} onClick={() => toggleDiscipline(discipline)}>
-                  <strong>{DISCIPLINE_LABELS[discipline]}</strong>
+                <button key={place} type="button" className={on ? 'option is-on' : 'option'} aria-pressed={on} onClick={() => togglePlace(place)}>
+                  <strong>{PLACE_LABELS[place]}</strong>
                 </button>
               );
             })}
@@ -179,8 +185,8 @@ export function Onboarding({ initial, onDone, onCancel }: { initial?: Profile; o
           <h1 className="title">¿Qué días?</h1>
           <p className="muted">Con esto armo tu semana y te recuerdo cuando te toca.</p>
           {draft.practices.map((practice) => (
-            <div key={practice.discipline} className="card">
-              <strong>{DISCIPLINE_LABELS[practice.discipline]}</strong>
+            <div key={practice.place} className="card">
+              <strong>{PLACE_LABELS[practice.place]}</strong>
               <div className="chips">
                 {WEEKDAYS.map((day) => (
                   <button
@@ -188,7 +194,7 @@ export function Onboarding({ initial, onDone, onCancel }: { initial?: Profile; o
                     type="button"
                     className={practice.days.includes(day) ? 'chip is-on' : 'chip'}
                     aria-pressed={practice.days.includes(day)}
-                    onClick={() => toggleDay(practice.discipline, day)}
+                    onClick={() => toggleDay(practice.place, day)}
                   >
                     {WEEKDAY_SHORT[day]}
                   </button>
@@ -196,6 +202,26 @@ export function Onboarding({ initial, onDone, onCancel }: { initial?: Profile; o
               </div>
             </div>
           ))}
+        </>
+      )}
+
+      {step === 'equipo' && (
+        <>
+          <h1 className="title">¿Qué equipo tienes en casa?</h1>
+          <p className="muted">Marca lo que tienes. Sin nada marcado, entrenas solo con tu peso corporal.</p>
+          <div className="chips">
+            {HOME_EQUIPMENT.map((item) => (
+              <button
+                key={item}
+                type="button"
+                className={draft.homeEquipment.includes(item) ? 'chip is-on' : 'chip'}
+                aria-pressed={draft.homeEquipment.includes(item)}
+                onClick={() => set({ homeEquipment: toggle(draft.homeEquipment, item) })}
+              >
+                {EQUIPMENT_LABELS[item]}
+              </button>
+            ))}
+          </div>
         </>
       )}
 

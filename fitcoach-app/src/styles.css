@@ -19,6 +19,11 @@ select {
   padding: calc(var(--space-6) + env(safe-area-inset-top)) var(--space-4) calc(96px + env(safe-area-inset-bottom));
 }
 
+/* Sin barra inferior en la carga: el mismo margen arriba y abajo deja el logo al centro. */
+.screen.loading {
+  padding-bottom: calc(var(--space-6) + env(safe-area-inset-top));
+}
+
 .eyebrow {
   margin: 0;
   color: var(--muted);
@@ -67,6 +72,23 @@ select {
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
+}
+
+/* Ejercicios del día: nombre y, debajo, series, repeticiones y descanso. */
+.routine {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.routine li {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--space-3) 0;
+  border-top: 1px solid var(--line);
 }
 
 .button {
@@ -314,6 +336,7 @@ select {
 .accent {
   color: var(--accent);
 }
+
 
 .with-icon {
   display: inline-flex;

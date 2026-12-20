@@ -1,7 +1,7 @@
 import { Icon } from '@fitcore/brand/Icons';
 import { useState } from 'react';
-import { activityKcal, DISCIPLINE_LABELS, DISCIPLINES, INTENSITIES, INTENSITY_LABELS } from '../domain/disciplines';
-import type { Activity, Discipline, Intensity } from '../domain/types';
+import { activityKcal, INTENSITIES, INTENSITY_LABELS, PLACE_LABELS, PLACES } from '../domain/places';
+import type { Activity, Intensity, Place } from '../domain/types';
 import { Sheet } from './Sheet';
 
 const MINUTES_STEP = 5;
@@ -9,31 +9,28 @@ const MIN_MINUTES = 5;
 const DEFAULT_MINUTES = 45;
 
 interface ActivitySheetProps {
-  /** Deporte propuesto: el que le toca hoy, si hay. */
-  suggested?: Discipline;
+  /** Lugar propuesto: el que le toca hoy, si hay. */
+  suggested?: Place;
   day: string;
   weightKg: number;
   onSave: (activity: Activity) => void;
   onClose: () => void;
 }
 
-/** Registrar una actividad hecha (en una clase o por su cuenta): cuenta en la semana y en las calorías. */
+/** Registrar un entrenamiento hecho: cuenta en la semana y en las calorías. */
 export function ActivitySheet({ suggested, day, weightKg, onSave, onClose }: ActivitySheetProps) {
-  const [discipline, setDiscipline] = useState<Discipline>(suggested ?? 'gimnasio');
+  const [place, setPlace] = useState<Place>(suggested ?? 'gimnasio');
   const [minutes, setMinutes] = useState(DEFAULT_MINUTES);
   const [intensity, setIntensity] = useState<Intensity>('moderada');
-  const [distance, setDistance] = useState('');
-  const kcal = activityKcal(discipline, intensity, minutes, weightKg);
-  const distanceKm = Number(distance.replace(',', '.'));
+  const kcal = activityKcal(place, intensity, minutes, weightKg);
 
   const save = () =>
     onSave({
       id: crypto.randomUUID(),
-      discipline,
+      place,
       day,
       minutes,
       intensity,
-      distanceKm: discipline === 'ciclismo' && distanceKm > 0 ? distanceKm : undefined,
       kcal,
       createdAt: Date.now(),
     });
@@ -41,11 +38,11 @@ export function ActivitySheet({ suggested, day, weightKg, onSave, onClose }: Act
   return (
     <Sheet title="Registrar actividad" onClose={onClose}>
       <div className="field">
-        <span>Deporte</span>
+        <span>Lugar</span>
         <div className="chips">
-          {DISCIPLINES.map((value) => (
-            <button key={value} type="button" className={discipline === value ? 'chip is-on' : 'chip'} onClick={() => setDiscipline(value)}>
-              {DISCIPLINE_LABELS[value]}
+          {PLACES.map((value) => (
+            <button key={value} type="button" className={place === value ? 'chip is-on' : 'chip'} onClick={() => setPlace(value)}>
+              {PLACE_LABELS[value]}
             </button>
           ))}
         </div>
@@ -72,14 +69,8 @@ export function ActivitySheet({ suggested, day, weightKg, onSave, onClose }: Act
           ))}
         </div>
       </div>
-      {discipline === 'ciclismo' && (
-        <label className="field">
-          <span>Distancia en km (si fue al aire libre)</span>
-          <input inputMode="decimal" value={distance} onChange={(event) => setDistance(event.target.value)} />
-        </label>
-      )}
       <p className="notice">
-        Gastaste unas <strong>{kcal} kcal</strong>. Es una estimación según el deporte, la intensidad, la duración y tu peso.
+        Gastaste unas <strong>{kcal} kcal</strong>. Es una estimación según el lugar, la intensidad, la duración y tu peso.
       </p>
       <button type="button" className="button block" onClick={save}>
         <Icon name="check" />

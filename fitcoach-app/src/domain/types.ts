@@ -1,17 +1,18 @@
-import type { Zone } from '@fitcore/shared/catalog';
+import type { Equipment, Zone } from '@fitcore/shared/catalog';
 import type { Goal, Weekday } from '@fitcore/shared/plan';
 
-export type { Goal, Weekday, Zone };
+export type { Equipment, Goal, Weekday, Zone };
 
-export type Discipline = 'gimnasio' | 'pilates' | 'crossfit' | 'ciclismo' | 'aerobox' | 'baile';
+/** Dónde entrena: FitCoach cubre solo entrenamiento de gimnasio, en el gimnasio o en casa. */
+export type Place = 'gimnasio' | 'casa';
 
 export type Sex = 'hombre' | 'mujer';
 
 export type Intensity = 'suave' | 'moderada' | 'intensa';
 
-/** Un deporte que el usuario hace y los días de la semana en que le toca. */
+/** Un lugar donde el usuario entrena y los días de la semana en que le toca. */
 export interface Practice {
-  discipline: Discipline;
+  place: Place;
   days: Weekday[];
 }
 
@@ -25,6 +26,8 @@ export interface Profile {
   heightCm: number;
   goal: Goal;
   practices: Practice[];
+  /** Lo que tiene en casa; vacío si no entrena en casa o solo usa su peso corporal. */
+  homeEquipment: Equipment[];
   careZones: Zone[];
   /** Momento en que aceptó el aviso de salud. */
   acceptedHealthNoticeAt: number;
@@ -33,13 +36,11 @@ export interface Profile {
 /** Actividad hecha en un día: una sesión guiada terminada o registrada a mano. */
 export interface Activity {
   id: string;
-  discipline: Discipline;
+  place: Place;
   /** «AAAA-MM-DD», en hora de Chile. */
   day: string;
   minutes: number;
   intensity: Intensity;
-  /** Solo en ciclismo al aire libre. */
-  distanceKm?: number;
   /** Estimadas al registrarla, con el peso de ese momento. */
   kcal: number;
   createdAt: number;

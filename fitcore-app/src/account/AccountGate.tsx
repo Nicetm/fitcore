@@ -1,7 +1,7 @@
 import { App } from '@capacitor/app';
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 import { ChangePasswordScreen } from '../ui/ChangePasswordScreen';
-import { LoadingScreen } from '../ui/Logo';
+import { LoadingScreen } from '@fitcore/brand/LoadingScreen';
 import { LoginScreen } from '../ui/LoginScreen';
 import { MembershipBlockedScreen, RenewalNoticeSheet } from '../ui/MembershipScreens';
 import { RenewSheet } from '../ui/RenewSheet';
@@ -79,7 +79,7 @@ export function AccountGate({ children }: { children: ReactNode }) {
 
   const openRenewal = useCallback(() => setRenewing(true), []);
 
-  if (state.kind === 'loading') return <LoadingScreen />;
+  if (state.kind === 'loading') return <LoadingScreen name="FitCore" />;
   if (state.kind === 'signed-out') return <LoginScreen initialError={state.error} onSignedIn={() => void refresh()} />;
 
   const { account } = state;

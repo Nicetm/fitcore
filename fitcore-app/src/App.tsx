@@ -24,7 +24,7 @@ import {
 import { BottomNav, type Tab } from './ui/BottomNav';
 import { DayCheckSheet } from './ui/DayCheckSheet';
 import { HomeScreen, NoPlanScreen } from './ui/HomeScreen';
-import { LoadingScreen } from './ui/Logo';
+import { LoadingScreen } from '@fitcore/brand/LoadingScreen';
 import { PlanNewsSheet } from './ui/PlanNewsSheet';
 import { ProfileScreen } from './ui/ProfileScreen';
 import { SummaryScreen } from './ui/SummaryScreen';
@@ -201,7 +201,7 @@ export function App() {
   };
 
   const renderScreen = () => {
-    if (!loaded) return <LoadingScreen />;
+    if (!loaded) return <LoadingScreen name="FitCore" />;
 
     if (session?.finishedAt !== undefined) {
       return (

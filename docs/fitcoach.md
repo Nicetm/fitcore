@@ -11,7 +11,8 @@ arma lo que toca cada día, recuerda moverse, mide el avance cada cierto tiempo 
 
 El usuario:
 
-1. **Elige qué deportes hace**: gimnasio, pilates, crossfit, ciclismo, aerobox, baile entretenido.
+1. **Elige dónde entrena**: en el gimnasio, en casa o en ambos. Por ahora FitCoach cubre solo entrenamiento de gimnasio
+   (pilates, crossfit, ciclismo, aerobox y baile quedan fuera hasta nuevo aviso).
 2. **Se mide cada cierto tiempo** y ve sus resultados.
 3. **Registra su actividad** de cada disciplina.
 4. **Lleva su salud**: calorías que consume y que gasta, su dieta semanal y el agua que toma.
