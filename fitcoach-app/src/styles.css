@@ -15,7 +15,7 @@
   text-align: center;
 }
 
-/* ---------- Pestañas: desplazamiento propio, estirar en los bordes y recargar ---------- */
+/* ---------- Pestañas: desplazamiento propio y recargar ---------- */
 
 /* La página no se desplaza ni se estira: lo hace el contenedor de las pestañas, y la barra de abajo queda fija. */
 html,
@@ -30,7 +30,6 @@ body {
   overscroll-behavior: none;
 }
 
-.pull-content.is-settling,
 .pull-indicator.is-settling {
   transition:
     transform 0.25s ease,
