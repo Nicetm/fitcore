@@ -15,6 +15,53 @@
   text-align: center;
 }
 
+/* ---------- Pestañas: desplazamiento propio, estirar en los bordes y recargar ---------- */
+
+/* La página no se desplaza ni se estira: lo hace el contenedor de las pestañas, y la barra de abajo queda fija. */
+html,
+body {
+  overscroll-behavior: none;
+}
+
+.pull-scroller {
+  position: fixed;
+  inset: 0;
+  overflow-y: auto;
+  overscroll-behavior: none;
+}
+
+.pull-content.is-settling {
+  transition: transform 0.25s ease;
+}
+
+/* Círculo de carga: baja con el dedo desde arriba y gira mientras recarga. */
+.pull-indicator {
+  position: absolute;
+  top: calc(env(safe-area-inset-top) + var(--space-3));
+  left: 50%;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  margin-left: -20px;
+  border-radius: 50%;
+  background: var(--surface-3);
+  color: var(--accent);
+  pointer-events: none;
+}
+
+.pull-indicator.is-refreshing .icon {
+  animation: pull-spin 0.8s linear infinite;
+}
+
+@keyframes pull-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
 /* ---------- Entrada (cuenta) ---------- */
 
 .auth {

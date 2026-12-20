@@ -18,6 +18,7 @@ import { useCloudAccount } from './useCloudAccount';
 import { NoRoutinesScreen } from './ui/NoRoutinesScreen';
 import { Onboarding, type ProfileSection } from './ui/Onboarding';
 import { ProfileScreen } from './ui/ProfileScreen';
+import { PullToRefresh } from './ui/PullToRefresh';
 import { StatsScreen } from './ui/StatsScreen';
 import { WaterCheckSheet } from './ui/WaterCheckSheet';
 
@@ -39,6 +40,8 @@ export function App() {
   const [openedReminder, setOpenedReminder] = useState<OpenedReminder>();
   const [askingWater, setAskingWater] = useState(false);
   const [checks, setChecks] = useState<BodyCheck[]>(storage.loadChecks);
+  /** Sube con cada recarga manual para volver a programar los avisos aunque no haya cambiado nada. */
+  const [refreshCount, setRefreshCount] = useState(0);
   const setup = useMemo(() => (profile ? buildSetup(profile) : undefined), [profile]);
   const training = useTraining(setup);
   const today = todayInChile(new Date(training.now));
@@ -61,7 +64,7 @@ export function App() {
       () => setReminderError(undefined),
       () => setReminderError('No se pudieron programar los recordatorios en el teléfono.'),
     );
-  }, [loaded, profile, setup, history, water, checks, reminderSettings, today]);
+  }, [loaded, profile, setup, history, water, checks, reminderSettings, today, refreshCount]);
 
   const changeReminderSettings = (next: ReminderSettings) => {
     storage.saveReminders(next);
@@ -82,6 +85,12 @@ export function App() {
       setChecks(data.checks);
     },
   });
+
+  /** Arrastrar hacia abajo desde arriba: trae lo de la cuenta y vuelve a programar los avisos. */
+  const refresh = async () => {
+    await account.refresh();
+    setRefreshCount((count) => count + 1);
+  };
 
   const changeChecks = (next: BodyCheck[]) => {
     storage.saveChecks(next);
@@ -164,6 +173,7 @@ export function App() {
 
     return (
       <>
+        <PullToRefresh key={tab} onRefresh={refresh}>
         {tab === 'profile' ? (
           <ProfileScreen
             profile={profile}
@@ -186,6 +196,7 @@ export function App() {
         ) : (
           <NoRoutinesScreen onEdit={() => setEditing('plan')} />
         )}
+        </PullToRefresh>
         <BottomNav tab={tab} tabs={TABS} onChange={setTab} />
         {askingWater && (
           <WaterCheckSheet

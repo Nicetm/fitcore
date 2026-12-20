@@ -141,6 +141,11 @@ export function useCloudAccount({ training, local, applyLocal }: CloudAccountInp
     forget();
   };
 
+  /** Vuelve a juntar lo de la cuenta: trae lo hecho en otro teléfono. Sin cuenta no hay nada que traer. */
+  const refresh = async () => {
+    if (user) await sync(user).catch(fail);
+  };
+
   /** Borra lo respaldado y la cuenta. */
   const deleteAccount = async () => {
     if (!user) return;
@@ -148,7 +153,7 @@ export function useCloudAccount({ training, local, applyLocal }: CloudAccountInp
     forget();
   };
 
-  return { required: cloudAvailable, checked, user, status, enter, signOut, deleteAccount };
+  return { required: cloudAvailable, checked, user, status, enter, signOut, deleteAccount, refresh };
 }
 
 export type CloudAccount = ReturnType<typeof useCloudAccount>;
