@@ -3,6 +3,7 @@ import { todayInChile } from '@fitcore/shared/membership';
 import { isSameDay } from '@fitcore/training/domain/history';
 import type { Session, TrainingSetup } from '@fitcore/training/domain/types';
 import { routinesPlannedOn } from '@fitcore/training/domain/schedule';
+import { nextCheckAt, type BodyCheck } from './bodyChecks';
 import { GLASS_ML, waterGoalMl } from './health';
 import type { Profile, WaterLog } from './types';
 
@@ -28,6 +29,11 @@ const MS_PER_MINUTE = 60_000;
 
 /** Los avisos se programan para esta cantidad de días y se vuelven a programar cada vez que se abre la app. */
 const DAYS_AHEAD = 7;
+const DAY_MS = 86_400_000;
+/** Hora del aviso del control de peso y medidas; va con los de entrenamiento. */
+const CHECK_HOUR = 9;
+/** Fuera del rango de los avisos diarios (día × 100 + casilla). */
+const CHECK_REMINDER_ID = 99_999;
 /** Id de cada aviso: día (0 = hoy) × 100 + casilla (0 = entrenamiento, 1… = agua), único y estable. */
 const ID_DAY_STEP = 100;
 
@@ -52,6 +58,7 @@ interface ReminderInput {
   setup: TrainingSetup;
   history: Session[];
   water: WaterLog;
+  checks: BodyCheck[];
   settings: ReminderSettings;
   now: number;
 }
@@ -89,7 +96,7 @@ function roundUpToMinutes(timestamp: number, minutes: number): number {
  * Avisos de los próximos días: la sesión del día (si no entrenó ya) y un aviso de agua por cada vaso que falta
  * para la meta, repartidos entre las 9:00 y las 21:00 (hoy, desde ahora). Solo los que todavía no pasan.
  */
-export function plannedReminders({ profile, setup, history, water, settings, now }: ReminderInput): Reminder[] {
+export function plannedReminders({ profile, setup, history, water, checks, settings, now }: ReminderInput): Reminder[] {
   const goal = waterGoalMl(profile);
   const start = new Date(now);
   const reminders: Reminder[] = [];
@@ -117,5 +124,19 @@ export function plannedReminders({ profile, setup, history, water, settings, now
     }
   }
 
+  if (settings.training) {
+    const at = checkReminderAt(nextCheckAt(checks, now), now);
+    if (at.getTime() < start.getTime() + DAYS_AHEAD * DAY_MS) {
+      reminders.push({ id: CHECK_REMINDER_ID, at, title: 'Hora de tu control', body: 'Anota tu peso y tus medidas para ver cuánto has avanzado.', opens: 'stats' });
+    }
+  }
+
   return reminders.filter((reminder) => reminder.at.getTime() > now);
+}
+
+/** El aviso del control sale a las 9:00 del día que toca; si ya está atrasado, a las 9:00 siguientes. */
+function checkReminderAt(due: number, now: number): Date {
+  const day = new Date(Math.max(due, now));
+  const at = new Date(day.getFullYear(), day.getMonth(), day.getDate(), CHECK_HOUR);
+  return at.getTime() > now ? at : new Date(at.getFullYear(), at.getMonth(), at.getDate() + 1, CHECK_HOUR);
 }

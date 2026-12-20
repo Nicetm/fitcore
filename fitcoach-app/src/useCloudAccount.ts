@@ -11,6 +11,7 @@ import {
   type CloudData,
   type CloudUser,
 } from './cloud';
+import { mergeChecks, type BodyCheck } from './domain/bodyChecks';
 import type { ReminderSettings } from './domain/reminders';
 import type { Profile, WaterLog } from './domain/types';
 
@@ -19,6 +20,7 @@ export interface LocalData {
   profile: Profile | null;
   water: WaterLog;
   reminders: ReminderSettings;
+  checks: BodyCheck[];
 }
 
 interface CloudAccountInput {
@@ -65,7 +67,10 @@ export function useCloudAccount({ training, local, applyLocal }: CloudAccountInp
       unit: fromCloud ? cloud.data?.unit : undefined,
     });
     const water = mergeWater(local.water, cloud.data?.water ?? {});
-    applyLocal(fromCloud && cloud.data ? { profile: cloud.data.profile, water, reminders: cloud.data.reminders } : { ...local, water });
+    const checks = mergeChecks(local.checks, cloud.data?.checks ?? []);
+    applyLocal(
+      fromCloud && cloud.data ? { profile: cloud.data.profile, water, reminders: cloud.data.reminders, checks } : { ...local, water, checks },
+    );
     const inCloud = new Set(cloud.sessions.map((session) => session.id));
     await writeCloudSessions(signedIn.uid, history.filter((session) => !inCloud.has(session.id)));
     uploaded.current = new Set([...inCloud, ...history.map((session) => session.id)]);
@@ -92,10 +97,18 @@ export function useCloudAccount({ training, local, applyLocal }: CloudAccountInp
   /** Cada cambio de perfil, agua, recordatorios o preferencias se copia a la cuenta. */
   useEffect(() => {
     if (!user || !synced || !local.profile) return;
-    const data: CloudData = { profile: local.profile, water: local.water, reminders: local.reminders, preferences, unit, updatedAt: Date.now() };
+    const data: CloudData = {
+      profile: local.profile,
+      water: local.water,
+      reminders: local.reminders,
+      checks: local.checks,
+      preferences,
+      unit,
+      updatedAt: Date.now(),
+    };
     setStatus('syncing');
     writeCloudData(user.uid, data).then(() => setStatus('saved'), fail);
-  }, [user, synced, local.profile, local.water, local.reminders, preferences, unit]);
+  }, [user, synced, local.profile, local.water, local.reminders, local.checks, preferences, unit]);
 
   /** Cada sesión terminada se sube a la cuenta. */
   useEffect(() => {

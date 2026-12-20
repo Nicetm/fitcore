@@ -130,7 +130,7 @@ export function ProfileScreen(props: ProfileScreenProps) {
             <ToggleRow
               icon="calendar"
               title="Entrenamiento"
-              detail={`A las ${TRAINING_HOUR}:00 los días que te toca`}
+              detail={`A las ${TRAINING_HOUR}:00 los días que te toca, y el control cada 4 semanas`}
               on={reminders.training}
               onToggle={() => onRemindersChange({ ...reminders, training: !reminders.training })}
             />

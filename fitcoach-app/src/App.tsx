@@ -6,6 +6,7 @@ import { sessionOnScreen, SessionScreens, TrainingHome } from '@fitcore/training
 import { installBackButton, useBack } from '@fitcore/training/ui/useBack';
 import { useTraining } from '@fitcore/training/ui/useTraining';
 import { useEffect, useMemo, useState } from 'react';
+import { sortChecks, type BodyCheck } from './domain/bodyChecks';
 import { GLASS_ML, waterGoalMl } from './domain/health';
 import { buildSetup } from './domain/plan';
 import { DEFAULT_REMINDERS, plannedReminders, type ReminderSettings } from './domain/reminders';
@@ -36,6 +37,7 @@ export function App() {
   const [reminderError, setReminderError] = useState<string>();
   const [openedReminder, setOpenedReminder] = useState<OpenedReminder>();
   const [askingWater, setAskingWater] = useState(false);
+  const [checks, setChecks] = useState<BodyCheck[]>(storage.loadChecks);
   const setup = useMemo(() => (profile ? buildSetup(profile) : undefined), [profile]);
   const training = useTraining(setup);
   const today = todayInChile(new Date(training.now));
@@ -53,12 +55,12 @@ export function App() {
   const { loaded, history } = training;
   useEffect(() => {
     if (!loaded) return;
-    const reminders = profile && setup ? plannedReminders({ profile, setup, history, water, settings: reminderSettings, now: Date.now() }) : [];
+    const reminders = profile && setup ? plannedReminders({ profile, setup, history, water, checks, settings: reminderSettings, now: Date.now() }) : [];
     replaceReminders(reminders).then(
       () => setReminderError(undefined),
       () => setReminderError('No se pudieron programar los recordatorios en el teléfono.'),
     );
-  }, [loaded, profile, setup, history, water, reminderSettings, today]);
+  }, [loaded, profile, setup, history, water, checks, reminderSettings, today]);
 
   const changeReminderSettings = (next: ReminderSettings) => {
     storage.saveReminders(next);
@@ -67,21 +69,40 @@ export function App() {
 
   const account = useCloudAccount({
     training,
-    local: { profile, water, reminders: reminderSettings },
+    local: { profile, water, reminders: reminderSettings, checks },
     applyLocal: (data) => {
       if (data.profile) storage.saveProfile(data.profile);
       storage.saveWater(data.water);
       storage.saveReminders(data.reminders);
+      storage.saveChecks(data.checks);
       setProfile(data.profile);
       setWater(data.water);
       setReminderSettings(data.reminders);
+      setChecks(data.checks);
     },
   });
 
+  const changeChecks = (next: BodyCheck[]) => {
+    storage.saveChecks(next);
+    setChecks(next);
+  };
+
+  /** El peso del primer ingreso cuenta como el primer control: el siguiente toca en 4 semanas. */
   const saveProfile = (next: Profile) => {
     storage.saveProfile(next);
     setProfile(next);
     setEditing(false);
+    if (checks.length === 0) changeChecks([{ at: Date.now(), weightKg: next.weightKg }]);
+  };
+
+  /** Un control nuevo también actualiza el peso del perfil (meta de agua y calorías). */
+  const saveCheck = (check: BodyCheck) => {
+    changeChecks(sortChecks([...checks, check]));
+    if (profile && profile.weightKg !== check.weightKg) {
+      const next = { ...profile, weightKg: check.weightKg };
+      storage.saveProfile(next);
+      setProfile(next);
+    }
   };
 
   /** Suma un vaso hasta la meta del día: lo que tome de más no se registra. */
@@ -108,6 +129,7 @@ export function App() {
     storage.clear();
     setProfile(null);
     setWater({});
+    setChecks([]);
     setReminderSettings(DEFAULT_REMINDERS);
     setTab('home');
   };
@@ -155,7 +177,7 @@ export function App() {
             onDelete={account.user ? deleteAccount : clearPhone}
           />
         ) : tab === 'stats' ? (
-          <StatsScreen training={training} profile={profile} today={today} waterMl={water[today] ?? 0} />
+          <StatsScreen training={training} profile={profile} today={today} waterMl={water[today] ?? 0} checks={checks} onSaveCheck={saveCheck} />
         ) : setup && training.day ? (
           <TrainingHome training={training} setup={setup} showWeekStats={false} canChooseRoutine showWeekDetail />
         ) : (
