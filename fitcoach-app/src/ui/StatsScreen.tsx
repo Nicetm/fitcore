@@ -8,11 +8,10 @@ interface StatsScreenProps {
   profile: Profile;
   today: string;
   waterMl: number;
-  onAddWater: (ml: number) => void;
 }
 
 /** Cómo va la semana de entrenamiento y la salud del día. */
-export function StatsScreen({ training, profile, today, waterMl, onAddWater }: StatsScreenProps) {
+export function StatsScreen({ training, profile, today, waterMl }: StatsScreenProps) {
   return (
     <div className="screen home">
       <h1 className="title">Estadísticas</h1>
@@ -20,7 +19,7 @@ export function StatsScreen({ training, profile, today, waterMl, onAddWater }: S
         <h2 className="section-title">Esta semana</h2>
         <WeekStats history={training.history} now={training.now} weeklyTarget={training.weeklyTarget ?? null} unit={training.unit} />
       </section>
-      <HealthToday profile={profile} today={today} now={training.now} history={training.history} waterMl={waterMl} onAddWater={onAddWater} />
+      <HealthToday profile={profile} today={today} now={training.now} history={training.history} waterMl={waterMl} />
     </div>
   );
 }

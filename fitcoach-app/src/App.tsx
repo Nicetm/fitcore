@@ -69,8 +69,10 @@ export function App() {
     setEditing(false);
   };
 
-  const addWater = (ml: number) => {
-    const next = { ...water, [today]: (water[today] ?? 0) + ml };
+  /** Suma un vaso hasta la meta del día: lo que tome de más no se registra. */
+  const addGlass = () => {
+    if (!profile) return;
+    const next = { ...water, [today]: Math.min(waterGoalMl(profile), (water[today] ?? 0) + GLASS_ML) };
     storage.saveWater(next);
     setWater(next);
   };
@@ -79,10 +81,10 @@ export function App() {
   useEffect(() => {
     if (!openedReminder) return;
     setTab(openedReminder.target);
-    if (openedReminder.water === 'drank') addWater(GLASS_ML);
+    if (openedReminder.water === 'drank') addGlass();
     if (openedReminder.water === 'unanswered') setAskingWater(true);
     setOpenedReminder(undefined);
-    // Solo reacciona al aviso tocado; `addWater` usa el agua de este momento.
+    // Solo reacciona al aviso tocado; `addGlass` usa el agua de este momento.
   }, [openedReminder]);
 
   /** Borra el perfil, el agua y los entrenamientos; la app vuelve a empezar desde cero. */
@@ -122,7 +124,7 @@ export function App() {
             onDeleteAll={deleteAll}
           />
         ) : tab === 'stats' ? (
-          <StatsScreen training={training} profile={profile} today={today} waterMl={water[today] ?? 0} onAddWater={addWater} />
+          <StatsScreen training={training} profile={profile} today={today} waterMl={water[today] ?? 0} />
         ) : setup && training.day ? (
           <TrainingHome training={training} setup={setup} showWeekStats={false} canChooseRoutine showWeekDetail />
         ) : (
@@ -131,10 +133,10 @@ export function App() {
         <BottomNav tab={tab} tabs={TABS} onChange={setTab} />
         {askingWater && (
           <WaterCheckSheet
-            waterMl={water[today] ?? 0}
+            waterMl={Math.min(water[today] ?? 0, waterGoalMl(profile))}
             goalMl={waterGoalMl(profile)}
             onDrank={() => {
-              addWater(GLASS_ML);
+              addGlass();
               setAskingWater(false);
             }}
             onClose={() => setAskingWater(false)}
