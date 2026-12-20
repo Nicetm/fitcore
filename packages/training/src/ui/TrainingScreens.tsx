@@ -72,10 +72,12 @@ interface TrainingHomeProps {
   showWeekStats?: boolean;
   /** El nombre de la rutina de hoy es un selector para hacer otra del plan. */
   canChooseRoutine?: boolean;
+  /** La semana marca los días con rutina y cada día abre lo que se hizo o toca ese día. */
+  showWeekDetail?: boolean;
 }
 
 /** Inicio con lo que toca hoy y la consulta del día antes de empezar; `null` mientras no se sepa qué toca. */
-export function TrainingHome({ training, setup, offline = false, showWeekStats, canChooseRoutine = false }: TrainingHomeProps) {
+export function TrainingHome({ training, setup, offline = false, showWeekStats, canChooseRoutine = false, showWeekDetail }: TrainingHomeProps) {
   const { day, preferences, session, changePreferences, startSession } = training;
   if (!day) return null;
   return (
@@ -103,6 +105,7 @@ export function TrainingHome({ training, setup, offline = false, showWeekStats, 
         onDismissPain={(zone) => changePreferences({ ...preferences, dismissedPainAlerts: [...preferences.dismissedPainAlerts, zone] })}
         showWeekStats={showWeekStats}
         onSelectRoutine={canChooseRoutine ? training.chooseRoutine : undefined}
+        showWeekDetail={showWeekDetail}
       />
       {training.checkingDay && (
         <DayCheckSheet

@@ -7,6 +7,7 @@ import { estimateMinutes, muscles, planFor, sessionLoads, type Plan, type Planne
 import { activeDuration, countSets, sessionVolumeKg } from '../domain/session';
 import type { PainReport, PlanPlace, PlanRoutine, Preferences, Session, TrainingSetup, WeightUnit, Zone } from '../domain/types';
 import { ActionButton } from './ActionButton';
+import { DayDetailSheet, routinesPlannedOn } from './DayDetailSheet';
 import { ExerciseInfoSheet } from './ExerciseInfoSheet';
 import { formatClock, formatLongDate, formatPrescription, formatVolume, greeting } from './format';
 import { Icon } from '@fitcore/brand/Icons';
@@ -41,6 +42,8 @@ interface HomeScreenProps {
   /** Molestia de hoy indicada desde la ficha de un ejercicio, antes de empezar. */
   onPain: (reports: PainReport[]) => void;
   onDismissPain: (zone: Zone) => void;
+  /** La semana marca los días con rutina asignada y cada día abre lo que se hizo o toca ese día (FitCoach). */
+  showWeekDetail?: boolean;
   /** Permite hacer hoy otra rutina del plan en lugar de la asignada (FitCoach); sin esto, el nombre no es un selector. */
   onSelectRoutine?: (routine: PlanRoutine) => void;
   /** Racha, días y volumen de la semana bajo lo de hoy; FitCoach los muestra en su pestaña de estadísticas. */
@@ -50,7 +53,7 @@ interface HomeScreenProps {
 const WEEKDAY_INITIALS = ['L', 'M', 'M', 'J', 'V', 'S', 'D'];
 
 export function HomeScreen(props: HomeScreenProps) {
-  const { plan, day, weeklyTarget, setup, preferences, history, activeSession, unit, now, offline, onDismissPain, showWeekStats = true } = props;
+  const { plan, day, weeklyTarget, setup, preferences, history, activeSession, unit, now, offline, onDismissPain, showWeekStats = true, showWeekDetail = false } = props;
   const humanCoach = useHumanCoach();
   const painZones = repeatedPainZones(history, [...setup.careZones, ...preferences.dismissedPainAlerts]);
   /** Con el día cumplido o de descanso en un lugar, igual puede entrenar en el otro (p. ej. el plan de casa). */
@@ -64,7 +67,7 @@ export function HomeScreen(props: HomeScreenProps) {
         <h1 className="title">{greeting(now)}</h1>
       </header>
 
-      <WeekStrip history={history} now={now} />
+      <WeekStrip history={history} now={now} setup={setup} unit={unit} detailed={showWeekDetail} />
 
       {offline && <p className="banner">Sin conexión: usas la última versión de tu plan que se descargó.</p>}
 
@@ -93,22 +96,52 @@ export function HomeScreen(props: HomeScreenProps) {
   );
 }
 
-function WeekStrip({ history, now }: { history: Session[]; now: number }) {
+interface WeekStripProps {
+  history: Session[];
+  now: number;
+  setup: TrainingSetup;
+  unit: WeightUnit;
+  /** Marca los días con rutina asignada y cada día abre lo que se hizo o toca ese día. */
+  detailed: boolean;
+}
+
+function WeekStrip({ history, now, setup, unit, detailed }: WeekStripProps) {
+  const [shownDay, setShownDay] = useState<Date>();
   return (
-    <div className="week">
-      {weekDays(now).map((day, index) => {
-        const trained = history.some((session) => isSameDay(day, session.startedAt));
-        const today = isSameDay(day, now);
-        const future = !today && day.getTime() > now;
-        const className = ['week-day', trained && 'is-done', today && 'is-today', future && 'is-future'].filter(Boolean).join(' ');
-        return (
-          <div key={day.getTime()} className={className}>
-            <span>{WEEKDAY_INITIALS[index]}</span>
-            <strong className="week-number">{day.getDate()}</strong>
-          </div>
-        );
-      })}
-    </div>
+    <>
+      <div className="week">
+        {weekDays(now).map((day, index) => {
+          const trained = history.some((session) => isSameDay(day, session.startedAt));
+          const today = isSameDay(day, now);
+          const future = !today && day.getTime() > now;
+          const planned = detailed && routinesPlannedOn(setup, day).length > 0;
+          const className = ['week-day', trained && 'is-done', today && 'is-today', future && 'is-future', planned && 'is-planned'].filter(Boolean).join(' ');
+          const content = (
+            <>
+              <span>{WEEKDAY_INITIALS[index]}</span>
+              <strong className="week-number">{day.getDate()}</strong>
+              {detailed && <i className="week-dot" aria-hidden="true" />}
+            </>
+          );
+          return detailed ? (
+            <button
+              key={day.getTime()}
+              type="button"
+              className={className}
+              aria-label={`${formatLongDate(day.getTime())}${planned ? ', día de entrenamiento' : ''}`}
+              onClick={() => setShownDay(day)}
+            >
+              {content}
+            </button>
+          ) : (
+            <div key={day.getTime()} className={className}>
+              {content}
+            </div>
+          );
+        })}
+      </div>
+      {shownDay && <DayDetailSheet day={shownDay} now={now} history={history} setup={setup} unit={unit} onClose={() => setShownDay(undefined)} />}
+    </>
   );
 }
 

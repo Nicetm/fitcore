@@ -538,6 +538,42 @@ span.stepper-input {
   color: var(--text);
 }
 
+/* Días con rutina asignada: un punto naranjo bajo el número; los que vienen no se atenúan. */
+.week-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+}
+
+.week-day.is-planned .week-dot {
+  background: var(--accent);
+}
+
+.week-day.is-planned.is-done .week-dot {
+  background: var(--on-accent);
+}
+
+.week-day.is-planned.is-future {
+  opacity: 1;
+}
+
+/* Lo hecho un día: cada sesión con sus ejercicios y las series que completó. */
+.day-session {
+  margin-top: var(--space-3);
+}
+
+.day-exercise {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--space-3) 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.day-exercise:last-child {
+  border-bottom: none;
+}
+
 .hero {
   display: flex;
   flex-direction: column;

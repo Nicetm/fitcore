@@ -86,7 +86,7 @@ export function App() {
         ) : tab === 'stats' ? (
           <StatsScreen training={training} profile={profile} today={today} waterMl={water[today] ?? 0} onAddWater={addWater} />
         ) : setup && training.day ? (
-          <TrainingHome training={training} setup={setup} showWeekStats={false} canChooseRoutine />
+          <TrainingHome training={training} setup={setup} showWeekStats={false} canChooseRoutine showWeekDetail />
         ) : (
           <NoRoutinesScreen onEdit={() => setEditing(true)} />
         )}
