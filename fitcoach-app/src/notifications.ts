@@ -1,6 +1,8 @@
 import { Capacitor } from '@capacitor/core';
 import { LocalNotifications } from '@capacitor/local-notifications';
-import type { Reminder } from './domain/reminders';
+import type { Reminder, ReminderTarget } from './domain/reminders';
+
+const TARGETS: ReminderTarget[] = ['home', 'stats'];
 
 /**
  * Reemplaza los avisos programados en el teléfono por `reminders` (vacío: los cancela todos). Salen en la barra
@@ -19,13 +21,27 @@ export async function replaceReminders(reminders: Reminder[]): Promise<void> {
   if (display !== 'granted') return;
 
   await LocalNotifications.schedule({
-    notifications: reminders.map(({ id, at, title, body }) => ({
+    notifications: reminders.map(({ id, at, title, body, opens }) => ({
       id,
       title,
       body,
       // Un recordatorio no necesita la hora exacta: sin alarma exacta Android no pide el permiso de alarmas.
       schedule: { at, allowWhileIdle: true },
       isExactNotification: false,
+      extra: { opens },
     })),
   });
+}
+
+/**
+ * Al tocar un aviso se abre la pestaña que corresponde. Android guarda el toque hasta que la app lo escucha,
+ * así que también funciona cuando el aviso abre la app cerrada. Devuelve la función que deja de escuchar.
+ */
+export function onReminderOpened(open: (target: ReminderTarget) => void): () => void {
+  if (!Capacitor.isNativePlatform()) return () => undefined;
+  const listener = LocalNotifications.addListener('localNotificationActionPerformed', ({ notification }) => {
+    const target = (notification.extra as { opens?: ReminderTarget } | undefined)?.opens;
+    if (target && TARGETS.includes(target)) open(target);
+  });
+  return () => void listener.then((handle) => handle.remove());
 }

@@ -24,11 +24,15 @@ const DAYS_AHEAD = 7;
 /** Id de cada aviso: día (0 = hoy) × 100 + casilla (0 = entrenamiento, 1… = agua), único y estable. */
 const ID_DAY_STEP = 100;
 
+/** Pestaña que abre el aviso al tocarlo: la sesión en Inicio y el agua en Estadísticas. */
+export type ReminderTarget = 'home' | 'stats';
+
 export interface Reminder {
   id: number;
   at: Date;
   title: string;
   body: string;
+  opens: ReminderTarget;
 }
 
 interface ReminderInput {
@@ -62,7 +66,7 @@ export function plannedReminders({ profile, setup, history, water, settings, now
     const trained = history.some((session) => isSameDay(day, session.startedAt));
     if (settings.training && planned.length > 0 && !trained) {
       const names = planned.map(({ routine, place }) => `${routine.name} en ${PLACE_LABELS[place].toLowerCase()}`).join(' y ');
-      reminders.push({ id: idBase, at: at(TRAINING_HOUR), title: 'Hoy es tu sesión', body: `Te toca ${names}. ¡Vamos!` });
+      reminders.push({ id: idBase, at: at(TRAINING_HOUR), title: 'Hoy es tu sesión', body: `Te toca ${names}. ¡Vamos!`, opens: 'home' });
     }
 
     const drunk = water[todayInChile(day)] ?? 0;
@@ -72,7 +76,7 @@ export function plannedReminders({ profile, setup, history, water, settings, now
           offset === 0
             ? `Llevas ${litres(drunk)} de ${litres(goal)} litros. Toma un vaso de agua.`
             : `Tu meta es ${litres(goal)} litros al día. Toma un vaso de agua.`;
-        reminders.push({ id: idBase + index + 1, at: at(hour), title: 'Hora de hidratarte', body });
+        reminders.push({ id: idBase + index + 1, at: at(hour), title: 'Hora de hidratarte', body, opens: 'stats' });
       });
     }
   }

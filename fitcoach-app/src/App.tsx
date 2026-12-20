@@ -9,7 +9,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { buildSetup } from './domain/plan';
 import { DEFAULT_REMINDERS, plannedReminders, type ReminderSettings } from './domain/reminders';
 import type { Profile, WaterLog } from './domain/types';
-import { replaceReminders } from './notifications';
+import { onReminderOpened, replaceReminders } from './notifications';
 import { storage } from './storage';
 import { NoRoutinesScreen } from './ui/NoRoutinesScreen';
 import { Onboarding } from './ui/Onboarding';
@@ -35,6 +35,7 @@ export function App() {
   const today = todayInChile(new Date(training.now));
 
   useEffect(installBackButton, []);
+  useEffect(() => onReminderOpened(setTab), []);
   useBack(() => setTab('home'), tab !== 'home' && !training.inWorkout && !editing);
 
   useEffect(() => {
