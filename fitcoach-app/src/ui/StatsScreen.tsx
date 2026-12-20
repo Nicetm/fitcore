@@ -1,6 +1,8 @@
 import type { Training } from '@fitcore/training/ui/useTraining';
 import { WeekStats } from '@fitcore/training/ui/WeekStats';
 import type { Profile } from '../domain/types';
+import { exerciseProgress } from '@fitcore/training/domain/progress';
+import { ExerciseProgressList } from './ExerciseProgressList';
 import { HealthToday } from './HealthToday';
 
 interface StatsScreenProps {
@@ -20,6 +22,10 @@ export function StatsScreen({ training, profile, today, waterMl }: StatsScreenPr
         <WeekStats history={training.history} now={training.now} weeklyTarget={training.weeklyTarget ?? null} unit={training.unit} />
       </section>
       <HealthToday profile={profile} today={today} now={training.now} history={training.history} waterMl={waterMl} />
+      <section className="exercise-section">
+        <h2 className="section-title">Tu progreso</h2>
+        <ExerciseProgressList progress={exerciseProgress(training.history)} unit={training.unit} />
+      </section>
     </div>
   );
 }
