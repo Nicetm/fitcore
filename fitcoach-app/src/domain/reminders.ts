@@ -3,7 +3,7 @@ import { todayInChile } from '@fitcore/shared/membership';
 import { isSameDay } from '@fitcore/training/domain/history';
 import type { Session, TrainingSetup } from '@fitcore/training/domain/types';
 import { routinesPlannedOn } from '@fitcore/training/domain/schedule';
-import { waterGoalMl } from './health';
+import { GLASS_ML, waterGoalMl } from './health';
 import type { Profile, WaterLog } from './types';
 
 /** Qué recordatorios quiere el usuario; se eligen en Perfil. */
@@ -16,8 +16,15 @@ export const DEFAULT_REMINDERS: ReminderSettings = { training: true, water: true
 
 /** Hora del aviso «Hoy es tu sesión» los días con rutina. */
 export const TRAINING_HOUR = 8;
-/** Horas de los avisos de agua, cada 2 horas durante el día. */
-export const WATER_HOURS = [10, 12, 14, 16, 18, 20];
+/** Los avisos de agua se reparten entre estas horas: uno por cada vaso que falta para la meta. */
+export const WATER_START_HOUR = 9;
+export const WATER_END_HOUR = 21;
+/** Entre dos avisos de agua pasan al menos estos minutos (Android no muestra seguidos los de una misma app). */
+const MIN_WATER_GAP_MINUTES = 15;
+/** Los avisos de hoy parten este rato después de abrir la app, no en el mismo momento. */
+const WATER_DELAY_MINUTES = 30;
+const ROUNDING_MINUTES = 5;
+const MS_PER_MINUTE = 60_000;
 
 /** Los avisos se programan para esta cantidad de días y se vuelven a programar cada vez que se abre la app. */
 const DAYS_AHEAD = 7;
@@ -53,9 +60,34 @@ function litres(ml: number): string {
   return (ml / 1000).toLocaleString('es-CL');
 }
 
+/** Vasos que faltan para la meta: uno por aviso. */
+export function glassesLeft(goalMl: number, drunkMl: number): number {
+  return Math.max(0, Math.ceil((goalMl - drunkMl) / GLASS_ML));
+}
+
 /**
- * Avisos de los próximos días: la sesión del día (si no entrenó ya) y tomar agua cada 2 horas mientras no
- * cumpla la meta. Solo los que todavía no pasan.
+ * Momentos de `count` avisos repartidos parejo entre `from` y `to` (el primero en `from`, el último en `to`),
+ * redondeados a 5 minutos. Si no caben con el espacio mínimo entre avisos, se programan los que caben.
+ */
+function spread(count: number, from: number, to: number): Date[] {
+  const spanMinutes = (to - from) / MS_PER_MINUTE;
+  if (count === 0 || spanMinutes < 0) return [];
+  const fitting = Math.min(count, Math.floor(spanMinutes / MIN_WATER_GAP_MINUTES) + 1);
+  const step = fitting > 1 ? spanMinutes / (fitting - 1) : 0;
+  return Array.from({ length: fitting }, (_, index) => {
+    const minutes = Math.round((index * step) / ROUNDING_MINUTES) * ROUNDING_MINUTES;
+    return new Date(from + minutes * MS_PER_MINUTE);
+  });
+}
+
+function roundUpToMinutes(timestamp: number, minutes: number): number {
+  const step = minutes * MS_PER_MINUTE;
+  return Math.ceil(timestamp / step) * step;
+}
+
+/**
+ * Avisos de los próximos días: la sesión del día (si no entrenó ya) y un aviso de agua por cada vaso que falta
+ * para la meta, repartidos entre las 9:00 y las 21:00 (hoy, desde ahora). Solo los que todavía no pasan.
  */
 export function plannedReminders({ profile, setup, history, water, settings, now }: ReminderInput): Reminder[] {
   const goal = waterGoalMl(profile);
@@ -74,11 +106,13 @@ export function plannedReminders({ profile, setup, history, water, settings, now
       reminders.push({ id: idBase, at: at(TRAINING_HOUR), title: 'Hoy es tu sesión', body: `Te toca ${names}. ¡Vamos!`, opens: 'home' });
     }
 
-    const drunk = water[todayInChile(day)] ?? 0;
-    if (settings.water && drunk < goal) {
-      WATER_HOURS.forEach((hour, index) => {
-        const body = offset === 0 ? `Llevas ${litres(drunk)} de ${litres(goal)} litros.` : `Tu meta es ${litres(goal)} litros al día.`;
-        reminders.push({ id: idBase + index + 1, at: at(hour), title: WATER_QUESTION, body, opens: 'stats', asksWater: true });
+    const drunk = Math.min(goal, water[todayInChile(day)] ?? 0);
+    if (settings.water) {
+      const dayStart = at(WATER_START_HOUR).getTime();
+      const from = offset === 0 ? Math.max(dayStart, roundUpToMinutes(now + WATER_DELAY_MINUTES * MS_PER_MINUTE, ROUNDING_MINUTES)) : dayStart;
+      const body = offset === 0 ? `Llevas ${litres(drunk)} de ${litres(goal)} litros.` : `Tu meta es ${litres(goal)} litros al día.`;
+      spread(glassesLeft(goal, drunk), from, at(WATER_END_HOUR).getTime()).forEach((moment, index) => {
+        reminders.push({ id: idBase + index + 1, at: moment, title: WATER_QUESTION, body, opens: 'stats', asksWater: true });
       });
     }
   }

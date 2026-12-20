@@ -8,7 +8,7 @@ import { Sheet } from '@fitcore/training/ui/Sheet';
 import { UnitToggle } from '@fitcore/training/ui/UnitToggle';
 import { useState, type ReactNode } from 'react';
 import { ageOn, restingKcal, waterGoalMl } from '../domain/health';
-import { TRAINING_HOUR, WATER_HOURS, type ReminderSettings } from '../domain/reminders';
+import { glassesLeft, TRAINING_HOUR, WATER_END_HOUR, WATER_START_HOUR, type ReminderSettings } from '../domain/reminders';
 import type { Profile } from '../domain/types';
 
 interface ProfileScreenProps {
@@ -114,7 +114,7 @@ export function ProfileScreen(props: ProfileScreenProps) {
             <ToggleRow
               icon="drop"
               title="Agua"
-              detail={`Cada 2 horas, de ${WATER_HOURS[0]}:00 a ${WATER_HOURS[WATER_HOURS.length - 1]}:00, hasta cumplir tu meta`}
+              detail={`${glassesLeft(waterGoalMl(profile), 0)} avisos al día, uno por vaso, de ${WATER_START_HOUR}:00 a ${WATER_END_HOUR}:00`}
               on={reminders.water}
               onToggle={() => onRemindersChange({ ...reminders, water: !reminders.water })}
             />

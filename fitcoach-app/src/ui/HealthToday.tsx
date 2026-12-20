@@ -5,6 +5,7 @@ import type { Session } from '@fitcore/training/domain/types';
 import { Stat } from '@fitcore/training/ui/Stat';
 import { sessionKcal } from '../domain/calories';
 import { GLASS_ML, restingKcal, waterGoalMl } from '../domain/health';
+import { glassesLeft } from '../domain/reminders';
 import type { Profile } from '../domain/types';
 
 interface HealthTodayProps {
@@ -54,7 +55,7 @@ export function HealthToday({ profile, today, now, history, waterMl }: HealthTod
           <p className="muted small">¡Cumpliste tu meta de agua de hoy!</p>
         ) : (
           <p className="muted small">
-            Te faltan {Math.ceil((waterGoal - drunk) / GLASS_ML)} vasos de {GLASS_ML} ml. Te aviso cada 2 horas para que los vayas sumando.
+            Te faltan {glassesLeft(waterGoal, drunk)} vasos de {GLASS_ML} ml. Te aviso uno a uno a lo largo del día.
           </p>
         )}
       </div>
