@@ -5,6 +5,8 @@ import { ActionButton } from '@fitcore/training/ui/ActionButton';
 import { useBack } from '@fitcore/training/ui/useBack';
 import { useState, type ReactNode } from 'react';
 import type { Equipment, Goal, Place, Practice, Profile, Sex, Weekday, Zone } from '../domain/types';
+import type { CloudBackup } from '../useCloudBackup';
+import { BackupCard } from './BackupCard';
 
 const GOALS = Object.keys(GOAL_LABELS) as Goal[];
 const PLACES: Place[] = ['gimnasio', 'casa'];
@@ -49,7 +51,15 @@ function toggle<T>(values: T[], value: T): T[] {
 }
 
 /** Lo que pregunta el primer ingreso para que la app arme el plan; desde Perfil se vuelve a recorrer con lo guardado. */
-export function Onboarding({ initial, onDone, onCancel }: { initial?: Profile; onDone: (profile: Profile) => void; onCancel?: () => void }) {
+interface OnboardingProps {
+  initial?: Profile;
+  onDone: (profile: Profile) => void;
+  onCancel?: () => void;
+  /** Primer ingreso: quien ya respaldó en Google puede traer sus datos en vez de responder todo. */
+  backup?: CloudBackup;
+}
+
+export function Onboarding({ initial, onDone, onCancel, backup }: OnboardingProps) {
   const [step, setStep] = useState<Step>('datos');
   const [draft, setDraft] = useState(() => toDraft(initial));
   const set = (change: Partial<Draft>) => setDraft((current) => ({ ...current, ...change }));
@@ -128,8 +138,14 @@ export function Onboarding({ initial, onDone, onCancel }: { initial?: Profile; o
             </div>
           )}
           <Heading title={initial ? 'Tus datos' : 'Hola, soy tu coach'}>
-            Con estos datos te armo el plan y calculo lo que gastas. Todo queda solo en este teléfono.
+            Con estos datos te armo el plan y calculo lo que gastas. Todo queda en este teléfono.
           </Heading>
+          {backup?.available && (
+            <div className="row-stack">
+              <span className="muted small">¿Ya usabas FitCoach y respaldaste en Google?</span>
+              <BackupCard backup={backup} />
+            </div>
+          )}
           <label className="field">
             <span className="eyebrow">Nombre</span>
             <input className="text-field" value={draft.name} onChange={(event) => set({ name: event.target.value })} autoComplete="given-name" />

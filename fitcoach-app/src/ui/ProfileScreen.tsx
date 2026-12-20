@@ -10,6 +10,8 @@ import { useState, type ReactNode } from 'react';
 import { ageOn, restingKcal, waterGoalMl } from '../domain/health';
 import { glassesLeft, TRAINING_HOUR, WATER_END_HOUR, WATER_START_HOUR, type ReminderSettings } from '../domain/reminders';
 import type { Profile } from '../domain/types';
+import type { CloudBackup } from '../useCloudBackup';
+import { BackupCard } from './BackupCard';
 
 interface ProfileScreenProps {
   profile: Profile;
@@ -21,12 +23,13 @@ interface ProfileScreenProps {
   onUnitChange: (unit: WeightUnit) => void;
   reminders: ReminderSettings;
   onRemindersChange: (settings: ReminderSettings) => void;
+  backup: CloudBackup;
   onDeleteAll: () => void;
 }
 
 /** Lo que el usuario le contó a su coach, para revisarlo y cambiarlo; con eso la app arma el plan. */
 export function ProfileScreen(props: ProfileScreenProps) {
-  const { profile, today, preferences, unit, onEdit, onPreferencesChange, onUnitChange, reminders, onRemindersChange, onDeleteAll } = props;
+  const { profile, today, preferences, unit, onEdit, onPreferencesChange, onUnitChange, reminders, onRemindersChange, backup, onDeleteAll } = props;
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const trainsAtHome = profile.practices.some((practice) => practice.place === 'casa');
 
@@ -122,12 +125,22 @@ export function ProfileScreen(props: ProfileScreenProps) {
         </ul>
       </Field>
 
+      {backup.available && (
+        <Field title="Respaldo">
+          <BackupCard backup={backup} />
+        </Field>
+      )}
+
       <ActionButton icon="stop" label="Borrar mis datos" variant="ghost" onClick={() => setConfirmingDelete(true)} />
 
       {confirmingDelete && (
         <Sheet
           title="Borrar mis datos"
-          subtitle="Se borran tu perfil, tus entrenamientos y tu registro de agua de este teléfono. No se puede deshacer."
+          subtitle={
+            backup.user
+              ? 'Se borran tu perfil, tus entrenamientos y tu registro de agua de este teléfono, y se cierra tu cuenta de Google. Lo respaldado en tu cuenta se mantiene.'
+              : 'Se borran tu perfil, tus entrenamientos y tu registro de agua de este teléfono. No se puede deshacer.'
+          }
           onClose={() => setConfirmingDelete(false)}
         >
           <div className="sheet-actions">

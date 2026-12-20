@@ -17,6 +17,11 @@ const config: CapacitorConfig = {
       smallIcon: 'ic_stat_fitcore',
       iconColor: '#FF7900',
     },
+    /** Respaldo opcional: entrar con Google de forma nativa (Firebase Authentication). */
+    FirebaseAuthentication: {
+      skipNativeAuth: false,
+      providers: ['google.com'],
+    },
   },
 };
 

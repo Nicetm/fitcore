@@ -14,6 +14,7 @@ import {
   loadPreferences,
   loadWeightUnit,
   saveActiveSession,
+  saveHistory,
   savePreferences,
   saveWeightUnit,
 } from '../storage/db';
@@ -146,6 +147,21 @@ export function useTraining(setup: TrainingSetup | undefined, onFinished?: (sess
       .catch(reportStorageError);
   };
 
+  /**
+   * Trae al teléfono datos guardados en otro lado (un respaldo): suma al historial las sesiones que faltan y,
+   * si vienen, reemplaza preferencias y unidad.
+   */
+  const restoreData = async (restored: { sessions: Session[]; preferences?: Preferences; unit?: WeightUnit }) => {
+    const known = new Set(history.map((session) => session.id));
+    const missing = restored.sessions.filter((session) => !known.has(session.id));
+    await saveHistory(missing);
+    if (restored.preferences) await savePreferences(restored.preferences);
+    if (restored.unit) await saveWeightUnit(restored.unit);
+    setHistory((current) => [...current, ...missing].sort((a, b) => a.startedAt - b.startedAt));
+    if (restored.preferences) setPreferences(restored.preferences);
+    if (restored.unit) setUnit(restored.unit);
+  };
+
   /** Borra del teléfono todo lo entrenado y las preferencias, y vuelve al estado inicial. */
   const clearData = () =>
     clearLocalData().then(() => {
@@ -198,6 +214,7 @@ export function useTraining(setup: TrainingSetup | undefined, onFinished?: (sess
     finishSession,
     closeSummary,
     clearData,
+    restoreData,
   };
 }
 

@@ -12,6 +12,7 @@ import { DEFAULT_REMINDERS, plannedReminders, type ReminderSettings } from './do
 import type { Profile, WaterLog } from './domain/types';
 import { onReminderOpened, replaceReminders, type OpenedReminder } from './notifications';
 import { storage } from './storage';
+import { useCloudBackup } from './useCloudBackup';
 import { NoRoutinesScreen } from './ui/NoRoutinesScreen';
 import { Onboarding } from './ui/Onboarding';
 import { ProfileScreen } from './ui/ProfileScreen';
@@ -63,6 +64,19 @@ export function App() {
     setReminderSettings(next);
   };
 
+  const backup = useCloudBackup({
+    training,
+    local: { profile, water, reminders: reminderSettings },
+    applyLocal: (data) => {
+      if (data.profile) storage.saveProfile(data.profile);
+      storage.saveWater(data.water);
+      storage.saveReminders(data.reminders);
+      setProfile(data.profile);
+      setWater(data.water);
+      setReminderSettings(data.reminders);
+    },
+  });
+
   const saveProfile = (next: Profile) => {
     storage.saveProfile(next);
     setProfile(next);
@@ -87,10 +101,9 @@ export function App() {
     // Solo reacciona al aviso tocado; `addGlass` usa el agua de este momento.
   }, [openedReminder]);
 
-  /** Borra el perfil, el agua y los entrenamientos; la app vuelve a empezar desde cero. */
+  /** Borra del teléfono el perfil, el agua y los entrenamientos; el respaldo en Google se mantiene y se sale de la cuenta. */
   const deleteAll = () => {
-    training
-      .clearData()
+    Promise.all([training.clearData(), backup.user ? backup.disconnect() : undefined])
       .then(() => {
         storage.clear();
         setProfile(null);
@@ -104,7 +117,14 @@ export function App() {
   const renderScreen = () => {
     if (!minimumShown || !training.loaded) return <LoadingScreen name="FitCoach" />;
     if (!profile || editing) {
-      return <Onboarding initial={profile ?? undefined} onDone={saveProfile} onCancel={profile ? () => setEditing(false) : undefined} />;
+      return (
+        <Onboarding
+          initial={profile ?? undefined}
+          onDone={saveProfile}
+          onCancel={profile ? () => setEditing(false) : undefined}
+          backup={profile ? undefined : backup}
+        />
+      );
     }
     if (sessionOnScreen(training, setup)) return <SessionScreens training={training} setup={setup} />;
 
@@ -121,6 +141,7 @@ export function App() {
             onUnitChange={training.changeUnit}
             reminders={reminderSettings}
             onRemindersChange={changeReminderSettings}
+            backup={backup}
             onDeleteAll={deleteAll}
           />
         ) : tab === 'stats' ? (

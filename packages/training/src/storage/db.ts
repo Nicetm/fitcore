@@ -67,6 +67,16 @@ export async function loadHistory(): Promise<Session[]> {
   return sessions.map(migrateSession).sort((a, b) => a.startedAt - b.startedAt);
 }
 
+/** Agrega o reemplaza sesiones terminadas en el historial (por ejemplo, las que vienen de un respaldo). */
+export async function saveHistory(sessions: Session[]): Promise<void> {
+  if (sessions.length === 0) return;
+  await runTransaction([HISTORY_STORE], 'readwrite', (tx) => {
+    const store = tx.objectStore(HISTORY_STORE);
+    sessions.slice(0, -1).forEach((session) => store.put(session));
+    return store.put(sessions[sessions.length - 1]);
+  });
+}
+
 /** Mueve la sesión finalizada al historial y libera la sesión activa en una sola transacción. */
 export async function archiveSession(session: Session): Promise<void> {
   await runTransaction([STATE_STORE, HISTORY_STORE], 'readwrite', (tx) => {
