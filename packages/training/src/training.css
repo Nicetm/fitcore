@@ -606,6 +606,19 @@ span.stepper-input {
   font-weight: var(--weight-semibold);
 }
 
+/* Nombre de la rutina de hoy como selector: mismo título, con la flecha naranja que indica que se puede cambiar. */
+.routine-picker {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  text-align: left;
+}
+
+.routine-picker .icon {
+  flex-shrink: 0;
+  color: var(--accent);
+}
+
 /* Con un solo lugar no se puede cambiar: se ve como etiqueta. */
 .place-button:disabled {
   padding-right: var(--space-3);

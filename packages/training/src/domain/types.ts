@@ -50,6 +50,14 @@ export interface TrainingSetup {
   daysPerWeek: number | null;
 }
 
+/** Rutina que el usuario eligió hacer el día de `chosenAt` en lugar de la asignada (solo FitCoach). */
+export interface ChosenRoutine {
+  place: PlanPlace;
+  /** `PlanRoutine.id` como texto. */
+  workoutId: string;
+  chosenAt: number;
+}
+
 /** Preferencias del cliente en este teléfono. */
 export interface Preferences {
   version: 3;
@@ -57,6 +65,7 @@ export interface Preferences {
   /** Avisos de molestia repetida descartados por el cliente. */
   dismissedPainAlerts: Zone[];
   askDayCheck: boolean;
+  chosenRoutine?: ChosenRoutine;
 }
 
 export interface PainReport {

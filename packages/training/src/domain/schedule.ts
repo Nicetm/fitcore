@@ -52,11 +52,12 @@ export function nextScheduledDay(plan: TrainingPlan, timestamp: number): Upcomin
   return undefined;
 }
 
-export function dayStatus(plan: TrainingPlan, history: Session[], timestamp: number): DayStatus {
-  if (!isScheduled(plan)) return { kind: 'routine', routine: nextRoutine(plan, history) };
+/** `chosen`: rutina que el usuario eligió hacer hoy en lugar de la asignada (FitCoach); cuenta como la del día. */
+export function dayStatus(plan: TrainingPlan, history: Session[], timestamp: number, chosen?: PlanRoutine): DayStatus {
+  if (!chosen && !isScheduled(plan)) return { kind: 'routine', routine: nextRoutine(plan, history) };
 
   const today = startOfDay(timestamp);
-  const scheduled = routinesOn(plan, weekdayOf(today));
+  const scheduled = chosen ? [chosen] : routinesOn(plan, weekdayOf(today));
   if (scheduled.length === 0) return { kind: 'rest', next: nextScheduledDay(plan, timestamp) };
 
   const doneToday = history.filter((session) => session.placeId === plan.place && isSameDay(today, session.startedAt));

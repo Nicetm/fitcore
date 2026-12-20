@@ -3,7 +3,8 @@ import { mergePain } from '../domain/pain';
 import { createSession, findRoutine, planFor, planRoutine, refreshSession } from '../domain/routine';
 import { dayStatus, isScheduled, scheduledDaysPerWeek } from '../domain/schedule';
 import { countSets, sessionReducer, type SessionAction } from '../domain/session';
-import type { DayCheck, PainReport, Preferences, Session, TrainingSetup, WeightUnit } from '../domain/types';
+import { isSameDay } from '../domain/history';
+import type { DayCheck, PainReport, PlanRoutine, Preferences, Session, TrainingSetup, WeightUnit } from '../domain/types';
 import {
   archiveSession,
   clearActiveSession,
@@ -90,8 +91,15 @@ export function useTraining(setup: TrainingSetup | undefined, onFinished?: (sess
   /** Lugar de hoy: el de la sesión en curso o el elegido, si hay plan para ese lugar. */
   const trainingPlan = setup && (planFor(setup, session?.placeId ?? preferences.place) ?? setup.plans[0]);
 
+  /** Rutina elegida hoy para este lugar en lugar de la asignada; la elección de otro día ya no rige. */
+  const choice = preferences.chosenRoutine;
+  const chosenRoutine =
+    setup && trainingPlan && choice && choice.place === trainingPlan.place && isSameDay(new Date(now), choice.chosenAt)
+      ? findRoutine(setup, choice.place, choice.workoutId)
+      : undefined;
+
   /** Qué toca hoy en el plan del lugar: rutina pendiente, día cumplido o descanso. */
-  const day = trainingPlan && dayStatus(trainingPlan, history, now);
+  const day = trainingPlan && dayStatus(trainingPlan, history, now, chosenRoutine);
   const weeklyTarget = trainingPlan && isScheduled(trainingPlan) ? scheduledDaysPerWeek(trainingPlan) : (setup?.daysPerWeek ?? null);
 
   /** La rutina de la sesión en curso o la pendiente de hoy; no hay en un día cumplido o de descanso. */
@@ -109,6 +117,11 @@ export function useTraining(setup: TrainingSetup | undefined, onFinished?: (sess
   const changePreferences = (next: Preferences) => {
     setPreferences(next);
     savePreferences(next).catch(reportStorageError);
+  };
+
+  const chooseRoutine = (routine: PlanRoutine) => {
+    if (!trainingPlan) return;
+    changePreferences({ ...preferences, chosenRoutine: { place: trainingPlan.place, workoutId: String(routine.id), chosenAt: Date.now() } });
   };
 
   const startSession = (dayCheck: DayCheck | undefined) => {
@@ -174,6 +187,8 @@ export function useTraining(setup: TrainingSetup | undefined, onFinished?: (sess
     storageError,
     reportStorageError,
     trainingPlan,
+    chosenRoutine,
+    chooseRoutine,
     day,
     weeklyTarget,
     plan: todayPlan({ energy: 'normal', pains: todayPains }),

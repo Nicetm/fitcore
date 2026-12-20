@@ -1,11 +1,11 @@
-import { PLACE_LABELS } from '@fitcore/shared/plan';
+import { describeWeekdays, PLACE_LABELS } from '@fitcore/shared/plan';
 import { useState, type ReactNode } from 'react';
 import { isSameDay, weekDays } from '../domain/history';
 import { type DayStatus, type Upcoming } from '../domain/schedule';
 import { repeatedPainZones } from '../domain/pain';
 import { estimateMinutes, muscles, planFor, sessionLoads, type Plan, type PlannedExercise } from '../domain/routine';
 import { activeDuration, countSets, sessionVolumeKg } from '../domain/session';
-import type { PainReport, PlanPlace, Preferences, Session, TrainingSetup, WeightUnit, Zone } from '../domain/types';
+import type { PainReport, PlanPlace, PlanRoutine, Preferences, Session, TrainingSetup, WeightUnit, Zone } from '../domain/types';
 import { ActionButton } from './ActionButton';
 import { ExerciseInfoSheet } from './ExerciseInfoSheet';
 import { formatClock, formatLongDate, formatPrescription, formatVolume, greeting } from './format';
@@ -41,6 +41,8 @@ interface HomeScreenProps {
   /** Molestia de hoy indicada desde la ficha de un ejercicio, antes de empezar. */
   onPain: (reports: PainReport[]) => void;
   onDismissPain: (zone: Zone) => void;
+  /** Permite hacer hoy otra rutina del plan en lugar de la asignada (FitCoach); sin esto, el nombre no es un selector. */
+  onSelectRoutine?: (routine: PlanRoutine) => void;
   /** Racha, días y volumen de la semana bajo lo de hoy; FitCoach los muestra en su pestaña de estadísticas. */
   showWeekStats?: boolean;
 }
@@ -211,9 +213,52 @@ function RestDay({ next, now, placeSwitch }: { next?: Upcoming; now: number; pla
   );
 }
 
+interface RoutinePickerProps {
+  setup: TrainingSetup;
+  plan: Plan;
+  onSelect: (routine: PlanRoutine) => void;
+}
+
+/** El nombre de la rutina de hoy abre la lista de rutinas del plan del lugar para hacer otra. */
+function RoutinePicker({ setup, plan, onSelect }: RoutinePickerProps) {
+  const [open, setOpen] = useState(false);
+  const routines = planFor(setup, plan.place)?.routines ?? [];
+  return (
+    <>
+      <button type="button" className="hero-title routine-picker" onClick={() => setOpen(true)}>
+        {plan.routine.name}
+        <Icon name="chevron" />
+      </button>
+      {open && (
+        <Sheet title="¿Qué rutina haces hoy?" subtitle={`Rutinas de tu plan de ${PLACE_LABELS[plan.place].toLowerCase()}.`} onClose={() => setOpen(false)}>
+          <div className="menu-list">
+            {routines.map((routine) => (
+              <button
+                key={routine.id}
+                type="button"
+                className={routine.id === plan.routine.id ? 'menu-item is-on' : 'menu-item'}
+                aria-pressed={routine.id === plan.routine.id}
+                onClick={() => {
+                  onSelect(routine);
+                  setOpen(false);
+                }}
+              >
+                <strong>{routine.name}</strong>
+                <span className="muted small">
+                  {muscles(routine.exercises).join(', ')} · {describeWeekdays(routine.days)}
+                </span>
+              </button>
+            ))}
+          </div>
+        </Sheet>
+      )}
+    </>
+  );
+}
+
 /** Rutina de hoy: tarjeta resumen, lista de ejercicios y acción principal. */
 function TodayPlan(props: HomeScreenProps & { plan: Plan }) {
-  const { plan, day, setup, activeSession, unit, onStart, onContinue, onContinueAt, onFinish, onSelectPlace, onPain } = props;
+  const { plan, day, setup, activeSession, unit, onStart, onContinue, onContinueAt, onFinish, onSelectPlace, onSelectRoutine, onPain } = props;
   const [info, setInfo] = useState<PlannedExercise>();
   const label = day.kind === 'routine' && day.total !== undefined && day.total > 1 ? `Hoy · Rutina ${day.index} de ${day.total}` : 'Hoy';
   const loads = activeSession ? sessionLoads(activeSession) : plan.exercises;
@@ -229,7 +274,11 @@ function TodayPlan(props: HomeScreenProps & { plan: Plan }) {
               {activeSession && <span className="live-dot" aria-hidden="true" />}
               {activeSession ? 'En curso' : label}
             </p>
-            <h2 className="hero-title">{activeSession?.name ?? plan.routine.name}</h2>
+            {!activeSession && onSelectRoutine ? (
+              <RoutinePicker setup={setup} plan={plan} onSelect={onSelectRoutine} />
+            ) : (
+              <h2 className="hero-title">{activeSession?.name ?? plan.routine.name}</h2>
+            )}
           </div>
           <PlaceSwitch setup={setup} current={activeSession?.placeId ?? plan.place} locked={activeSession !== undefined} onSelect={onSelectPlace} />
         </div>

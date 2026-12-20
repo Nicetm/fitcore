@@ -24,7 +24,7 @@ export function SessionScreens({ training, setup }: { training: Training; setup:
         finishedAt={session.finishedAt}
         history={history}
         weeklyTarget={weeklyTarget ?? null}
-        after={trainingPlan && dayStatus(trainingPlan, [...history, session], session.finishedAt)}
+        after={trainingPlan && dayStatus(trainingPlan, [...history, session], session.finishedAt, training.chosenRoutine)}
         unit={unit}
         onDone={() => training.closeSummary(session)}
       />
@@ -70,10 +70,12 @@ interface TrainingHomeProps {
   offline?: boolean;
   /** Racha, días y volumen de la semana bajo lo de hoy. */
   showWeekStats?: boolean;
+  /** El nombre de la rutina de hoy es un selector para hacer otra del plan. */
+  canChooseRoutine?: boolean;
 }
 
 /** Inicio con lo que toca hoy y la consulta del día antes de empezar; `null` mientras no se sepa qué toca. */
-export function TrainingHome({ training, setup, offline = false, showWeekStats }: TrainingHomeProps) {
+export function TrainingHome({ training, setup, offline = false, showWeekStats, canChooseRoutine = false }: TrainingHomeProps) {
   const { day, preferences, session, changePreferences, startSession } = training;
   if (!day) return null;
   return (
@@ -100,6 +102,7 @@ export function TrainingHome({ training, setup, offline = false, showWeekStats }
         onPain={training.addTodayPains}
         onDismissPain={(zone) => changePreferences({ ...preferences, dismissedPainAlerts: [...preferences.dismissedPainAlerts, zone] })}
         showWeekStats={showWeekStats}
+        onSelectRoutine={canChooseRoutine ? training.chooseRoutine : undefined}
       />
       {training.checkingDay && (
         <DayCheckSheet
