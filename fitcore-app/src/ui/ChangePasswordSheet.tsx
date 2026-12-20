@@ -1,8 +1,8 @@
 import { passwordProblem } from '@fitcore/shared/password';
 import { useState, type FormEvent } from 'react';
 import { AccountError, changePassword } from '../account/account';
-import { ActionButton } from './ActionButton';
-import { Sheet } from './Sheet';
+import { ActionButton } from '@fitcore/training/ui/ActionButton';
+import { Sheet } from '@fitcore/training/ui/Sheet';
 
 /** Cambio de clave con la sesión iniciada. */
 export function ChangePasswordSheet({ onDone, onClose }: { onDone: () => void; onClose: () => void }) {

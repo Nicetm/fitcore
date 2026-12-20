@@ -1,5 +1,6 @@
 import { MIN_SET_VALUE, valueStep } from '../domain/session';
 import type { Feedback, SessionExercise, WeightUnit } from '../domain/types';
+import { useHumanCoach } from './coach';
 import { formatWeight } from './format';
 import { Icon } from '@fitcore/brand/Icons';
 import { Stepper } from './Stepper';
@@ -72,6 +73,7 @@ interface MissedSetsProps {
  * pasar al siguiente ejercicio se detiene mientras tanto.
  */
 function MissedSets({ item, unit, onCorrect }: MissedSetsProps) {
+  const humanCoach = useHumanCoach();
   const { exercise } = item;
   const step = valueStep(exercise.measurement);
   const unitLabel = exercise.measurement === 'time' ? 's' : 'reps';
@@ -102,7 +104,9 @@ function MissedSets({ item, unit, onCorrect }: MissedSetsProps) {
           </div>
         );
       })}
-      <p className="muted small">Lo que anotes aquí lo ve tu coach y define lo que te toca la próxima vez.</p>
+      <p className="muted small">
+        {humanCoach ? 'Lo que anotes aquí lo ve tu coach y define' : 'Lo que anotes aquí define'} lo que te toca la próxima vez.
+      </p>
     </div>
   );
 }

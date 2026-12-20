@@ -1,7 +1,7 @@
 import { formatLongDate, membershipStatus } from '@fitcore/shared/membership';
-import { ActionButton } from './ActionButton';
+import { ActionButton } from '@fitcore/training/ui/ActionButton';
 import { Logo } from '@fitcore/brand/Logo';
-import { Sheet } from './Sheet';
+import { Sheet } from '@fitcore/training/ui/Sheet';
 
 interface BlockedProps {
   lastDay: string | null;

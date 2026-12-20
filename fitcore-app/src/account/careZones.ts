@@ -1,4 +1,4 @@
-import type { Zone } from '../domain/types';
+import type { Zone } from '@fitcore/training/domain/types';
 import { AccountError, supabase } from './account';
 
 /** Zonas a cuidar que el cliente ya avisó que no le molestan y que el trainer aún no revisa. */

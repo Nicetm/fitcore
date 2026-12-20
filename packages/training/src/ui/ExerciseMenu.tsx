@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import type { Exercise, PainReport } from '../domain/types';
+import { useCoachSeesChange } from './coach';
 import { PainSheet } from './PainSheet';
 import { Sheet } from './Sheet';
 
@@ -17,12 +18,13 @@ interface ExerciseMenuProps {
  */
 export function ExerciseMenu({ exercise, started, onClose, onPain, onSkip }: ExerciseMenuProps) {
   const [reportingPain, setReportingPain] = useState(false);
+  const coachSeesChange = useCoachSeesChange();
 
   if (reportingPain) {
     return (
       <PainSheet
         exercise={exercise}
-        subtitle="Ajustamos este ejercicio y los siguientes de hoy que exigen esa zona. Tu coach verá el cambio."
+        subtitle={`Ajustamos este ejercicio y los siguientes de hoy que exigen esa zona.${coachSeesChange}`}
         onClose={onClose}
         onPain={onPain}
       />

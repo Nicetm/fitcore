@@ -16,6 +16,9 @@
     "paths": {
       "@fitcore/shared/*": ["../packages/shared/src/*"],
       "@fitcore/brand/*": ["../packages/brand/src/*"],
+      "@fitcore/training/*": ["../packages/training/src/*"],
+      "@capacitor/app": ["./node_modules/@capacitor/app"],
+      "@capacitor/core": ["./node_modules/@capacitor/core"],
       "react": ["./node_modules/@types/react"],
       "react/*": ["./node_modules/@types/react/*"]
     }

@@ -1,4 +1,4 @@
-import type { Equipment } from '../domain/types';
+import type { Equipment } from '@fitcore/training/domain/types';
 import { AccountError, supabase } from './account';
 
 /** Guarda el equipo que el alumno tiene en casa; su trainer lo ve al armarle el plan de casa. */

@@ -2,10 +2,10 @@ import { HOME_EQUIPMENT } from '@fitcore/shared/catalog';
 import { useState } from 'react';
 import { AccountError } from '../account/account';
 import { saveHomeEquipment } from '../account/homeEquipment';
-import type { Equipment } from '../domain/types';
-import { ActionButton } from './ActionButton';
-import { EQUIPMENT_LABELS } from './labels';
-import { Sheet } from './Sheet';
+import type { Equipment } from '@fitcore/training/domain/types';
+import { ActionButton } from '@fitcore/training/ui/ActionButton';
+import { EQUIPMENT_LABELS } from '@fitcore/training/ui/labels';
+import { Sheet } from '@fitcore/training/ui/Sheet';
 
 interface HomeEquipmentSheetProps {
   initial: Equipment[];

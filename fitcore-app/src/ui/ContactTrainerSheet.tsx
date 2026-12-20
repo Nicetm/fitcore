@@ -1,8 +1,8 @@
 import { whatsappUrl } from '@fitcore/shared/phone';
 import { useState } from 'react';
 import type { MyTrainer } from '../account/trainer';
-import { ActionButton } from './ActionButton';
-import { Sheet } from './Sheet';
+import { ActionButton } from '@fitcore/training/ui/ActionButton';
+import { Sheet } from '@fitcore/training/ui/Sheet';
 
 interface ContactTrainerSheetProps {
   trainer: MyTrainer & { phone: string };

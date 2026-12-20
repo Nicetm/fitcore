@@ -1,88 +1,143 @@
+import { Icon, type IconName } from '@fitcore/brand/Icons';
 import { EQUIPMENT_LABELS, ZONE_LABELS } from '@fitcore/shared/catalog';
 import { formatLongDate } from '@fitcore/shared/membership';
-import { describeWeekdays, GOAL_LABELS } from '@fitcore/shared/plan';
-import { useState } from 'react';
-import { PLACE_LABELS } from '../domain/places';
+import { describeWeekdays, GOAL_LABELS, PLACE_LABELS } from '@fitcore/shared/plan';
+import type { Preferences, WeightUnit } from '@fitcore/training/domain/types';
+import { ActionButton } from '@fitcore/training/ui/ActionButton';
+import { Sheet } from '@fitcore/training/ui/Sheet';
+import { UnitToggle } from '@fitcore/training/ui/UnitToggle';
+import { useState, type ReactNode } from 'react';
 import { ageOn, restingKcal, waterGoalMl } from '../domain/health';
 import type { Profile } from '../domain/types';
-import { Sheet } from './Sheet';
 
 interface ProfileScreenProps {
   profile: Profile;
   today: string;
+  preferences: Preferences;
+  unit: WeightUnit;
   onEdit: () => void;
+  onPreferencesChange: (preferences: Preferences) => void;
+  onUnitChange: (unit: WeightUnit) => void;
   onDeleteAll: () => void;
 }
 
-/** Lo que el usuario le contó a su coach, para revisarlo y cambiarlo. */
-export function ProfileScreen({ profile, today, onEdit, onDeleteAll }: ProfileScreenProps) {
+/** Lo que el usuario le contó a su coach, para revisarlo y cambiarlo; con eso la app arma el plan. */
+export function ProfileScreen({ profile, today, preferences, unit, onEdit, onPreferencesChange, onUnitChange, onDeleteAll }: ProfileScreenProps) {
   const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const trainsAtHome = profile.practices.some((practice) => practice.place === 'casa');
 
   return (
-    <div className="screen">
-      <header className="row">
+    <div className="screen profile">
+      <header className="profile-header">
         <h1 className="title">Perfil</h1>
-        <button type="button" className="text-button" onClick={onEdit}>
-          Editar
-        </button>
+        <UnitToggle unit={unit} onChange={onUnitChange} />
       </header>
 
-      <section className="card">
-        <strong>{profile.name}</strong>
-        <span className="muted small">
-          {profile.sex === 'mujer' ? 'Mujer' : 'Hombre'} · {ageOn(profile.birthDate, today)} años (nació el {formatLongDate(profile.birthDate)})
-        </span>
-        <span className="muted small">
-          {profile.weightKg.toLocaleString('es-CL')} kg · {profile.heightCm} cm
-        </span>
-        <span className="muted small">
-          Gasto en reposo: {restingKcal(profile, today)} kcal al día · agua: {(waterGoalMl(profile) / 1000).toLocaleString('es-CL')} litros al día
-        </span>
-      </section>
-
-      <section className="card">
-        <p className="eyebrow">Objetivo</p>
-        <strong>{GOAL_LABELS[profile.goal]}</strong>
-      </section>
-
-      <section className="card">
-        <p className="eyebrow">Dónde entrenas</p>
-        {profile.practices.map((practice) => (
-          <div key={practice.place} className="row">
-            <strong>{PLACE_LABELS[practice.place]}</strong>
-            <span className="muted small">{describeWeekdays(practice.days)}</span>
-          </div>
-        ))}
-      </section>
-
-      {profile.practices.some((practice) => practice.place === 'casa') && (
-        <section className="card">
-          <p className="eyebrow">Equipo en casa</p>
-          <span>
-            {profile.homeEquipment.length === 0 ? 'Solo tu peso corporal' : profile.homeEquipment.map((item) => EQUIPMENT_LABELS[item]).join(', ')}
+      <Field title="Tus datos">
+        <InfoRow icon="user" action={{ label: 'Editar', onClick: onEdit }}>
+          <span className="item-text">{profile.name}</span>
+          <span className="muted small">
+            {profile.sex === 'mujer' ? 'Mujer' : 'Hombre'} · {ageOn(profile.birthDate, today)} años · nació el {formatLongDate(profile.birthDate)}
           </span>
-        </section>
-      )}
+          <span className="muted small">
+            {profile.weightKg.toLocaleString('es-CL')} kg · {profile.heightCm} cm
+          </span>
+          <span className="muted small">
+            Gasto en reposo: {restingKcal(profile, today)} kcal al día · agua: {(waterGoalMl(profile) / 1000).toLocaleString('es-CL')} litros al día
+          </span>
+        </InfoRow>
+      </Field>
 
-      <section className="card">
-        <p className="eyebrow">Zonas a cuidar</p>
-        <span>{profile.careZones.length === 0 ? 'Ninguna' : profile.careZones.map((zone) => ZONE_LABELS[zone]).join(', ')}</span>
-      </section>
+      <Field title="Tu plan">
+        <ul className="row-list">
+          <li>
+            <InfoRow icon="star">
+              <span className="item-text">{GOAL_LABELS[profile.goal]}</span>
+              <span className="muted small">Objetivo</span>
+            </InfoRow>
+          </li>
+          {profile.practices.map((practice) => (
+            <li key={practice.place}>
+              <InfoRow icon={practice.place === 'gimnasio' ? 'dumbbell' : 'home'}>
+                <span className="item-text">{PLACE_LABELS[practice.place]}</span>
+                <span className="muted small">{describeWeekdays(practice.days)}</span>
+              </InfoRow>
+            </li>
+          ))}
+          {trainsAtHome && (
+            <li>
+              <InfoRow icon="kettlebell">
+                <span className="item-text">
+                  {profile.homeEquipment.length === 0 ? 'Solo tu peso corporal' : profile.homeEquipment.map((item) => EQUIPMENT_LABELS[item]).join(', ')}
+                </span>
+                <span className="muted small">Equipo en casa</span>
+              </InfoRow>
+            </li>
+          )}
+          <li>
+            <InfoRow icon="heart">
+              <span className="item-text">{profile.careZones.length === 0 ? 'Ninguna' : profile.careZones.map((zone) => ZONE_LABELS[zone]).join(', ')}</span>
+              <span className="muted small">Zonas a cuidar</span>
+            </InfoRow>
+          </li>
+        </ul>
+        <button type="button" className="link-button" onClick={onEdit}>
+          Cambiar mi plan
+        </button>
+      </Field>
 
-      <button type="button" className="button ghost block" onClick={() => setConfirmingDelete(true)}>
-        Borrar mis datos
-      </button>
+      <Field title="Antes de entrenar">
+        <button
+          type="button"
+          className={preferences.askDayCheck ? 'row-card toggle-row is-on' : 'row-card toggle-row'}
+          aria-pressed={preferences.askDayCheck}
+          onClick={() => onPreferencesChange({ ...preferences, askDayCheck: !preferences.askDayCheck })}
+        >
+          <span className="thumb" aria-hidden="true">
+            <Icon name="help" size="md" />
+          </span>
+          <span className="item-text row-main">Preguntar «¿Cómo llegas hoy?»</span>
+          <span className="switch" aria-hidden="true" />
+        </button>
+      </Field>
+
+      <ActionButton icon="stop" label="Borrar mis datos" variant="ghost" onClick={() => setConfirmingDelete(true)} />
 
       {confirmingDelete && (
-        <Sheet title="Borrar mis datos" onClose={() => setConfirmingDelete(false)}>
-          <p className="muted">Se borran tu perfil, tus actividades y tu registro de agua de este teléfono. No se puede deshacer.</p>
-          <button type="button" className="button block" onClick={onDeleteAll}>
-            Borrar todo
-          </button>
-          <button type="button" className="button ghost block" onClick={() => setConfirmingDelete(false)}>
-            Cancelar
-          </button>
+        <Sheet
+          title="Borrar mis datos"
+          subtitle="Se borran tu perfil, tus entrenamientos y tu registro de agua de este teléfono. No se puede deshacer."
+          onClose={() => setConfirmingDelete(false)}
+        >
+          <div className="sheet-actions">
+            <ActionButton icon="check" label="Borrar todo" onClick={onDeleteAll} />
+          </div>
         </Sheet>
+      )}
+    </div>
+  );
+}
+
+function Field({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section className="field">
+      <h2 className="section-title">{title}</h2>
+      {children}
+    </section>
+  );
+}
+
+function InfoRow({ icon, action, children }: { icon: IconName; action?: { label: string; onClick: () => void }; children: ReactNode }) {
+  return (
+    <div className="row-card">
+      <span className="thumb" aria-hidden="true">
+        <Icon name={icon} size="md" />
+      </span>
+      <span className="row-main row-stack">{children}</span>
+      {action && (
+        <button type="button" className="text-button" onClick={action.onClick}>
+          {action.label}
+        </button>
       )}
     </div>
   );

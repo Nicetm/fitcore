@@ -3,6 +3,7 @@ import { useState } from 'react';
 import type { PlannedExercise } from '../domain/routine';
 import type { PainReport, WeightUnit } from '../domain/types';
 import { ActionButton } from './ActionButton';
+import { useCoachSeesChange } from './coach';
 import { formatPrescription } from './format';
 import { EQUIPMENT_LABELS, ZONE_LABELS } from './labels';
 import { PainSheet } from './PainSheet';
@@ -20,6 +21,7 @@ interface ExerciseInfoSheetProps {
 export function ExerciseInfoSheet({ planned, unit, onClose, onPain }: ExerciseInfoSheetProps) {
   const { exercise, sets, prescription, replacedForPain } = planned;
   const [reportingPain, setReportingPain] = useState(false);
+  const coachSeesChange = useCoachSeesChange();
   const mediaUrl = exerciseMediaUrl(exercise.id);
   const equipment = exercise.requires.length === 0 ? 'Peso corporal' : exercise.requires.map((item) => EQUIPMENT_LABELS[item]).join(', ');
 
@@ -47,7 +49,7 @@ export function ExerciseInfoSheet({ planned, unit, onClose, onPain }: ExerciseIn
       </dl>
       {replacedForPain && (
         <p className="banner">
-          Reemplaza hoy a {replacedForPain.name}, que exige {ZONE_LABELS[replacedForPain.zone].toLowerCase()}. Tu coach verá el cambio.
+          Reemplaza hoy a {replacedForPain.name}, que exige {ZONE_LABELS[replacedForPain.zone].toLowerCase()}.{coachSeesChange}
         </p>
       )}
       <div className="sheet-actions">

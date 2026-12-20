@@ -1,6 +1,6 @@
-import { nextPrescription, type Prescription } from '../domain/progression';
-import { activeDuration, countSets, sessionVolumeKg } from '../domain/session';
-import type { Session } from '../domain/types';
+import { nextPrescription, type Prescription } from '@fitcore/training/domain/progression';
+import { activeDuration, countSets, sessionVolumeKg } from '@fitcore/training/domain/session';
+import type { Session } from '@fitcore/training/domain/types';
 import { supabase } from './account';
 
 /** Sesiones ya recibidas por el gimnasio; las demás se reenvían al abrir la app con conexión. */

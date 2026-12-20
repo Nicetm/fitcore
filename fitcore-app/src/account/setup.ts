@@ -1,7 +1,7 @@
 import { getExercise } from '@fitcore/shared/catalog';
 import { comparePlans, describeChange, type ComparableRoutine } from '@fitcore/shared/planChanges';
-import { planFor } from '../domain/routine';
-import type { Equipment, PlanPlace, PlanRoutine, TrainingSetup, Weekday, Zone } from '../domain/types';
+import { planFor } from '@fitcore/training/domain/routine';
+import type { Equipment, PlanPlace, PlanRoutine, TrainingSetup, Weekday, Zone } from '@fitcore/training/domain/types';
 import { supabase } from './account';
 
 /** Último plan descargado, para entrenar sin conexión. */

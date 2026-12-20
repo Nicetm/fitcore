@@ -1,7 +1,7 @@
 import { PLACE_LABELS } from '@fitcore/shared/plan';
 import type { PlanNews } from '../account/setup';
-import { ActionButton } from './ActionButton';
-import { Sheet } from './Sheet';
+import { ActionButton } from '@fitcore/training/ui/ActionButton';
+import { Sheet } from '@fitcore/training/ui/Sheet';
 
 interface PlanNewsSheetProps {
   news: PlanNews[];

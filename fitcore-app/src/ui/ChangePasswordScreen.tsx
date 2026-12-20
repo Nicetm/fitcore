@@ -1,7 +1,7 @@
 import { passwordProblem } from '@fitcore/shared/password';
 import { useState, type FormEvent } from 'react';
 import { AccountError, changePassword } from '../account/account';
-import { ActionButton } from './ActionButton';
+import { ActionButton } from '@fitcore/training/ui/ActionButton';
 import { Logo } from '@fitcore/brand/Logo';
 
 interface ChangePasswordScreenProps {

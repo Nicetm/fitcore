@@ -8,15 +8,15 @@ import { useAccount } from '../account/AccountGate';
 import { loadPendingZoneNotices, notifyZoneRelief } from '../account/careZones';
 import { loadMyCompanionship, loadMyData, loadMyMembership, type MyCompanionship, type MyData, type MyMembership } from '../account/myData';
 import { loadMyTrainer, type MyTrainer } from '../account/trainer';
-import type { Equipment, Preferences, WeightUnit, Zone } from '../domain/types';
-import { ActionButton } from './ActionButton';
+import type { Equipment, Preferences, WeightUnit, Zone } from '@fitcore/training/domain/types';
+import { ActionButton } from '@fitcore/training/ui/ActionButton';
 import { ChangePasswordSheet } from './ChangePasswordSheet';
 import { ContactTrainerSheet } from './ContactTrainerSheet';
 import { HomeEquipmentSheet } from './HomeEquipmentSheet';
 import { Icon } from '@fitcore/brand/Icons';
 import { MyDataSheet } from './MyDataSheet';
-import { EQUIPMENT_LABELS, ZONE_LABELS } from './labels';
-import { UnitToggle } from './UnitToggle';
+import { EQUIPMENT_LABELS, ZONE_LABELS } from '@fitcore/training/ui/labels';
+import { UnitToggle } from '@fitcore/training/ui/UnitToggle';
 
 interface ProfileScreenProps {
   /** Zonas a cuidar registradas por el trainer en la última evaluación. */

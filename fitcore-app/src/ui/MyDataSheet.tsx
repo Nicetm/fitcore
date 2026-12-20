@@ -5,8 +5,8 @@ import { formatRut, formatRutInput, normalizeRut } from '@fitcore/shared/rut';
 import { useState, type FormEvent } from 'react';
 import { AccountError } from '../account/account';
 import { saveMyData, type MyData } from '../account/myData';
-import { ActionButton } from './ActionButton';
-import { Sheet } from './Sheet';
+import { ActionButton } from '@fitcore/training/ui/ActionButton';
+import { Sheet } from '@fitcore/training/ui/Sheet';
 
 interface MyDataSheetProps {
   clientId: string;

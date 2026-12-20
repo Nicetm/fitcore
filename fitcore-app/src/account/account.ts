@@ -1,7 +1,7 @@
 import { membershipStatus, todayInChile, type MembershipStatus } from '@fitcore/shared/membership';
 import { normalizeRut, rutLoginEmail } from '@fitcore/shared/rut';
 import { createClient, FunctionsHttpError } from '@supabase/supabase-js';
-import { clearLocalData } from '../storage/db';
+import { clearLocalData } from '@fitcore/training/storage/db';
 
 const url = import.meta.env.VITE_SUPABASE_URL;
 const publishableKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;

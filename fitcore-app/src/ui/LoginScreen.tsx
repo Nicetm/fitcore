@@ -1,7 +1,7 @@
 import { formatRutInput } from '@fitcore/shared/rut';
 import { useState, type FormEvent } from 'react';
 import { AccountError, signInWithRut } from '../account/account';
-import { ActionButton } from './ActionButton';
+import { ActionButton } from '@fitcore/training/ui/ActionButton';
 import { ForgotPasswordScreen } from './ForgotPasswordScreen';
 import { Logo } from '@fitcore/brand/Logo';
 

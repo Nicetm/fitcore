@@ -2,10 +2,10 @@ import { passwordProblem } from '@fitcore/shared/password';
 import { formatRutInput } from '@fitcore/shared/rut';
 import { useState, type FormEvent } from 'react';
 import { AccountError, requestRecoveryCode, resetPasswordWithCode } from '../account/account';
-import { ActionButton } from './ActionButton';
+import { ActionButton } from '@fitcore/training/ui/ActionButton';
 import { Icon } from '@fitcore/brand/Icons';
 import { Logo } from '@fitcore/brand/Logo';
-import { useBack } from './useBack';
+import { useBack } from '@fitcore/training/ui/useBack';
 
 const CODE_LENGTH = 6;
 

@@ -10,7 +10,7 @@ import { ActionButton } from './ActionButton';
 import { ExerciseInfoSheet } from './ExerciseInfoSheet';
 import { formatClock, formatLongDate, formatPrescription, formatVolume, greeting } from './format';
 import { Icon } from '@fitcore/brand/Icons';
-import { Logo } from '@fitcore/brand/Logo';
+import { useHumanCoach } from './coach';
 import { ExerciseThumb } from './ExerciseThumb';
 import { ZONE_LABELS } from './labels';
 import { NextVisit } from './NextVisit';
@@ -41,12 +41,15 @@ interface HomeScreenProps {
   /** Molestia de hoy indicada desde la ficha de un ejercicio, antes de empezar. */
   onPain: (reports: PainReport[]) => void;
   onDismissPain: (zone: Zone) => void;
+  /** Tarjetas propias de cada app bajo las estadísticas de la semana. */
+  children?: ReactNode;
 }
 
 const WEEKDAY_INITIALS = ['L', 'M', 'M', 'J', 'V', 'S', 'D'];
 
 export function HomeScreen(props: HomeScreenProps) {
-  const { plan, day, weeklyTarget, setup, preferences, history, activeSession, unit, now, offline, onDismissPain } = props;
+  const { plan, day, weeklyTarget, setup, preferences, history, activeSession, unit, now, offline, onDismissPain, children } = props;
+  const humanCoach = useHumanCoach();
   const weekSessions = sessionsInWeekOf(history, now);
   const weekDaysTrained = trainingDaysInWeek(history, now);
   const weekVolume = weekSessions.reduce((total, session) => total + sessionVolumeKg(session), 0);
@@ -69,8 +72,8 @@ export function HomeScreen(props: HomeScreenProps) {
       {painZones.map((zone) => (
         <section key={zone} className="pain-alert">
           <p>
-            Te ha molestado <strong>{ZONE_LABELS[zone].toLowerCase()}</strong> en tus últimas 3 sesiones. Coméntalo con tu coach y, si sigue, consulta
-            con un profesional de la salud.
+            Te ha molestado <strong>{ZONE_LABELS[zone].toLowerCase()}</strong> en tus últimas 3 sesiones.{' '}
+            {humanCoach ? 'Coméntalo con tu coach y, si sigue, consulta' : 'Si sigue, consulta'} con un profesional de la salud.
           </p>
           <div className="pain-alert-actions">
             <ActionButton icon="check" label="Entendido" onClick={() => onDismissPain(zone)} />
@@ -91,27 +94,8 @@ export function HomeScreen(props: HomeScreenProps) {
         <Stat icon="calendar" value={`${weekDaysTrained}${weeklyTarget === null ? '' : `/${weeklyTarget}`}`} label="días esta semana" />
         <Stat icon="dumbbell" value={formatVolume(weekVolume, unit)} label={`${unit} esta semana`} />
       </div>
-    </div>
-  );
-}
 
-
-
-/** Aún no hay plan: el trainer lo arma en la web después de la evaluación. */
-export function NoPlanScreen({ offline }: { offline: boolean }) {
-  return (
-    <div className="screen account">
-      <div className="account-brand">
-        <Logo size={180} name="FitCore" />
-      </div>
-      <div className="account-heading">
-        <h1 className="title">{offline ? 'Sin conexión' : 'Tu plan está en preparación'}</h1>
-        <p className="muted small">
-          {offline
-            ? 'Conéctate a internet para descargar el plan que armó tu coach.'
-            : 'Tu coach arma tu plan después de la evaluación. Cuando esté listo aparecerá aquí.'}
-        </p>
-      </div>
+      {children}
     </div>
   );
 }
@@ -147,6 +131,7 @@ interface PlaceSwitchProps {
 /** Botón del lugar del plan y la hoja para cambiarlo; sin otro lugar con plan, solo muestra el actual. */
 function PlaceSwitch({ setup, current, locked = false, onSelect }: PlaceSwitchProps) {
   const [open, setOpen] = useState(false);
+  const humanCoach = useHumanCoach();
   const places = setup.plans.map(({ place }) => place);
   const canChoose = !locked && places.length > 1;
   return (
@@ -156,7 +141,7 @@ function PlaceSwitch({ setup, current, locked = false, onSelect }: PlaceSwitchPr
         {canChoose && <Icon name="chevron" />}
       </button>
       {open && (
-        <Sheet title="¿Dónde entrenas hoy?" subtitle="Tu coach armó un plan para cada lugar." onClose={() => setOpen(false)}>
+        <Sheet title="¿Dónde entrenas hoy?" subtitle={humanCoach ? 'Tu coach armó un plan para cada lugar.' : 'Tienes un plan para cada lugar.'} onClose={() => setOpen(false)}>
           <div className="menu-list">
             {places.map((place) => (
               <button

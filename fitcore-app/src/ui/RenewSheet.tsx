@@ -14,9 +14,9 @@ import {
   type CompanionTrainer,
   type RenewalOptions,
 } from '../account/payments';
-import { ActionButton } from './ActionButton';
+import { ActionButton } from '@fitcore/training/ui/ActionButton';
 import { Icon } from '@fitcore/brand/Icons';
-import { Sheet } from './Sheet';
+import { Sheet } from '@fitcore/training/ui/Sheet';
 
 type Method = 'en_linea' | RenewalChannel;
 
