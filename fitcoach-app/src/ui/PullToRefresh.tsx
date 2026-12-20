@@ -1,12 +1,12 @@
 import { Icon } from '@fitcore/brand/Icons';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 
-/** Lo que se mueve el contenido por cada píxel que se arrastra más allá del borde: se siente como un elástico. */
+/** Lo que se mueve el círculo (o el contenido, abajo) por cada píxel arrastrado más allá del borde: como un elástico. */
 const RESISTANCE = 0.4;
 const MAX_PULL_PX = 120;
 /** Arrastrar hacia abajo desde arriba al menos esto (ya con la resistencia) recarga al soltar. */
 const REFRESH_AT_PX = 70;
-/** Mientras recarga, el contenido queda bajado esto para dejar a la vista el círculo de carga. */
+/** Mientras recarga, el círculo queda flotando a esta altura sobre el contenido. */
 const HOLD_PX = 56;
 /** El círculo de carga se ve al menos este tiempo para que no parezca un destello. */
 const MIN_REFRESH_MS = 700;
@@ -19,13 +19,16 @@ interface PullToRefreshProps {
 }
 
 /**
- * Contenedor con desplazamiento propio para las pestañas. Al llegar a un borde y seguir arrastrando, el contenido
- * se estira; arriba además aparece el círculo de carga y, al soltar, recarga. Como el desplazamiento es de este
- * contenedor y no de la página, la barra de abajo (fuera de él) queda fija y no se estira.
+ * Contenedor con desplazamiento propio para las pestañas. Arriba, al seguir arrastrando hacia abajo, baja un círculo
+ * de carga flotante sobre el contenido (que no se mueve) y, al soltar, recarga. Abajo, el contenido se estira y
+ * vuelve. Como el desplazamiento es de este contenedor y no de la página, la barra de abajo queda fija.
  */
 export function PullToRefresh({ onRefresh, children }: PullToRefreshProps) {
   const scroller = useRef<HTMLDivElement>(null);
-  const [offset, setOffset] = useState(0);
+  /** Cuánto bajó el círculo de carga (arrastre desde arriba); el contenido no se mueve. */
+  const [pull, setPull] = useState(0);
+  /** Cuánto se estiró el contenido hacia arriba (arrastre en el borde de abajo). */
+  const [stretch, setStretch] = useState(0);
   const [dragging, setDragging] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const refreshRef = useRef(onRefresh);
@@ -62,14 +65,10 @@ export function PullToRefresh({ onRefresh, children }: PullToRefreshProps) {
         return;
       }
       const beyond = edge === 'top' ? distance : -distance;
-      if (beyond <= 0) {
-        pulled = 0;
-        setOffset(0);
-        return;
-      }
-      event.preventDefault();
-      pulled = Math.min(MAX_PULL_PX, beyond * RESISTANCE);
-      setOffset(edge === 'top' ? pulled : -pulled);
+      pulled = beyond <= 0 ? 0 : Math.min(MAX_PULL_PX, beyond * RESISTANCE);
+      if (pulled > 0) event.preventDefault();
+      if (edge === 'top') setPull(pulled);
+      else setStretch(pulled);
     };
 
     const onEnd = () => {
@@ -78,16 +77,17 @@ export function PullToRefresh({ onRefresh, children }: PullToRefreshProps) {
       if (edge === 'top' && pulled >= REFRESH_AT_PX) {
         busy = true;
         setRefreshing(true);
-        setOffset(HOLD_PX);
+        setPull(HOLD_PX);
         const minimum = new Promise((resolve) => setTimeout(resolve, MIN_REFRESH_MS));
         void Promise.all([refreshRef.current(), minimum]).finally(() => {
           busy = false;
           setRefreshing(false);
-          setOffset(0);
+          setPull(0);
         });
       } else {
-        setOffset(0);
+        setPull(0);
       }
+      setStretch(0);
       edge = undefined;
     };
 
@@ -103,20 +103,21 @@ export function PullToRefresh({ onRefresh, children }: PullToRefreshProps) {
     };
   }, []);
 
-  const pullProgress = Math.min(1, Math.max(0, offset) / REFRESH_AT_PX);
+  const pullProgress = Math.min(1, pull / REFRESH_AT_PX);
+  const settling = dragging ? '' : ' is-settling';
 
   return (
     <div ref={scroller} className="pull-scroller">
       <div
-        className={refreshing ? 'pull-indicator is-refreshing' : 'pull-indicator'}
-        style={{ opacity: refreshing ? 1 : pullProgress, transform: `translateY(${Math.max(0, offset) - HOLD_PX}px) rotate(${pullProgress * 270}deg)` }}
+        className={`pull-indicator${refreshing ? ' is-refreshing' : ''}${settling}`}
+        style={{ opacity: refreshing ? 1 : pullProgress, transform: `translateY(${pull - HOLD_PX}px) rotate(${pullProgress * 270}deg)` }}
         role={refreshing ? 'status' : undefined}
         aria-label={refreshing ? 'Actualizando' : undefined}
       >
         <Icon name="refresh" size="md" />
       </div>
-      {/* Sin desplazamiento no hay transformación: así las hojas (posición fija) se ubican respecto de la pantalla. */}
-      <div className={dragging ? 'pull-content' : 'pull-content is-settling'} style={offset === 0 ? undefined : { transform: `translateY(${offset}px)` }}>
+      {/* Sin estirar no hay transformación: así las hojas (posición fija) se ubican respecto de la pantalla. */}
+      <div className={`pull-content${settling}`} style={stretch === 0 ? undefined : { transform: `translateY(${-stretch}px)` }}>
         {children}
       </div>
     </div>

@@ -30,13 +30,17 @@ body {
   overscroll-behavior: none;
 }
 
-.pull-content.is-settling {
-  transition: transform 0.25s ease;
+.pull-content.is-settling,
+.pull-indicator.is-settling {
+  transition:
+    transform 0.25s ease,
+    opacity 0.25s ease;
 }
 
-/* Círculo de carga: baja con el dedo desde arriba y gira mientras recarga. */
+/* Círculo de carga: baja con el dedo desde arriba, flotando sobre el contenido, y gira mientras recarga. */
 .pull-indicator {
-  position: absolute;
+  position: fixed;
+  box-shadow: 0 4px 12px rgb(0 0 0 / 50%);
   top: calc(env(safe-area-inset-top) + var(--space-3));
   left: 50%;
   z-index: 1;
