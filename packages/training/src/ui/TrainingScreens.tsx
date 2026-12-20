@@ -1,4 +1,3 @@
-import type { ReactNode } from 'react';
 import { constraintsFor, findAlternatives } from '../domain/adaptation';
 import { applyPains, skipExercise } from '../domain/pain';
 import { buildReplacement, strongPainZones } from '../domain/routine';
@@ -69,12 +68,12 @@ interface TrainingHomeProps {
   setup: TrainingSetup;
   /** El plan se cargó desde la copia guardada (sin conexión). */
   offline?: boolean;
-  /** Tarjetas propias de cada app bajo las estadísticas de la semana. */
-  children?: ReactNode;
+  /** Racha, días y volumen de la semana bajo lo de hoy. */
+  showWeekStats?: boolean;
 }
 
 /** Inicio con lo que toca hoy y la consulta del día antes de empezar; `null` mientras no se sepa qué toca. */
-export function TrainingHome({ training, setup, offline = false, children }: TrainingHomeProps) {
+export function TrainingHome({ training, setup, offline = false, showWeekStats }: TrainingHomeProps) {
   const { day, preferences, session, changePreferences, startSession } = training;
   if (!day) return null;
   return (
@@ -100,9 +99,8 @@ export function TrainingHome({ training, setup, offline = false, children }: Tra
         onSelectPlace={(place) => changePreferences({ ...preferences, place })}
         onPain={training.addTodayPains}
         onDismissPain={(zone) => changePreferences({ ...preferences, dismissedPainAlerts: [...preferences.dismissedPainAlerts, zone] })}
-      >
-        {children}
-      </HomeScreen>
+        showWeekStats={showWeekStats}
+      />
       {training.checkingDay && (
         <DayCheckSheet
           onCancel={() => training.setCheckingDay(false)}

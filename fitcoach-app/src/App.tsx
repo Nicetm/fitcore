@@ -9,10 +9,12 @@ import { useEffect, useMemo, useState } from 'react';
 import { buildSetup } from './domain/plan';
 import type { Profile, WaterLog } from './domain/types';
 import { storage } from './storage';
-import { HealthToday } from './ui/HealthToday';
 import { NoRoutinesScreen } from './ui/NoRoutinesScreen';
 import { Onboarding } from './ui/Onboarding';
 import { ProfileScreen } from './ui/ProfileScreen';
+import { StatsScreen } from './ui/StatsScreen';
+
+const TABS: Tab[] = ['home', 'stats', 'profile'];
 
 /** La pantalla de carga (logo + FITCOACH) se ve al menos este tiempo para que no aparezca como un destello. */
 const MIN_LOADING_MS = 900;
@@ -29,7 +31,7 @@ export function App() {
   const today = todayInChile(new Date(training.now));
 
   useEffect(installBackButton, []);
-  useBack(() => setTab('home'), tab === 'profile' && !training.inWorkout && !editing);
+  useBack(() => setTab('home'), tab !== 'home' && !training.inWorkout && !editing);
 
   useEffect(() => {
     const timer = setTimeout(() => setMinimumShown(true), MIN_LOADING_MS);
@@ -81,14 +83,14 @@ export function App() {
             onUnitChange={training.changeUnit}
             onDeleteAll={deleteAll}
           />
+        ) : tab === 'stats' ? (
+          <StatsScreen training={training} profile={profile} today={today} waterMl={water[today] ?? 0} onAddWater={addWater} />
         ) : setup && training.day ? (
-          <TrainingHome training={training} setup={setup}>
-            <HealthToday profile={profile} today={today} now={training.now} history={training.history} waterMl={water[today] ?? 0} onAddWater={addWater} />
-          </TrainingHome>
+          <TrainingHome training={training} setup={setup} showWeekStats={false} />
         ) : (
           <NoRoutinesScreen onEdit={() => setEditing(true)} />
         )}
-        <BottomNav tab={tab} onChange={setTab} />
+        <BottomNav tab={tab} tabs={TABS} onChange={setTab} />
       </>
     );
   };

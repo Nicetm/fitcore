@@ -1,21 +1,26 @@
 import { Icon, type IconName } from '@fitcore/brand/Icons';
 
-export type Tab = 'home' | 'profile';
+export type Tab = 'home' | 'stats' | 'profile';
 
 interface BottomNavProps {
   tab: Tab;
+  /** Pestañas de la app, en orden; por omisión Inicio y Perfil. */
+  tabs?: Tab[];
   onChange: (tab: Tab) => void;
 }
 
-const TABS: { value: Tab; label: string; icon: IconName }[] = [
-  { value: 'home', label: 'Inicio', icon: 'home' },
-  { value: 'profile', label: 'Perfil', icon: 'user' },
-];
+const TABS: Record<Tab, { label: string; icon: IconName }> = {
+  home: { label: 'Inicio', icon: 'home' },
+  stats: { label: 'Estadísticas', icon: 'chart' },
+  profile: { label: 'Perfil', icon: 'user' },
+};
 
-export function BottomNav({ tab, onChange }: BottomNavProps) {
+const DEFAULT_TABS: Tab[] = ['home', 'profile'];
+
+export function BottomNav({ tab, tabs = DEFAULT_TABS, onChange }: BottomNavProps) {
   return (
     <nav className="bottom-nav" aria-label="Navegación principal">
-      {TABS.map(({ value, label, icon }) => (
+      {tabs.map((value) => ({ value, ...TABS[value] })).map(({ value, label, icon }) => (
         <button
           key={value}
           type="button"

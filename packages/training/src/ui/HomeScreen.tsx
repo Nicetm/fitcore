@@ -1,7 +1,7 @@
 import { PLACE_LABELS } from '@fitcore/shared/plan';
 import { useState, type ReactNode } from 'react';
-import { isSameDay, sessionsInWeekOf, weekDays, weekStreak } from '../domain/history';
-import { trainingDaysInWeek, type DayStatus, type Upcoming } from '../domain/schedule';
+import { isSameDay, weekDays } from '../domain/history';
+import { type DayStatus, type Upcoming } from '../domain/schedule';
 import { repeatedPainZones } from '../domain/pain';
 import { estimateMinutes, muscles, planFor, sessionLoads, type Plan, type PlannedExercise } from '../domain/routine';
 import { activeDuration, countSets, sessionVolumeKg } from '../domain/session';
@@ -15,7 +15,7 @@ import { ExerciseThumb } from './ExerciseThumb';
 import { ZONE_LABELS } from './labels';
 import { NextVisit } from './NextVisit';
 import { Sheet } from './Sheet';
-import { Stat } from './Stat';
+import { WeekStats } from './WeekStats';
 
 interface HomeScreenProps {
   /** Rutina que toca ahora según el plan del trainer, ajustada por las molestias; no hay si el día está cumplido o es de descanso. */
@@ -41,18 +41,15 @@ interface HomeScreenProps {
   /** Molestia de hoy indicada desde la ficha de un ejercicio, antes de empezar. */
   onPain: (reports: PainReport[]) => void;
   onDismissPain: (zone: Zone) => void;
-  /** Tarjetas propias de cada app bajo las estadísticas de la semana. */
-  children?: ReactNode;
+  /** Racha, días y volumen de la semana bajo lo de hoy; FitCoach los muestra en su pestaña de estadísticas. */
+  showWeekStats?: boolean;
 }
 
 const WEEKDAY_INITIALS = ['L', 'M', 'M', 'J', 'V', 'S', 'D'];
 
 export function HomeScreen(props: HomeScreenProps) {
-  const { plan, day, weeklyTarget, setup, preferences, history, activeSession, unit, now, offline, onDismissPain, children } = props;
+  const { plan, day, weeklyTarget, setup, preferences, history, activeSession, unit, now, offline, onDismissPain, showWeekStats = true } = props;
   const humanCoach = useHumanCoach();
-  const weekSessions = sessionsInWeekOf(history, now);
-  const weekDaysTrained = trainingDaysInWeek(history, now);
-  const weekVolume = weekSessions.reduce((total, session) => total + sessionVolumeKg(session), 0);
   const painZones = repeatedPainZones(history, [...setup.careZones, ...preferences.dismissedPainAlerts]);
   /** Con el día cumplido o de descanso en un lugar, igual puede entrenar en el otro (p. ej. el plan de casa). */
   const shownPlace = planFor(setup, preferences.place) ? preferences.place : (setup.plans[0]?.place ?? preferences.place);
@@ -89,13 +86,7 @@ export function HomeScreen(props: HomeScreenProps) {
         <RestDay next={day.kind === 'rest' ? day.next : undefined} now={now} placeSwitch={placeSwitch} />
       )}
 
-      <div className="stats">
-        <Stat icon="flame" value={weekStreak(history, now)} label="racha semanal" />
-        <Stat icon="calendar" value={`${weekDaysTrained}${weeklyTarget === null ? '' : `/${weeklyTarget}`}`} label="días esta semana" />
-        <Stat icon="dumbbell" value={formatVolume(weekVolume, unit)} label={`${unit} esta semana`} />
-      </div>
-
-      {children}
+      {showWeekStats && <WeekStats history={history} now={now} weeklyTarget={weeklyTarget} unit={unit} />}
     </div>
   );
 }
