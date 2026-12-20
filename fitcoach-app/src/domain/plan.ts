@@ -58,9 +58,25 @@ function availableExercises(equipment: Equipment[], careZones: Zone[]): Exercise
   );
 }
 
+/** Equipo que da resistencia liviana: mejor que el peso corporal, pero sin una carga que suba de a kilos. */
+const LIGHT_RESISTANCE: Equipment[] = ['bands', 'trx'];
+
+/** Preferencia del ejercicio: primero los de carga (barra, mancuernas, máquinas), luego bandas o TRX, al final peso corporal. */
+function tier(exercise: Exercise): number {
+  if (exercise.measurement === 'load') return 0;
+  return exercise.requires.some((item) => LIGHT_RESISTANCE.includes(item)) ? 1 : 2;
+}
+
+/**
+ * Ejercicio para la casilla: el mejor nivel de equipo que tenga opciones, y dentro de él, una distinta por
+ * variante (A, B…). Si hay menos opciones que variantes, se repite antes que bajar a uno sin carga.
+ */
 function pickFor(slot: Slot, pool: Exercise[], variant: number, used: Set<string>): Exercise | undefined {
   const candidates = slot.flatMap((pattern) => pool.filter((exercise) => exercise.pattern === pattern && !used.has(exercise.id)));
-  return candidates.length === 0 ? undefined : candidates[variant % candidates.length];
+  if (candidates.length === 0) return undefined;
+  const best = Math.min(...candidates.map(tier));
+  const preferred = candidates.filter((exercise) => tier(exercise) === best);
+  return preferred[variant % preferred.length];
 }
 
 /**
