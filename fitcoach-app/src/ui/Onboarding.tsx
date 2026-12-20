@@ -48,19 +48,32 @@ function toggle<T>(values: T[], value: T): T[] {
   return values.includes(value) ? values.filter((current) => current !== value) : [...values, value];
 }
 
-/** Lo que pregunta el primer ingreso para que la app arme el plan; desde Perfil se vuelve a recorrer con lo guardado. */
+/** Desde Perfil se edita una parte: los datos personales o el plan (objetivo, lugares, días, equipo y zonas). */
+export type ProfileSection = 'datos' | 'plan';
+
+const SECTION_STEPS: Record<ProfileSection, Step[]> = {
+  datos: ['datos'],
+  plan: ['objetivo', 'lugares', 'dias', 'equipo', 'zonas'],
+};
+
+/**
+ * Lo que pregunta el primer ingreso para que la app arme el plan. Desde Perfil (`initial` y `section`) se
+ * recorre solo esa parte con lo guardado; el aviso de salud ya aceptado no se repite.
+ */
 interface OnboardingProps {
   initial?: Profile;
+  section?: ProfileSection;
   onDone: (profile: Profile) => void;
   onCancel?: () => void;
 }
 
-export function Onboarding({ initial, onDone, onCancel }: OnboardingProps) {
-  const [step, setStep] = useState<Step>('datos');
+export function Onboarding({ initial, section, onDone, onCancel }: OnboardingProps) {
+  const sectionSteps = section ? SECTION_STEPS[section] : STEPS;
+  const [step, setStep] = useState<Step>(sectionSteps[0]);
   const [draft, setDraft] = useState(() => toDraft(initial));
   const set = (change: Partial<Draft>) => setDraft((current) => ({ ...current, ...change }));
   const trainsAtHome = draft.practices.some((practice) => practice.place === 'casa');
-  const steps = trainsAtHome ? STEPS : STEPS.filter((current) => current !== 'equipo');
+  const steps = trainsAtHome ? sectionSteps : sectionSteps.filter((current) => current !== 'equipo');
   const index = steps.indexOf(step);
 
   const weight = Number(draft.weight.replace(',', '.'));
@@ -103,25 +116,28 @@ export function Onboarding({ initial, onDone, onCancel }: OnboardingProps) {
       acceptedHealthNoticeAt: initial?.acceptedHealthNoticeAt ?? Date.now(),
     });
 
+  const isLast = index === steps.length - 1;
   const canGoBack = index > 0 || onCancel !== undefined;
-  const next = () => (step === 'aviso' ? finish() : setStep(steps[index + 1]));
+  const next = () => (isLast ? finish() : setStep(steps[index + 1]));
   const back = () => (index === 0 ? onCancel?.() : setStep(steps[index - 1]));
   useBack(back, canGoBack);
 
   return (
     <div className="screen onboarding">
-      <div className="row-stack">
-        <p className="eyebrow">
-          Paso {index + 1} de {steps.length}
-        </p>
-        <div className="segments" aria-hidden="true">
-          {steps.map((current, position) => (
-            <span key={current} className="segment">
-              <i style={{ width: position <= index ? '100%' : '0%' }} />
-            </span>
-          ))}
+      {steps.length > 1 && (
+        <div className="row-stack">
+          <p className="eyebrow">
+            Paso {index + 1} de {steps.length}
+          </p>
+          <div className="segments" aria-hidden="true">
+            {steps.map((current, position) => (
+              <span key={current} className="segment">
+                <i style={{ width: position <= index ? '100%' : '0%' }} />
+              </span>
+            ))}
+          </div>
         </div>
-      </div>
+      )}
 
       {step === 'datos' && (
         <>
@@ -271,8 +287,8 @@ export function Onboarding({ initial, onDone, onCancel }: OnboardingProps) {
 
       <div className="hero-actions onboarding-actions">
         <ActionButton
-          icon={step === 'aviso' ? 'check' : 'arrow-right'}
-          label={step === 'aviso' ? (initial ? 'Guardar' : 'Empezar') : 'Continuar'}
+          icon={isLast ? 'check' : 'arrow-right'}
+          label={isLast ? (initial ? 'Guardar' : 'Empezar') : 'Continuar'}
           disabled={!canContinue[step]}
           onClick={next}
         />

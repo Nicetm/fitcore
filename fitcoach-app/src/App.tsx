@@ -16,7 +16,7 @@ import { storage } from './storage';
 import { AuthScreen } from './ui/AuthScreen';
 import { useCloudAccount } from './useCloudAccount';
 import { NoRoutinesScreen } from './ui/NoRoutinesScreen';
-import { Onboarding } from './ui/Onboarding';
+import { Onboarding, type ProfileSection } from './ui/Onboarding';
 import { ProfileScreen } from './ui/ProfileScreen';
 import { StatsScreen } from './ui/StatsScreen';
 import { WaterCheckSheet } from './ui/WaterCheckSheet';
@@ -32,7 +32,8 @@ export function App() {
   const [water, setWater] = useState<WaterLog>(storage.loadWater);
   const [minimumShown, setMinimumShown] = useState(false);
   const [tab, setTab] = useState<Tab>('home');
-  const [editing, setEditing] = useState(false);
+  /** Parte del perfil que se está editando desde Perfil, si hay. */
+  const [editing, setEditing] = useState<ProfileSection>();
   const [reminderSettings, setReminderSettings] = useState<ReminderSettings>(storage.loadReminders);
   const [reminderError, setReminderError] = useState<string>();
   const [openedReminder, setOpenedReminder] = useState<OpenedReminder>();
@@ -44,7 +45,7 @@ export function App() {
 
   useEffect(installBackButton, []);
   useEffect(() => onReminderOpened(setOpenedReminder), []);
-  useBack(() => setTab('home'), tab !== 'home' && !training.inWorkout && !editing);
+  useBack(() => setTab('home'), tab !== 'home' && !training.inWorkout && editing === undefined);
 
   useEffect(() => {
     const timer = setTimeout(() => setMinimumShown(true), MIN_LOADING_MS);
@@ -91,7 +92,7 @@ export function App() {
   const saveProfile = (next: Profile) => {
     storage.saveProfile(next);
     setProfile(next);
-    setEditing(false);
+    setEditing(undefined);
     if (checks.length === 0) changeChecks([{ at: Date.now(), weightKg: next.weightKg }]);
   };
 
@@ -149,11 +150,13 @@ export function App() {
     if (!minimumShown || !training.loaded || !account.checked) return <LoadingScreen name="FitCoach" />;
     if (account.required && !account.user) return <AuthScreen account={account} />;
     if (!profile || editing) {
+      // Sin perfil se recorre el primer ingreso completo; con perfil, solo la parte que se edita.
       return (
         <Onboarding
           initial={profile ?? undefined}
+          section={profile ? editing : undefined}
           onDone={saveProfile}
-          onCancel={profile ? () => setEditing(false) : undefined}
+          onCancel={profile ? () => setEditing(undefined) : undefined}
         />
       );
     }
@@ -167,7 +170,7 @@ export function App() {
             today={today}
             preferences={training.preferences}
             unit={training.unit}
-            onEdit={() => setEditing(true)}
+            onEdit={setEditing}
             onPreferencesChange={training.changePreferences}
             onUnitChange={training.changeUnit}
             reminders={reminderSettings}
@@ -181,7 +184,7 @@ export function App() {
         ) : setup && training.day ? (
           <TrainingHome training={training} setup={setup} showWeekStats={false} canChooseRoutine showWeekDetail />
         ) : (
-          <NoRoutinesScreen onEdit={() => setEditing(true)} />
+          <NoRoutinesScreen onEdit={() => setEditing('plan')} />
         )}
         <BottomNav tab={tab} tabs={TABS} onChange={setTab} />
         {askingWater && (

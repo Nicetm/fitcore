@@ -11,6 +11,7 @@ import { ageOn, restingKcal, waterGoalMl } from '../domain/health';
 import { glassesLeft, TRAINING_HOUR, WATER_END_HOUR, WATER_START_HOUR, type ReminderSettings } from '../domain/reminders';
 import type { Profile } from '../domain/types';
 import { cloudErrorMessage } from '../cloud';
+import type { ProfileSection } from './Onboarding';
 import type { BackupStatus, CloudAccount } from '../useCloudAccount';
 
 interface ProfileScreenProps {
@@ -18,7 +19,7 @@ interface ProfileScreenProps {
   today: string;
   preferences: Preferences;
   unit: WeightUnit;
-  onEdit: () => void;
+  onEdit: (section: ProfileSection) => void;
   onPreferencesChange: (preferences: Preferences) => void;
   onUnitChange: (unit: WeightUnit) => void;
   reminders: ReminderSettings;
@@ -63,7 +64,7 @@ export function ProfileScreen(props: ProfileScreenProps) {
       </header>
 
       <Field title="Tus datos">
-        <InfoRow icon="user" action={{ label: 'Editar', onClick: onEdit }}>
+        <InfoRow icon="user" action={{ label: 'Editar', onClick: () => onEdit('datos') }}>
           <span className="item-text">{profile.name}</span>
           <span className="muted small">
             {profile.sex === 'mujer' ? 'Mujer' : 'Hombre'} · {ageOn(profile.birthDate, today)} años · nació el {formatLongDate(profile.birthDate)}
@@ -110,7 +111,7 @@ export function ProfileScreen(props: ProfileScreenProps) {
             </InfoRow>
           </li>
         </ul>
-        <button type="button" className="link-button" onClick={onEdit}>
+        <button type="button" className="link-button" onClick={() => onEdit('plan')}>
           Cambiar mi plan
         </button>
       </Field>
