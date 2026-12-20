@@ -1,13 +1,13 @@
 import { describeWeekdays, PLACE_LABELS } from '@fitcore/shared/plan';
 import { useState, type ReactNode } from 'react';
 import { isSameDay, weekDays } from '../domain/history';
-import { type DayStatus, type Upcoming } from '../domain/schedule';
+import { routinesPlannedOn, type DayStatus, type Upcoming } from '../domain/schedule';
 import { repeatedPainZones } from '../domain/pain';
 import { estimateMinutes, muscles, planFor, sessionLoads, type Plan, type PlannedExercise } from '../domain/routine';
 import { activeDuration, countSets, sessionVolumeKg } from '../domain/session';
 import type { PainReport, PlanPlace, PlanRoutine, Preferences, Session, TrainingSetup, WeightUnit, Zone } from '../domain/types';
 import { ActionButton } from './ActionButton';
-import { DayDetailSheet, routinesPlannedOn } from './DayDetailSheet';
+import { DayDetailSheet } from './DayDetailSheet';
 import { ExerciseInfoSheet } from './ExerciseInfoSheet';
 import { formatClock, formatLongDate, formatPrescription, formatVolume, greeting } from './format';
 import { Icon } from '@fitcore/brand/Icons';

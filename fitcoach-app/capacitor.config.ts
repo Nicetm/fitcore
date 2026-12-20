@@ -12,6 +12,11 @@ const config: CapacitorConfig = {
       initialViewportFitValueHint: 'cover',
       style: 'DARK',
     },
+    /** Recordatorios de entrenamiento y agua: la mancuerna de FitCore en naranjo, como los avisos de FitCore. */
+    LocalNotifications: {
+      smallIcon: 'ic_stat_fitcore',
+      iconColor: '#FF7900',
+    },
   },
 };
 

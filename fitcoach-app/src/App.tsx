@@ -7,7 +7,9 @@ import { installBackButton, useBack } from '@fitcore/training/ui/useBack';
 import { useTraining } from '@fitcore/training/ui/useTraining';
 import { useEffect, useMemo, useState } from 'react';
 import { buildSetup } from './domain/plan';
+import { DEFAULT_REMINDERS, plannedReminders, type ReminderSettings } from './domain/reminders';
 import type { Profile, WaterLog } from './domain/types';
+import { replaceReminders } from './notifications';
 import { storage } from './storage';
 import { NoRoutinesScreen } from './ui/NoRoutinesScreen';
 import { Onboarding } from './ui/Onboarding';
@@ -26,6 +28,8 @@ export function App() {
   const [minimumShown, setMinimumShown] = useState(false);
   const [tab, setTab] = useState<Tab>('home');
   const [editing, setEditing] = useState(false);
+  const [reminderSettings, setReminderSettings] = useState<ReminderSettings>(storage.loadReminders);
+  const [reminderError, setReminderError] = useState<string>();
   const setup = useMemo(() => (profile ? buildSetup(profile) : undefined), [profile]);
   const training = useTraining(setup);
   const today = todayInChile(new Date(training.now));
@@ -37,6 +41,22 @@ export function App() {
     const timer = setTimeout(() => setMinimumShown(true), MIN_LOADING_MS);
     return () => clearTimeout(timer);
   }, []);
+
+  /** Los avisos se rehacen con cada cambio de plan, entrenamiento, agua o día; sin perfil se cancelan. */
+  const { loaded, history } = training;
+  useEffect(() => {
+    if (!loaded) return;
+    const reminders = profile && setup ? plannedReminders({ profile, setup, history, water, settings: reminderSettings, now: Date.now() }) : [];
+    replaceReminders(reminders).then(
+      () => setReminderError(undefined),
+      () => setReminderError('No se pudieron programar los recordatorios en el teléfono.'),
+    );
+  }, [loaded, profile, setup, history, water, reminderSettings, today]);
+
+  const changeReminderSettings = (next: ReminderSettings) => {
+    storage.saveReminders(next);
+    setReminderSettings(next);
+  };
 
   const saveProfile = (next: Profile) => {
     storage.saveProfile(next);
@@ -58,6 +78,7 @@ export function App() {
         storage.clear();
         setProfile(null);
         setWater({});
+        setReminderSettings(DEFAULT_REMINDERS);
         setTab('home');
       })
       .catch(training.reportStorageError);
@@ -81,6 +102,8 @@ export function App() {
             onEdit={() => setEditing(true)}
             onPreferencesChange={training.changePreferences}
             onUnitChange={training.changeUnit}
+            reminders={reminderSettings}
+            onRemindersChange={changeReminderSettings}
             onDeleteAll={deleteAll}
           />
         ) : tab === 'stats' ? (
@@ -97,9 +120,9 @@ export function App() {
 
   return (
     <HumanCoachContext value={false}>
-      {training.storageError && (
+      {(training.storageError ?? reminderError) && (
         <p className="alert" role="alert">
-          {training.storageError}
+          {training.storageError ?? reminderError}
         </p>
       )}
       {renderScreen()}

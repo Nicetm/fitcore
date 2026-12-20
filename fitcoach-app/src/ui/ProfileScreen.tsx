@@ -8,6 +8,7 @@ import { Sheet } from '@fitcore/training/ui/Sheet';
 import { UnitToggle } from '@fitcore/training/ui/UnitToggle';
 import { useState, type ReactNode } from 'react';
 import { ageOn, restingKcal, waterGoalMl } from '../domain/health';
+import { TRAINING_HOUR, WATER_HOURS, type ReminderSettings } from '../domain/reminders';
 import type { Profile } from '../domain/types';
 
 interface ProfileScreenProps {
@@ -18,11 +19,14 @@ interface ProfileScreenProps {
   onEdit: () => void;
   onPreferencesChange: (preferences: Preferences) => void;
   onUnitChange: (unit: WeightUnit) => void;
+  reminders: ReminderSettings;
+  onRemindersChange: (settings: ReminderSettings) => void;
   onDeleteAll: () => void;
 }
 
 /** Lo que el usuario le contó a su coach, para revisarlo y cambiarlo; con eso la app arma el plan. */
-export function ProfileScreen({ profile, today, preferences, unit, onEdit, onPreferencesChange, onUnitChange, onDeleteAll }: ProfileScreenProps) {
+export function ProfileScreen(props: ProfileScreenProps) {
+  const { profile, today, preferences, unit, onEdit, onPreferencesChange, onUnitChange, reminders, onRemindersChange, onDeleteAll } = props;
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const trainsAtHome = profile.practices.some((practice) => practice.place === 'casa');
 
@@ -87,18 +91,35 @@ export function ProfileScreen({ profile, today, preferences, unit, onEdit, onPre
       </Field>
 
       <Field title="Antes de entrenar">
-        <button
-          type="button"
-          className={preferences.askDayCheck ? 'row-card toggle-row is-on' : 'row-card toggle-row'}
-          aria-pressed={preferences.askDayCheck}
-          onClick={() => onPreferencesChange({ ...preferences, askDayCheck: !preferences.askDayCheck })}
-        >
-          <span className="thumb" aria-hidden="true">
-            <Icon name="help" size="md" />
-          </span>
-          <span className="item-text row-main">Preguntar «¿Cómo llegas hoy?»</span>
-          <span className="switch" aria-hidden="true" />
-        </button>
+        <ToggleRow
+          icon="help"
+          title="Preguntar «¿Cómo llegas hoy?»"
+          on={preferences.askDayCheck}
+          onToggle={() => onPreferencesChange({ ...preferences, askDayCheck: !preferences.askDayCheck })}
+        />
+      </Field>
+
+      <Field title="Recordatorios">
+        <ul className="row-list">
+          <li>
+            <ToggleRow
+              icon="calendar"
+              title="Entrenamiento"
+              detail={`A las ${TRAINING_HOUR}:00 los días que te toca`}
+              on={reminders.training}
+              onToggle={() => onRemindersChange({ ...reminders, training: !reminders.training })}
+            />
+          </li>
+          <li>
+            <ToggleRow
+              icon="drop"
+              title="Agua"
+              detail={`Cada 2 horas, de ${WATER_HOURS[0]}:00 a ${WATER_HOURS[WATER_HOURS.length - 1]}:00, hasta cumplir tu meta`}
+              on={reminders.water}
+              onToggle={() => onRemindersChange({ ...reminders, water: !reminders.water })}
+            />
+          </li>
+        </ul>
       </Field>
 
       <ActionButton icon="stop" label="Borrar mis datos" variant="ghost" onClick={() => setConfirmingDelete(true)} />
@@ -124,6 +145,29 @@ function Field({ title, children }: { title: string; children: ReactNode }) {
       <h2 className="section-title">{title}</h2>
       {children}
     </section>
+  );
+}
+
+interface ToggleRowProps {
+  icon: IconName;
+  title: string;
+  detail?: string;
+  on: boolean;
+  onToggle: () => void;
+}
+
+function ToggleRow({ icon, title, detail, on, onToggle }: ToggleRowProps) {
+  return (
+    <button type="button" className={on ? 'row-card toggle-row is-on' : 'row-card toggle-row'} aria-pressed={on} onClick={onToggle}>
+      <span className="thumb" aria-hidden="true">
+        <Icon name={icon} size="md" />
+      </span>
+      <span className="row-main row-stack">
+        <span className="item-text">{title}</span>
+        {detail && <span className="muted small">{detail}</span>}
+      </span>
+      <span className="switch" aria-hidden="true" />
+    </button>
   );
 }
 

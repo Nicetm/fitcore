@@ -1,7 +1,7 @@
 import { weekdayOf, type Weekday } from '@fitcore/shared/plan';
 import { isSameDay, sessionsInWeekOf } from './history';
 import { nextRoutine } from './routine';
-import type { PlanRoutine, Session, TrainingPlan } from './types';
+import type { PlanPlace, PlanRoutine, Session, TrainingPlan, TrainingSetup } from './types';
 
 const DAYS_PER_WEEK = 7;
 
@@ -29,6 +29,12 @@ export function isScheduled(plan: TrainingPlan): boolean {
 
 function routinesOn(plan: TrainingPlan, weekday: Weekday): PlanRoutine[] {
   return plan.routines.filter((routine) => routine.days.includes(weekday));
+}
+
+/** Rutinas de todos los planes (gimnasio y casa) asignadas al día de la semana de `day`, con su lugar. */
+export function routinesPlannedOn(setup: TrainingSetup, day: Date): { routine: PlanRoutine; place: PlanPlace }[] {
+  const weekday = weekdayOf(day);
+  return setup.plans.flatMap((plan) => routinesOn(plan, weekday).map((routine) => ({ routine, place: plan.place })));
 }
 
 function startOfDay(timestamp: number): Date {

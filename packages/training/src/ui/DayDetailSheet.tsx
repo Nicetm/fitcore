@@ -1,15 +1,10 @@
-import { PLACE_LABELS, weekdayOf } from '@fitcore/shared/plan';
+import { PLACE_LABELS } from '@fitcore/shared/plan';
 import { isSameDay } from '../domain/history';
+import { routinesPlannedOn } from '../domain/schedule';
 import { activeDuration, countSets, sessionVolumeKg } from '../domain/session';
-import type { PlanPlace, PlanRoutine, Session, SessionExercise, TrainingSetup, WeightUnit } from '../domain/types';
+import type { Session, SessionExercise, TrainingSetup, WeightUnit } from '../domain/types';
 import { formatClock, formatLongDate, formatPrescription, formatVolume } from './format';
 import { Sheet } from './Sheet';
-
-/** Rutinas del plan (de cualquier lugar) asignadas al día de la semana de `day`. */
-export function routinesPlannedOn(setup: TrainingSetup, day: Date): { routine: PlanRoutine; place: PlanPlace }[] {
-  const weekday = weekdayOf(day);
-  return setup.plans.flatMap(({ place, routines }) => routines.filter((routine) => routine.days.includes(weekday)).map((routine) => ({ routine, place })));
-}
 
 interface DayDetailSheetProps {
   day: Date;
