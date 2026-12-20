@@ -12,7 +12,8 @@ import { DEFAULT_REMINDERS, plannedReminders, type ReminderSettings } from './do
 import type { Profile, WaterLog } from './domain/types';
 import { onReminderOpened, replaceReminders, type OpenedReminder } from './notifications';
 import { storage } from './storage';
-import { useCloudBackup } from './useCloudBackup';
+import { AuthScreen } from './ui/AuthScreen';
+import { useCloudAccount } from './useCloudAccount';
 import { NoRoutinesScreen } from './ui/NoRoutinesScreen';
 import { Onboarding } from './ui/Onboarding';
 import { ProfileScreen } from './ui/ProfileScreen';
@@ -64,7 +65,7 @@ export function App() {
     setReminderSettings(next);
   };
 
-  const backup = useCloudBackup({
+  const account = useCloudAccount({
     training,
     local: { profile, water, reminders: reminderSettings },
     applyLocal: (data) => {
@@ -101,28 +102,36 @@ export function App() {
     // Solo reacciona al aviso tocado; `addGlass` usa el agua de este momento.
   }, [openedReminder]);
 
-  /** Borra del teléfono el perfil, el agua y los entrenamientos; el respaldo en Google se mantiene y se sale de la cuenta. */
-  const deleteAll = () => {
-    Promise.all([training.clearData(), backup.user ? backup.disconnect() : undefined])
-      .then(() => {
-        storage.clear();
-        setProfile(null);
-        setWater({});
-        setReminderSettings(DEFAULT_REMINDERS);
-        setTab('home');
-      })
-      .catch(training.reportStorageError);
+  /** Deja el teléfono sin perfil, agua ni entrenamientos, como recién instalado. */
+  const clearPhone = async () => {
+    await training.clearData();
+    storage.clear();
+    setProfile(null);
+    setWater({});
+    setReminderSettings(DEFAULT_REMINDERS);
+    setTab('home');
+  };
+
+  /** Al salir se vacía el teléfono: quien entre después no ve ni mezcla los datos de otra cuenta. */
+  const signOut = async () => {
+    await account.signOut();
+    await clearPhone();
+  };
+
+  const deleteAccount = async () => {
+    await account.deleteAccount();
+    await clearPhone();
   };
 
   const renderScreen = () => {
-    if (!minimumShown || !training.loaded) return <LoadingScreen name="FitCoach" />;
+    if (!minimumShown || !training.loaded || !account.checked) return <LoadingScreen name="FitCoach" />;
+    if (account.required && !account.user) return <AuthScreen account={account} />;
     if (!profile || editing) {
       return (
         <Onboarding
           initial={profile ?? undefined}
           onDone={saveProfile}
           onCancel={profile ? () => setEditing(false) : undefined}
-          backup={profile ? undefined : backup}
         />
       );
     }
@@ -141,8 +150,9 @@ export function App() {
             onUnitChange={training.changeUnit}
             reminders={reminderSettings}
             onRemindersChange={changeReminderSettings}
-            backup={backup}
-            onDeleteAll={deleteAll}
+            account={account}
+            onSignOut={signOut}
+            onDelete={account.user ? deleteAccount : clearPhone}
           />
         ) : tab === 'stats' ? (
           <StatsScreen training={training} profile={profile} today={today} waterMl={water[today] ?? 0} />

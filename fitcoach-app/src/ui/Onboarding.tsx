@@ -5,8 +5,6 @@ import { ActionButton } from '@fitcore/training/ui/ActionButton';
 import { useBack } from '@fitcore/training/ui/useBack';
 import { useState, type ReactNode } from 'react';
 import type { Equipment, Goal, Place, Practice, Profile, Sex, Weekday, Zone } from '../domain/types';
-import type { CloudBackup } from '../useCloudBackup';
-import { BackupCard } from './BackupCard';
 
 const GOALS = Object.keys(GOAL_LABELS) as Goal[];
 const PLACES: Place[] = ['gimnasio', 'casa'];
@@ -55,11 +53,9 @@ interface OnboardingProps {
   initial?: Profile;
   onDone: (profile: Profile) => void;
   onCancel?: () => void;
-  /** Primer ingreso: quien ya respaldó en Google puede traer sus datos en vez de responder todo. */
-  backup?: CloudBackup;
 }
 
-export function Onboarding({ initial, onDone, onCancel, backup }: OnboardingProps) {
+export function Onboarding({ initial, onDone, onCancel }: OnboardingProps) {
   const [step, setStep] = useState<Step>('datos');
   const [draft, setDraft] = useState(() => toDraft(initial));
   const set = (change: Partial<Draft>) => setDraft((current) => ({ ...current, ...change }));
@@ -138,14 +134,8 @@ export function Onboarding({ initial, onDone, onCancel, backup }: OnboardingProp
             </div>
           )}
           <Heading title={initial ? 'Tus datos' : 'Hola, soy tu coach'}>
-            Con estos datos te armo el plan y calculo lo que gastas. Todo queda en este teléfono.
+            Con estos datos te armo el plan y calculo lo que gastas.
           </Heading>
-          {backup?.available && (
-            <div className="row-stack">
-              <span className="muted small">¿Ya usabas FitCoach y respaldaste en Google?</span>
-              <BackupCard backup={backup} />
-            </div>
-          )}
           <label className="field">
             <span className="eyebrow">Nombre</span>
             <input className="text-field" value={draft.name} onChange={(event) => set({ name: event.target.value })} autoComplete="given-name" />

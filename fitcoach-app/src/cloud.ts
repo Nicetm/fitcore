@@ -6,9 +6,9 @@ import type { ReminderSettings } from './domain/reminders';
 import type { Profile, WaterLog } from './domain/types';
 
 /**
- * Respaldo opcional en Firebase con la cuenta de Google. La app sigue guardando todo en el teléfono; con la
- * sesión de Google iniciada, además copia los datos a Firestore (`users/{uid}` y `users/{uid}/sessions/{id}`),
- * que solo puede leer y escribir el mismo usuario según las reglas de seguridad del proyecto.
+ * Cuenta de FitCoach en Firebase (Google o correo y clave). La app sigue guardando todo en el teléfono y
+ * además copia los datos a Firestore (`users/{uid}` y `users/{uid}/sessions/{id}`), que solo puede leer y
+ * escribir el mismo usuario según las reglas de seguridad del proyecto.
  */
 
 export interface CloudUser {
@@ -29,7 +29,7 @@ export interface CloudData {
 
 export class CloudError extends Error {}
 
-/** En el navegador no hay Firebase nativo: el respaldo solo existe en la app instalada. */
+/** En el navegador no hay Firebase nativo: la cuenta solo existe en la app instalada. */
 export const cloudAvailable = Capacitor.isNativePlatform();
 
 const userReference = (uid: string) => `users/${uid}`;
@@ -40,25 +40,64 @@ function plain<T>(value: T): T {
   return JSON.parse(JSON.stringify(value)) as T;
 }
 
-function toCloudUser(user: { uid: string; email: string | null; displayName: string | null } | null): CloudUser | null {
-  return user && { uid: user.uid, email: user.email, name: user.displayName };
+function toCloudUser(user: { uid: string; email: string | null; displayName: string | null } | null): CloudUser {
+  if (!user) throw new CloudError('No se pudo entrar. Intenta de nuevo.');
+  return { uid: user.uid, email: user.email, name: user.displayName };
+}
+
+function errorCode(error: unknown): string | undefined {
+  return (error as { code?: string } | null)?.code;
+}
+
+/** Cerrar la ventana de Google sin elegir cuenta no es un error. */
+export function isSignInCanceled(error: unknown): boolean {
+  return errorCode(error) === ErrorCode.SignInCanceled;
+}
+
+const AUTH_MESSAGES: Record<string, string> = {
+  'auth/invalid-credential': 'Correo o clave incorrectos.',
+  'auth/wrong-password': 'Correo o clave incorrectos.',
+  'auth/user-not-found': 'No hay una cuenta con ese correo.',
+  'auth/invalid-email': 'El correo no es válido.',
+  'auth/email-already-in-use': 'Ya hay una cuenta con ese correo. Entra con tu clave o con Google.',
+  'auth/weak-password': 'La clave es muy débil.',
+  'auth/network-request-failed': 'Sin conexión. Conéctate a internet para entrar.',
+  'auth/too-many-requests': 'Demasiados intentos. Espera unos minutos y vuelve a intentar.',
+  'auth/requires-recent-login': 'Por seguridad, sal y vuelve a entrar antes de eliminar tu cuenta.',
+};
+
+/** Mensaje para el usuario de un error de la cuenta (los códigos vienen de Firebase Authentication). */
+export function cloudErrorMessage(error: unknown): string {
+  if (error instanceof CloudError) return error.message;
+  const code = errorCode(error);
+  return (code && AUTH_MESSAGES[code]) ?? 'Ocurrió un error. Intenta de nuevo.';
 }
 
 export async function currentCloudUser(): Promise<CloudUser | null> {
   if (!cloudAvailable) return null;
   const { user } = await FirebaseAuthentication.getCurrentUser();
+  return user && toCloudUser(user);
+}
+
+export async function signInWithGoogle(): Promise<CloudUser> {
+  const { user } = await FirebaseAuthentication.signInWithGoogle();
   return toCloudUser(user);
 }
 
-export async function signInToCloud(): Promise<CloudUser> {
-  const { user } = await FirebaseAuthentication.signInWithGoogle();
-  const signedIn = toCloudUser(user);
-  if (!signedIn) throw new CloudError('No se pudo entrar con Google.');
-  return signedIn;
+export async function signInWithEmail(email: string, password: string): Promise<CloudUser> {
+  const { user } = await FirebaseAuthentication.signInWithEmailAndPassword({ email, password });
+  return toCloudUser(user);
 }
 
-export function isSignInCanceled(error: unknown): boolean {
-  return (error as { code?: string } | null)?.code === ErrorCode.SignInCanceled;
+export async function createEmailAccount(email: string, password: string): Promise<CloudUser> {
+  const { user } = await FirebaseAuthentication.createUserWithEmailAndPassword({ email, password });
+  return toCloudUser(user);
+}
+
+/** Correo de Firebase para elegir una clave nueva, en español. */
+export async function sendPasswordReset(email: string): Promise<void> {
+  await FirebaseAuthentication.setLanguageCode({ languageCode: 'es' });
+  await FirebaseAuthentication.sendPasswordResetEmail({ email });
 }
 
 export async function signOutOfCloud(): Promise<void> {
@@ -90,4 +129,16 @@ export async function writeCloudSessions(uid: string, sessions: Session[]): Prom
         .map((session) => ({ type: 'set', reference: `${sessionsReference(uid)}/${session.id}`, data: plain(session) })),
     });
   }
+}
+
+/** Borra todo lo respaldado y la cuenta misma. Firebase puede pedir haber entrado hace poco (`requires-recent-login`). */
+export async function deleteCloudAccount(uid: string): Promise<void> {
+  const { snapshots } = await FirebaseFirestore.getCollection({ reference: sessionsReference(uid) });
+  const references = [...snapshots.map(({ path }) => path), userReference(uid)];
+  for (let start = 0; start < references.length; start += BATCH_LIMIT) {
+    await FirebaseFirestore.writeBatch({
+      operations: references.slice(start, start + BATCH_LIMIT).map((reference) => ({ type: 'delete', reference })),
+    });
+  }
+  await FirebaseAuthentication.deleteUser();
 }

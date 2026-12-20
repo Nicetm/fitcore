@@ -3,9 +3,8 @@ import { useEffect, useRef, useState } from 'react';
 import {
   cloudAvailable,
   currentCloudUser,
-  isSignInCanceled,
+  deleteCloudAccount,
   readCloud,
-  signInToCloud,
   signOutOfCloud,
   writeCloudData,
   writeCloudSessions,
@@ -15,21 +14,21 @@ import {
 import type { ReminderSettings } from './domain/reminders';
 import type { Profile, WaterLog } from './domain/types';
 
-/** Lo que la app guarda fuera del entrenamiento y que el respaldo puede traer de vuelta. */
+/** Lo que la app guarda fuera del entrenamiento y que la cuenta puede traer de vuelta. */
 export interface LocalData {
   profile: Profile | null;
   water: WaterLog;
   reminders: ReminderSettings;
 }
 
-interface CloudBackupInput {
+interface CloudAccountInput {
   training: Training;
   local: LocalData;
-  /** Reemplaza en el teléfono el perfil, el agua y los recordatorios por los que vienen del respaldo. */
+  /** Reemplaza en el teléfono el perfil, el agua y los recordatorios por los que vienen de la cuenta. */
   applyLocal: (data: LocalData) => void;
 }
 
-export type BackupStatus = 'off' | 'syncing' | 'saved' | 'error';
+export type BackupStatus = 'syncing' | 'saved' | 'error';
 
 /** Por día se queda lo más alto entre los dos registros de agua. */
 function mergeWater(a: WaterLog, b: WaterLog): WaterLog {
@@ -39,13 +38,16 @@ function mergeWater(a: WaterLog, b: WaterLog): WaterLog {
 }
 
 /**
- * Respaldo opcional con Google. Al entrar (o al abrir la app con la sesión iniciada) junta lo del teléfono y lo
- * de la cuenta: en un teléfono sin perfil se trae todo lo respaldado; con perfil, manda el del teléfono, y
- * en ambos casos se suman las sesiones y el agua de cada día. Después, cada cambio se copia a la cuenta.
+ * Cuenta obligatoria de FitCoach con respaldo en Firebase. Al entrar (o al abrir la app con la sesión iniciada)
+ * junta lo del teléfono y lo de la cuenta: en un teléfono sin perfil se trae todo lo respaldado; con perfil,
+ * manda el del teléfono. En ambos casos se suman las sesiones y el agua de cada día. Después, cada cambio se
+ * copia a la cuenta.
  */
-export function useCloudBackup({ training, local, applyLocal }: CloudBackupInput) {
+export function useCloudAccount({ training, local, applyLocal }: CloudAccountInput) {
+  /** Ya se sabe si hay una sesión iniciada en este teléfono. */
+  const [checked, setChecked] = useState(!cloudAvailable);
   const [user, setUser] = useState<CloudUser | null>(null);
-  const [status, setStatus] = useState<BackupStatus>('off');
+  const [status, setStatus] = useState<BackupStatus>('syncing');
   const [synced, setSynced] = useState(false);
   /** Sesiones que ya están en la cuenta, para subir solo las nuevas. */
   const uploaded = useRef(new Set<string>());
@@ -63,11 +65,7 @@ export function useCloudBackup({ training, local, applyLocal }: CloudBackupInput
       unit: fromCloud ? cloud.data?.unit : undefined,
     });
     const water = mergeWater(local.water, cloud.data?.water ?? {});
-    applyLocal(
-      fromCloud && cloud.data
-        ? { profile: cloud.data.profile, water, reminders: cloud.data.reminders }
-        : { ...local, water },
-    );
+    applyLocal(fromCloud && cloud.data ? { profile: cloud.data.profile, water, reminders: cloud.data.reminders } : { ...local, water });
     const inCloud = new Set(cloud.sessions.map((session) => session.id));
     await writeCloudSessions(signedIn.uid, history.filter((session) => !inCloud.has(session.id)));
     uploaded.current = new Set([...inCloud, ...history.map((session) => session.id)]);
@@ -75,15 +73,19 @@ export function useCloudBackup({ training, local, applyLocal }: CloudBackupInput
     setStatus('saved');
   };
 
-  /** Con la sesión de Google ya iniciada, se junta lo de la cuenta apenas carga el teléfono. */
+  /** Con la sesión ya iniciada en el teléfono, se junta lo de la cuenta apenas carga. */
   useEffect(() => {
     if (!loaded || !cloudAvailable) return;
     currentCloudUser()
       .then((signedIn) => {
         setUser(signedIn);
+        setChecked(true);
         if (signedIn) return sync(signedIn);
       })
-      .catch(fail);
+      .catch(() => {
+        setChecked(true);
+        fail();
+      });
     // Solo al terminar de cargar: `sync` usa lo que hay en el teléfono en ese momento.
   }, [loaded]);
 
@@ -108,28 +110,32 @@ export function useCloudBackup({ training, local, applyLocal }: CloudBackupInput
     });
   }, [user, synced, history]);
 
-  const connect = async () => {
-    let signedIn: CloudUser | undefined;
-    try {
-      signedIn = await signInToCloud();
-    } catch (error) {
-      // Cerrar la ventana de Google sin elegir cuenta no es un error.
-      if (!isSignInCanceled(error)) fail();
-      return;
-    }
+  const forget = () => {
+    setUser(null);
+    setSynced(false);
+    uploaded.current = new Set();
+  };
+
+  /** Entra con Google o con correo (`signIn`) y junta los datos; los errores de la cuenta los muestra quien llama. */
+  const enter = async (signIn: () => Promise<CloudUser>) => {
+    const signedIn = await signIn();
     setUser(signedIn);
     await sync(signedIn).catch(fail);
   };
 
-  const disconnect = async () => {
+  const signOut = async () => {
     await signOutOfCloud();
-    setUser(null);
-    setSynced(false);
-    setStatus('off');
-    uploaded.current = new Set();
+    forget();
   };
 
-  return { available: cloudAvailable, user, status, connect, disconnect };
+  /** Borra lo respaldado y la cuenta. */
+  const deleteAccount = async () => {
+    if (!user) return;
+    await deleteCloudAccount(user.uid);
+    forget();
+  };
+
+  return { required: cloudAvailable, checked, user, status, enter, signOut, deleteAccount };
 }
 
-export type CloudBackup = ReturnType<typeof useCloudBackup>;
+export type CloudAccount = ReturnType<typeof useCloudAccount>;

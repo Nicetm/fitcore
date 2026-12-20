@@ -10,8 +10,8 @@ import { useState, type ReactNode } from 'react';
 import { ageOn, restingKcal, waterGoalMl } from '../domain/health';
 import { glassesLeft, TRAINING_HOUR, WATER_END_HOUR, WATER_START_HOUR, type ReminderSettings } from '../domain/reminders';
 import type { Profile } from '../domain/types';
-import type { CloudBackup } from '../useCloudBackup';
-import { BackupCard } from './BackupCard';
+import { cloudErrorMessage } from '../cloud';
+import type { BackupStatus, CloudAccount } from '../useCloudAccount';
 
 interface ProfileScreenProps {
   profile: Profile;
@@ -23,14 +23,36 @@ interface ProfileScreenProps {
   onUnitChange: (unit: WeightUnit) => void;
   reminders: ReminderSettings;
   onRemindersChange: (settings: ReminderSettings) => void;
-  backup: CloudBackup;
-  onDeleteAll: () => void;
+  account: CloudAccount;
+  /** Sale de la cuenta y deja el teléfono sin datos; lo respaldado se mantiene. */
+  onSignOut: () => Promise<void>;
+  /** Con cuenta: la elimina con todo lo respaldado. Sin cuenta (navegador): borra los datos del teléfono. */
+  onDelete: () => Promise<void>;
 }
+
+const BACKUP_TEXT: Record<BackupStatus, string> = {
+  syncing: 'Respaldando…',
+  saved: 'Respaldado. Si cambias de teléfono, entra con esta misma cuenta.',
+  error: 'No se pudo respaldar. Revisa tu conexión; se reintenta con el próximo cambio.',
+};
 
 /** Lo que el usuario le contó a su coach, para revisarlo y cambiarlo; con eso la app arma el plan. */
 export function ProfileScreen(props: ProfileScreenProps) {
-  const { profile, today, preferences, unit, onEdit, onPreferencesChange, onUnitChange, reminders, onRemindersChange, backup, onDeleteAll } = props;
+  const { profile, today, preferences, unit, onEdit, onPreferencesChange, onUnitChange, reminders, onRemindersChange, account, onSignOut, onDelete } = props;
   const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const [working, setWorking] = useState(false);
+  const [error, setError] = useState<string>();
+
+  const act = async (action: () => Promise<void>) => {
+    setWorking(true);
+    setError(undefined);
+    try {
+      await action();
+    } catch (caught) {
+      setError(cloudErrorMessage(caught));
+      setWorking(false);
+    }
+  };
   const trainsAtHome = profile.practices.some((practice) => practice.place === 'casa');
 
   return (
@@ -125,26 +147,37 @@ export function ProfileScreen(props: ProfileScreenProps) {
         </ul>
       </Field>
 
-      {backup.available && (
-        <Field title="Respaldo">
-          <BackupCard backup={backup} />
+      {account.user && (
+        <Field title="Cuenta">
+          <InfoRow icon="user">
+            <span className="item-text">{account.user.email ?? account.user.name ?? 'Tu cuenta'}</span>
+            <span className="muted small">{BACKUP_TEXT[account.status]}</span>
+          </InfoRow>
+          <ActionButton icon="logout" label="Cerrar sesión" variant="ghost" onClick={() => void act(onSignOut)} />
         </Field>
       )}
 
-      <ActionButton icon="stop" label="Borrar mis datos" variant="ghost" onClick={() => setConfirmingDelete(true)} />
+      <ActionButton
+        icon="stop"
+        label={account.user ? 'Eliminar mi cuenta' : 'Borrar mis datos'}
+        variant="ghost"
+        onClick={() => setConfirmingDelete(true)}
+      />
+      {error && !confirmingDelete && <p className="banner">{error}</p>}
 
       {confirmingDelete && (
         <Sheet
-          title="Borrar mis datos"
+          title={account.user ? 'Eliminar mi cuenta' : 'Borrar mis datos'}
           subtitle={
-            backup.user
-              ? 'Se borran tu perfil, tus entrenamientos y tu registro de agua de este teléfono, y se cierra tu cuenta de Google. Lo respaldado en tu cuenta se mantiene.'
+            account.user
+              ? 'Se borran tu cuenta, todo lo respaldado y los datos de este teléfono: perfil, entrenamientos y agua. No se puede deshacer.'
               : 'Se borran tu perfil, tus entrenamientos y tu registro de agua de este teléfono. No se puede deshacer.'
           }
           onClose={() => setConfirmingDelete(false)}
         >
+          {error && <p className="banner">{error}</p>}
           <div className="sheet-actions">
-            <ActionButton icon="check" label="Borrar todo" onClick={onDeleteAll} />
+            <ActionButton icon="check" label={working ? 'Eliminando…' : 'Eliminar todo'} disabled={working} onClick={() => void act(onDelete)} />
           </div>
         </Sheet>
       )}

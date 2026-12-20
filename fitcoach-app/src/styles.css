@@ -15,6 +15,23 @@
   text-align: center;
 }
 
+/* ---------- Entrada (cuenta) ---------- */
+
+.auth {
+  justify-content: center;
+}
+
+.auth-intro,
+.auth-divider {
+  text-align: center;
+}
+
+.auth-links {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
 .onboarding .segments {
   padding: 0;
 }
