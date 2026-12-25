@@ -1,15 +1,30 @@
 import { clampWeight, DEFAULT_FEEDBACK } from './progression';
-import type { Feedback, Measurement, Session, SessionExercise, WorkSet } from './types';
+import type { Exercise, Feedback, Session, SessionExercise, WorkSet } from './types';
 
 export const MIN_SET_VALUE = 1;
 export const PREPARE_SECONDS = 10;
 /** Tiempo para cambiar la valoración propuesta antes de pasar solo al siguiente ejercicio. */
 const RATING_SECONDS = 15;
-const VALUE_STEP: Record<Measurement, number> = { load: 1, reps: 1, time: 5 };
+/** Cómo se muestra y se ajusta el valor de una serie (que siempre se guarda en repeticiones o segundos). */
+export interface ValueUnit {
+  /** Rótulo del campo: «Reps», «Segundos», «Minutos». */
+  label: string;
+  /** Unidad junto al número: «reps», «s», «min». */
+  short: string;
+  /** Repeticiones o segundos que vale cada unidad mostrada. */
+  factor: number;
+  /** Incremento de los botones +/−, en repeticiones o segundos. */
+  step: number;
+}
 
-/** Incremento de los botones +/− para repeticiones o segundos. */
-export function valueStep(measurement: Measurement): number {
-  return VALUE_STEP[measurement];
+const REPS_UNIT: ValueUnit = { label: 'Reps', short: 'reps', factor: 1, step: 1 };
+const SECONDS_UNIT: ValueUnit = { label: 'Segundos', short: 's', factor: 1, step: 5 };
+/** El cardio dura minutos: se muestra y se ajusta de a un minuto. */
+const MINUTES_UNIT: ValueUnit = { label: 'Minutos', short: 'min', factor: 60, step: 60 };
+
+export function valueUnit(exercise: Exercise): ValueUnit {
+  if (exercise.measurement !== 'time') return REPS_UNIT;
+  return exercise.pattern === 'cardio' ? MINUTES_UNIT : SECONDS_UNIT;
 }
 
 export type SessionAction =
@@ -27,7 +42,9 @@ export type SessionAction =
   | { type: 'complete-all'; exerciseIndex: number; now: number }
   | { type: 'pause'; now: number }
   | { type: 'resume'; now: number }
-  | { type: 'finish'; now: number };
+  | { type: 'finish'; now: number }
+  /** Vuelve a la sesión desde el resumen, si se terminó por error; el rato en el resumen cuenta como pausa. */
+  | { type: 'reopen'; now: number };
 
 /** Duración de la sesión sin contar las pausas. */
 export function activeDuration(session: Session, now: number): number {
@@ -74,7 +91,7 @@ export function sessionVolumeKg(session: Session): number {
 }
 
 /** Siguiente ejercicio sin completar después de `fromIndex`, recorriendo la sesión de forma circular. */
-function findNextExerciseIndex(session: Session, fromIndex: number): number | undefined {
+export function findNextExerciseIndex(session: Session, fromIndex: number): number | undefined {
   const count = session.exercises.length;
   for (let offset = 1; offset < count; offset += 1) {
     const index = (fromIndex + offset) % count;
@@ -127,6 +144,9 @@ export function sessionReducer(session: Session, action: SessionAction): Session
       const active = resume(session, action.now);
       return { ...active, rest: undefined, setTimer: undefined, startedSet: undefined, ratingEndsAt: undefined, finishedAt: action.now };
     }
+    case 'reopen':
+      if (session.finishedAt === undefined) return session;
+      return { ...session, finishedAt: undefined, pausedMs: (session.pausedMs ?? 0) + Math.max(0, action.now - session.finishedAt) };
   }
 }
 

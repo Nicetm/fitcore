@@ -6,6 +6,7 @@ import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
+import android.service.notification.StatusBarNotification;
 import androidx.core.app.NotificationCompat;
 import androidx.core.app.NotificationManagerCompat;
 
@@ -63,5 +64,17 @@ final class WaterNotifications {
             .addAction(0, "Sí", answer(context, id, true))
             .addAction(0, "No", answer(context, id, false));
         manager.notify(id, builder.build());
+    }
+
+    /** Quita de la barra los avisos de agua sin responder; devuelve si había alguno. */
+    static boolean dismissShown(Context context) {
+        NotificationManager manager = context.getSystemService(NotificationManager.class);
+        boolean any = false;
+        for (StatusBarNotification shown : manager.getActiveNotifications()) {
+            if (!CHANNEL_ID.equals(shown.getNotification().getChannelId())) continue;
+            manager.cancel(shown.getId());
+            any = true;
+        }
+        return any;
     }
 }

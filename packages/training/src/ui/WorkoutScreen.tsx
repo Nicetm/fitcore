@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { findLastPerformance } from '../domain/history';
 import { compareTrend, lastPerformed, nextPrescription, progressionReason, type Trend } from '../domain/progression';
 import { hasAdjustableLoad } from '../domain/routine';
@@ -28,12 +28,14 @@ interface WorkoutScreenProps {
   onBack: () => void;
   onPain: (exerciseIndex: number, reports: PainReport[]) => void;
   onSkip: (exerciseIndex: number) => void;
+  /** Botón extra de la app que lo usa, junto a la pausa (p. ej. el control por voz de FitCoach). */
+  headerAction?: ReactNode;
 }
 
 const TREND_VERBS: Record<Trend, string> = { up: 'sube a', same: 'repites', down: 'baja a' };
 
 export function WorkoutScreen(props: WorkoutScreenProps) {
-  const { session, history, unit, dispatch, onBack, onPain, onSkip } = props;
+  const { session, history, unit, dispatch, onBack, onPain, onSkip, headerAction } = props;
   /** En pausa los cronómetros se muestran detenidos en el momento de la pausa. */
   const now = session.pausedAt ?? props.now;
   const paused = session.pausedAt !== undefined;
@@ -76,14 +78,17 @@ export function WorkoutScreen(props: WorkoutScreenProps) {
             Ejercicio {exerciseIndex + 1} de {session.exercises.length}
           </span>
         </div>
-        <button
-          type="button"
-          className="icon-button pause-button"
-          aria-label={paused ? 'Reanudar sesión' : 'Pausar sesión'}
-          onClick={() => dispatch({ type: paused ? 'resume' : 'pause', now: Date.now() })}
-        >
-          <Icon name={paused ? 'play' : 'pause'} size="md" />
-        </button>
+        <div className="workout-header-actions">
+          {headerAction}
+          <button
+            type="button"
+            className="icon-button pause-button"
+            aria-label={paused ? 'Reanudar sesión' : 'Pausar sesión'}
+            onClick={() => dispatch({ type: paused ? 'resume' : 'pause', now: Date.now() })}
+          >
+            <Icon name={paused ? 'play' : 'pause'} size="md" />
+          </button>
+        </div>
       </header>
 
       <div className="segments">

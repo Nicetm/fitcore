@@ -19,7 +19,9 @@ export type Equipment =
   | 'kettlebell'
   | 'trx'
   | 'machine'
-  | 'cable';
+  | 'cable'
+  /** Tobilleras para enganchar el pie a la polea baja. */
+  | 'ankle-straps';
 
 /** Zonas del cuerpo que un ejercicio puede exigir o que pueden molestar. */
 export type Zone = 'neck' | 'shoulder' | 'elbow' | 'wrist' | 'upper-back' | 'ribs' | 'lumbar' | 'hip' | 'knee' | 'ankle';
@@ -107,6 +109,7 @@ export const EQUIPMENT_LABELS: Record<Equipment, string> = {
   trx: 'TRX',
   machine: 'Máquinas',
   cable: 'Poleas',
+  'ankle-straps': 'Tobilleras para polea',
 };
 
 export const ALL_EQUIPMENT: Equipment[] = [
@@ -120,6 +123,7 @@ export const ALL_EQUIPMENT: Equipment[] = [
   'trx',
   'machine',
   'cable',
+  'ankle-straps',
 ];
 
 /** Equipo que se puede tener en casa o al aire libre (máquinas y poleas quedan para el gimnasio). */
@@ -248,6 +252,19 @@ const CURATED: Exercise[] = [
     { id: 'lateral-raise', media: 'delts/dumbbell-lateral-raise', name: 'Elevaciones laterales', muscle: 'Hombros', works: ['Hombro lateral', 'Trapecio'], pattern: 'shoulder-raise', requires: ['dumbbell'], stresses: ['shoulder'], target: [12, 15], restSeconds: 60 },
     { stepKg: 1, minWeightKg: 1, start: [3, 6] },
   ),
+  // Con tobilleras en la polea baja.
+  loaded(
+    { id: 'cable-glute-kickback', media: 'glutes/cable-standing-hip-extension', name: 'Patada de glúteo en polea', muscle: 'Femorales y glúteos', works: ['Glúteos', 'Femorales'], pattern: 'hip-isolation', requires: ['cable', 'ankle-straps'], stresses: ['hip', 'lumbar'], target: [12, 15], restSeconds: 60 },
+    { stepKg: 2.5, minWeightKg: 2.5, start: [5, 10], maxWeightKg: 40 },
+  ),
+  loaded(
+    { id: 'cable-hip-adduction', media: 'adductors/cable-hip-adduction', name: 'Aducción de cadera en polea', muscle: 'Piernas', works: ['Aductores'], pattern: 'hip-isolation', requires: ['cable', 'ankle-straps'], stresses: ['hip'], target: [12, 15], restSeconds: 60 },
+    { stepKg: 2.5, minWeightKg: 2.5, start: [5, 10], maxWeightKg: 40 },
+  ),
+  loaded(
+    { id: 'cable-calf-raise', media: 'calves/cable-standing-calf-raise', name: 'Elevación de talones en polea', muscle: 'Piernas', works: ['Gemelos', 'Sóleo'], pattern: 'calf-raise', requires: ['cable'], stresses: ['ankle'], target: [12, 20], restSeconds: 60 },
+    { stepKg: 2.5, minWeightKg: 5, start: [10, 20], maxWeightKg: 80 },
+  ),
   loaded(
     { id: 'cable-lateral-raise', media: 'delts/cable-lateral-raise', name: 'Elevaciones laterales en polea', muscle: 'Hombros', works: ['Hombro lateral', 'Trapecio'], pattern: 'shoulder-raise', requires: ['cable'], stresses: ['shoulder'], target: [12, 15], restSeconds: 60 },
     { stepKg: 2.5, minWeightKg: 2.5, start: [2.5, 5], maxWeightKg: 40 },
@@ -351,6 +368,12 @@ const CURATED: Exercise[] = [
   ),
   bodyweight({ id: 'side-plank', media: 'abs/bodyweight-incline-side-plank', name: 'Plancha lateral', muscle: 'Core', works: ['Oblicuos', 'Abdomen', 'Glúteo medio'], pattern: 'core-side', requires: [], stresses: ['shoulder', 'ribs'], target: [15, 45], restSeconds: 45 }, 'time'),
   bodyweight({ id: 'band-pallof-press', media: 'abs/band-horizontal-pallof-press', name: 'Press Pallof con banda', muscle: 'Core', works: ['Oblicuos', 'Abdomen'], pattern: 'core-side', requires: ['bands'], stresses: [], target: [10, 15], restSeconds: 45 }),
+  // Cardio a ritmo moderado: una sola serie por tiempo (en segundos), de 10 a 60 minutos. La máquina no es parte del
+  // equipo de casa (`Equipment`): quien la usa la eligió en su plan, así que no exige equipo y se puede hacer en casa.
+  bodyweight({ id: 'spin-bike', media: 'cardio/stationary-bike-walk', name: 'Bicicleta de spinning', muscle: 'Cardio', works: ['Corazón y pulmones', 'Cuádriceps', 'Glúteos'], pattern: 'cardio', requires: [], stresses: ['knee'], target: [600, 3600], restSeconds: 60 }, 'time'),
+  bodyweight({ id: 'treadmill', media: 'cardio/walking-on-incline-treadmill', name: 'Trotadora', muscle: 'Cardio', works: ['Corazón y pulmones', 'Piernas'], pattern: 'cardio', requires: [], stresses: ['knee', 'ankle'], target: [600, 3600], restSeconds: 60 }, 'time'),
+  bodyweight({ id: 'elliptical', media: 'cardio/walk-elliptical-cross-trainer', name: 'Elíptica', muscle: 'Cardio', works: ['Corazón y pulmones', 'Piernas', 'Brazos'], pattern: 'cardio', requires: [], stresses: ['knee'], target: [600, 3600], restSeconds: 60 }, 'time'),
+  bodyweight({ id: 'easy-jog', media: 'cardio/run', name: 'Trote suave', muscle: 'Cardio', works: ['Corazón y pulmones', 'Piernas'], pattern: 'cardio', requires: [], stresses: ['knee', 'ankle'], target: [600, 3600], restSeconds: 60 }, 'time'),
 ];
 
 /**

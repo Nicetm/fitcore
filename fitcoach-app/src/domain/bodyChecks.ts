@@ -1,18 +1,70 @@
+import type { Sex } from './types';
+
 /** Control de peso y medidas: cada 4 semanas, como quedó en el documento de FitCoach. */
 export const CHECK_EVERY_DAYS = 28;
 const DAY_MS = 86_400_000;
 
 /** Medidas en cm; solo el peso es obligatorio. */
-export type BodyMeasure = 'waistCm' | 'hipCm' | 'armCm' | 'thighCm';
-
-export const BODY_MEASURES: BodyMeasure[] = ['waistCm', 'hipCm', 'armCm', 'thighCm'];
-
-export const BODY_MEASURE_LABELS: Record<BodyMeasure, string> = {
+export const BODY_MEASURE_LABELS = {
+  neckCm: 'Cuello',
+  shouldersCm: 'Hombros',
+  chestCm: 'Pecho',
+  backCm: 'Espalda',
   waistCm: 'Cintura',
   hipCm: 'Cadera',
-  armCm: 'Brazo',
-  thighCm: 'Muslo',
+  armLeftCm: 'Bíceps izq.',
+  armRightCm: 'Bíceps der.',
+  forearmLeftCm: 'Antebrazo izq.',
+  forearmRightCm: 'Antebrazo der.',
+  thighLeftCm: 'Muslo izq.',
+  thighRightCm: 'Muslo der.',
+  calfLeftCm: 'Gemelo izq.',
+  calfRightCm: 'Gemelo der.',
+} as const;
+
+export type BodyMeasure = keyof typeof BODY_MEASURE_LABELS;
+
+/** Valor típico de un adulto de cada sexo, para el ejemplo del campo y como punto de partida de los botones −/+. */
+export const BODY_MEASURE_EXAMPLES: Record<Sex, Record<BodyMeasure, number>> = {
+  hombre: {
+    neckCm: 38,
+    shouldersCm: 110,
+    chestCm: 100,
+    backCm: 40,
+    waistCm: 85,
+    hipCm: 98,
+    armLeftCm: 33,
+    armRightCm: 33,
+    forearmLeftCm: 28,
+    forearmRightCm: 28,
+    thighLeftCm: 58,
+    thighRightCm: 58,
+    calfLeftCm: 38,
+    calfRightCm: 38,
+  },
+  mujer: {
+    neckCm: 33,
+    shouldersCm: 100,
+    chestCm: 92,
+    backCm: 36,
+    waistCm: 76,
+    hipCm: 100,
+    armLeftCm: 29,
+    armRightCm: 29,
+    forearmLeftCm: 24,
+    forearmRightCm: 24,
+    thighLeftCm: 56,
+    thighRightCm: 56,
+    calfLeftCm: 36,
+    calfRightCm: 36,
+  },
 };
+
+/** Peso típico de un adulto de cada sexo, para el ejemplo del campo. */
+export const WEIGHT_EXAMPLES_KG: Record<Sex, number> = { hombre: 75, mujer: 62 };
+export const HEIGHT_EXAMPLES_CM: Record<Sex, number> = { hombre: 175, mujer: 162 };
+
+export const BODY_MEASURES = Object.keys(BODY_MEASURE_LABELS) as BodyMeasure[];
 
 export interface BodyCheck extends Partial<Record<BodyMeasure, number>> {
   at: number;

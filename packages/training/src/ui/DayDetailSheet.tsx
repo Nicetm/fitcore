@@ -3,7 +3,7 @@ import { isSameDay } from '../domain/history';
 import { routinesPlannedOn } from '../domain/schedule';
 import { activeDuration, countSets, sessionVolumeKg } from '../domain/session';
 import type { Session, SessionExercise, TrainingSetup, WeightUnit } from '../domain/types';
-import { formatClock, formatLongDate, formatPrescription, formatVolume } from './format';
+import { formatClock, formatLongDate, formatPrescription, formatSetCount, formatVolume } from './format';
 import { Sheet } from './Sheet';
 
 interface DayDetailSheetProps {
@@ -66,6 +66,6 @@ function SessionDetail({ session, unit }: { session: Session; unit: WeightUnit }
 function describeDone({ exercise, sets }: SessionExercise, unit: WeightUnit): string {
   const done = sets.filter((set) => set.done).map((set) => formatPrescription(exercise.measurement, set, unit));
   if (done.length === 0) return 'No lo hiciste';
-  const label = done.length === 1 ? '1 serie' : `${done.length} series`;
+  const label = formatSetCount(done.length);
   return new Set(done).size === 1 ? `${label} · ${done[0]}` : `${label} · ${done.join(' · ')}`;
 }

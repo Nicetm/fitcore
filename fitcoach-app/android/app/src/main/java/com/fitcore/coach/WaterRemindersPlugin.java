@@ -41,6 +41,17 @@ public class WaterRemindersPlugin extends Plugin {
         call.resolve(result);
     }
 
+    /**
+     * Avisos de agua que siguen en la barra sin responder: se quitan (la app hace la pregunta) y se informa si
+     * había alguno.
+     */
+    @PluginMethod
+    public void takeShown(PluginCall call) {
+        JSObject result = new JSObject();
+        result.put("shown", WaterNotifications.dismissShown(getContext()));
+        call.resolve(result);
+    }
+
     /** Tocar el aviso abre la app (también cuando estaba cerrada): se avisa a la pantalla para que pregunte. */
     @Override
     protected void handleOnNewIntent(Intent intent) {

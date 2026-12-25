@@ -12,6 +12,7 @@ const TARGETS: ReminderTarget[] = ['home', 'stats'];
 interface WaterRemindersPlugin {
   schedule(options: { reminders: { id: number; at: number; day: string; title: string; body: string }[] }): Promise<void>;
   takeAnswers(): Promise<{ answers: WaterAnswer[] }>;
+  takeShown(): Promise<{ shown: boolean }>;
   addListener(event: 'waterReminderOpened', listener: () => void): Promise<PluginListenerHandle>;
 }
 
@@ -27,6 +28,26 @@ export interface OpenedReminder {
   target: ReminderTarget;
   /** Se tocó un aviso de agua: la app pregunta si se tomó el vaso. */
   asksWater?: boolean;
+}
+
+/** Permiso de avisos del sistema: `prompt` es que todavía no se ha preguntado. */
+type NotificationsState = 'granted' | 'denied' | 'prompt';
+
+function toState(display: string): NotificationsState {
+  if (display === 'granted' || display === 'denied') return display;
+  return 'prompt';
+}
+
+/** Estado del permiso de avisos; en el navegador no hay permiso que pedir. */
+async function notificationsState(): Promise<NotificationsState> {
+  if (!Capacitor.isNativePlatform()) return 'granted';
+  return toState((await LocalNotifications.checkPermissions()).display);
+}
+
+/** Muestra el permiso de avisos del sistema y devuelve la respuesta. */
+export async function requestNotifications(): Promise<NotificationsState> {
+  if (!Capacitor.isNativePlatform()) return 'granted';
+  return toState((await LocalNotifications.requestPermissions()).display);
 }
 
 /**
@@ -49,8 +70,7 @@ export async function replaceReminders(reminders: Reminder[]): Promise<void> {
   }
   if (reminders.length === 0) return;
 
-  const { display } = await LocalNotifications.requestPermissions();
-  if (display !== 'granted' || others.length === 0) return;
+  if ((await notificationsState()) !== 'granted' || others.length === 0) return;
 
   await LocalNotifications.schedule({
     notifications: others.map(({ id, at, title, body, opens }) => ({
@@ -69,6 +89,12 @@ export async function replaceReminders(reminders: Reminder[]): Promise<void> {
 export async function takeWaterAnswers(): Promise<WaterAnswer[]> {
   if (!Capacitor.isNativePlatform()) return [];
   return (await WaterReminders.takeAnswers()).answers;
+}
+
+/** Si quedaban avisos de agua sin responder en la barra: se quitan para que la app haga la pregunta. */
+export async function takeShownWaterReminder(): Promise<boolean> {
+  if (!Capacitor.isNativePlatform()) return false;
+  return (await WaterReminders.takeShown()).shown;
 }
 
 /**

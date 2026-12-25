@@ -2,6 +2,7 @@ import { constraintsFor, findAlternatives } from '../domain/adaptation';
 import { applyPains, skipExercise } from '../domain/pain';
 import { buildReplacement, strongPainZones } from '../domain/routine';
 import { dayStatus } from '../domain/schedule';
+import type { ReactNode } from 'react';
 import type { PainReport, Session, SessionExercise, TrainingSetup } from '../domain/types';
 import { DayCheckSheet } from './DayCheckSheet';
 import { HomeScreen } from './HomeScreen';
@@ -15,7 +16,14 @@ export function sessionOnScreen({ session, inWorkout }: Training, setup: Trainin
 }
 
 /** Resumen de la sesión recién terminada o la sesión en curso; `null` si no hay ninguna de las dos a la vista. */
-export function SessionScreens({ training, setup }: { training: Training; setup: TrainingSetup | undefined }) {
+interface SessionScreensProps {
+  training: Training;
+  setup: TrainingSetup | undefined;
+  /** Botón extra en la cabecera de la sesión en curso, junto a la pausa. */
+  headerAction?: ReactNode;
+}
+
+export function SessionScreens({ training, setup, headerAction }: SessionScreensProps) {
   const { session, history, trainingPlan, weeklyTarget, unit } = training;
   if (session?.finishedAt !== undefined) {
     return (
@@ -27,15 +35,16 @@ export function SessionScreens({ training, setup }: { training: Training; setup:
         after={trainingPlan && dayStatus(trainingPlan, [...history, session], session.finishedAt, training.chosenRoutine)}
         unit={unit}
         onDone={() => training.closeSummary(session)}
+        onReopen={() => training.dispatch({ type: 'reopen', now: Date.now() })}
       />
     );
   }
-  if (session && training.inWorkout && setup) return <Workout training={training} session={session} setup={setup} />;
+  if (session && training.inWorkout && setup) return <Workout training={training} session={session} setup={setup} headerAction={headerAction} />;
   return null;
 }
 
 /** Conecta la pantalla de entrenamiento con los ajustes por molestia, que dependen del plan y el historial. */
-function Workout({ training, session, setup }: { training: Training; session: Session; setup: TrainingSetup }) {
+function Workout({ training, session, setup, headerAction }: { training: Training; session: Session; setup: TrainingSetup; headerAction?: ReactNode }) {
   const { history, setSession } = training;
   const update = (change: (current: Session) => Session) => setSession((current) => current && change(current));
 
@@ -54,6 +63,7 @@ function Workout({ training, session, setup }: { training: Training; session: Se
       unit={training.unit}
       now={training.now}
       dispatch={training.dispatch}
+      headerAction={headerAction}
       onBack={() => training.setInWorkout(false)}
       onPain={(index, reports) =>
         update((current) => applyPains(current, index, reports, replacementFor(current, new Set(current.exercises.map(({ exercise }) => exercise.id)))))
@@ -74,10 +84,12 @@ interface TrainingHomeProps {
   canChooseRoutine?: boolean;
   /** La semana marca los días con rutina y cada día abre lo que se hizo o toca ese día. */
   showWeekDetail?: boolean;
+  /** Nombre para el saludo del inicio. */
+  userName?: string;
 }
 
 /** Inicio con lo que toca hoy y la consulta del día antes de empezar; `null` mientras no se sepa qué toca. */
-export function TrainingHome({ training, setup, offline = false, showWeekStats, canChooseRoutine = false, showWeekDetail }: TrainingHomeProps) {
+export function TrainingHome({ training, setup, offline = false, showWeekStats, canChooseRoutine = false, showWeekDetail, userName }: TrainingHomeProps) {
   const { day, preferences, session, changePreferences, startSession } = training;
   if (!day) return null;
   return (
@@ -106,6 +118,7 @@ export function TrainingHome({ training, setup, offline = false, showWeekStats, 
         showWeekStats={showWeekStats}
         onSelectRoutine={canChooseRoutine ? training.chooseRoutine : undefined}
         showWeekDetail={showWeekDetail}
+        userName={userName}
       />
       {training.checkingDay && (
         <DayCheckSheet

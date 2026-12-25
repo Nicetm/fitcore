@@ -1,4 +1,4 @@
-import { MIN_SET_VALUE, valueStep } from '../domain/session';
+import { MIN_SET_VALUE, valueUnit } from '../domain/session';
 import type { Feedback, SessionExercise, WeightUnit } from '../domain/types';
 import { useHumanCoach } from './coach';
 import { formatWeight } from './format';
@@ -62,6 +62,13 @@ export function ExerciseDoneCard({ item, upcoming, remainingSeconds, unit, onRat
   );
 }
 
+/** Pregunta de «No llegué» según la unidad del ejercicio. */
+const MISSED_QUESTION: Record<string, string> = {
+  reps: '¿Cuántas repeticiones hiciste en cada serie?',
+  s: '¿Cuántos segundos aguantaste en cada serie?',
+  min: '¿Cuántos minutos hiciste?',
+};
+
 interface MissedSetsProps {
   item: SessionExercise;
   unit: WeightUnit;
@@ -75,13 +82,10 @@ interface MissedSetsProps {
 function MissedSets({ item, unit, onCorrect }: MissedSetsProps) {
   const humanCoach = useHumanCoach();
   const { exercise } = item;
-  const step = valueStep(exercise.measurement);
-  const unitLabel = exercise.measurement === 'time' ? 's' : 'reps';
+  const { step, factor, short: unitLabel } = valueUnit(exercise);
   return (
     <div className="missed-sets">
-      <p className="item-text">
-        {exercise.measurement === 'time' ? '¿Cuántos segundos aguantaste en cada serie?' : '¿Cuántas repeticiones hiciste en cada serie?'}
-      </p>
+      <p className="item-text">{MISSED_QUESTION[unitLabel]}</p>
       {item.sets.map((set, index) => {
         const top = item.planned?.value ?? set.value;
         return (
@@ -98,7 +102,7 @@ function MissedSets({ item, unit, onCorrect }: MissedSetsProps) {
               onIncrement={() => onCorrect(index, set.value + step)}
             >
               <span className="stepper-input">
-                {set.value} {unitLabel}
+                {set.value / factor} {unitLabel}
               </span>
             </Stepper>
           </div>

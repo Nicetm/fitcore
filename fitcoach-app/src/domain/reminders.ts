@@ -134,9 +134,13 @@ export function plannedReminders({ profile, setup, history, water, checks, setti
   return reminders.filter((reminder) => reminder.at.getTime() > now);
 }
 
-/** El aviso del control sale a las 9:00 del día que toca; si ya está atrasado, a las 9:00 siguientes. */
+/** Si el control quedó atrasado, se vuelve a recordar cada tantos días (no a diario, que cansa). */
+const CHECK_OVERDUE_REPEAT_DAYS = 7;
+
+/** El aviso del control sale a las 9:00 del día que toca; si ya pasó, a las 9:00 de cada semana siguiente. */
 function checkReminderAt(due: number, now: number): Date {
-  const day = new Date(Math.max(due, now));
-  const at = new Date(day.getFullYear(), day.getMonth(), day.getDate(), CHECK_HOUR);
-  return at.getTime() > now ? at : new Date(at.getFullYear(), at.getMonth(), at.getDate() + 1, CHECK_HOUR);
+  const day = new Date(due);
+  let at = new Date(day.getFullYear(), day.getMonth(), day.getDate(), CHECK_HOUR);
+  while (at.getTime() <= now) at = new Date(at.getFullYear(), at.getMonth(), at.getDate() + CHECK_OVERDUE_REPEAT_DAYS, CHECK_HOUR);
+  return at;
 }

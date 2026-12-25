@@ -1,10 +1,13 @@
-import { Logo } from '@fitcore/brand/Logo';
 import { EQUIPMENT_LABELS, HOME_EQUIPMENT, ZONE_LABELS, ZONES } from '@fitcore/shared/catalog';
 import { GOAL_LABELS, PLACE_LABELS, WEEKDAY_SHORT, WEEKDAYS } from '@fitcore/shared/plan';
 import { ActionButton } from '@fitcore/training/ui/ActionButton';
 import { useBack } from '@fitcore/training/ui/useBack';
-import { useState, type ReactNode } from 'react';
-import type { Equipment, Goal, Place, Practice, Profile, Sex, Weekday, Zone } from '../domain/types';
+import { useState } from 'react';
+import { Heading } from './Heading';
+import { NumberField } from './NumberField';
+import { HEIGHT_EXAMPLES_CM, WEIGHT_EXAMPLES_KG } from '../domain/bodyChecks';
+import { CARDIO_MACHINE_LABELS, CARDIO_ORDER_LABELS, EXPERIENCE_LABELS, TRAINING_LABELS } from '../domain/labels';
+import type { CardioMachine, CardioOrder, Equipment, Experience, Goal, Place, Practice, Profile, Sex, TrainingKind, Weekday, Zone } from '../domain/types';
 
 const GOALS = Object.keys(GOAL_LABELS) as Goal[];
 const PLACES: Place[] = ['gimnasio', 'casa'];
@@ -13,8 +16,28 @@ const SEXES: { value: Sex; label: string }[] = [
   { value: 'hombre', label: 'Hombre' },
 ];
 
-type Step = 'datos' | 'objetivo' | 'lugares' | 'dias' | 'equipo' | 'zonas' | 'aviso';
-const STEPS: Step[] = ['datos', 'objetivo', 'lugares', 'dias', 'equipo', 'zonas', 'aviso'];
+type Step = 'datos' | 'objetivo' | 'entrenamiento' | 'experiencia' | 'cardio' | 'lugares' | 'dias' | 'equipo' | 'zonas' | 'aviso';
+
+const TRAINING_DETAILS: Record<TrainingKind, string> = {
+  pesas: 'Ejercicios de fuerza por series',
+  cardio: 'Bici, trotadora, elíptica o trote',
+  ambos: 'Las dos cosas en la misma sesión',
+};
+/**
+ * Equipo de casa en FitCoach: lo de FitCore más poleas (hay jaulas que las traen arriba y abajo) y tobilleras para la
+ * polea baja. FitCore no las ofrece en casa porque su base de datos no las admite.
+ */
+const COACH_HOME_EQUIPMENT: Equipment[] = [...HOME_EQUIPMENT, 'cable', 'ankle-straps'];
+const TRAINING_KINDS = Object.keys(TRAINING_LABELS) as TrainingKind[];
+const EXPERIENCE_DETAILS: Record<Experience, string> = {
+  nuevo: 'Nunca he entrenado o casi nada',
+  retomando: 'Entrené antes, pero llevo meses sin hacerlo',
+  'menos-1': 'Entreno seguido hace menos de un año',
+  'mas-1': 'Entreno seguido hace más de un año',
+};
+const EXPERIENCES = Object.keys(EXPERIENCE_LABELS) as Experience[];
+const CARDIO_MACHINES = Object.keys(CARDIO_MACHINE_LABELS) as CardioMachine[];
+const CARDIO_ORDERS = Object.keys(CARDIO_ORDER_LABELS) as CardioOrder[];
 
 interface Draft {
   name: string;
@@ -23,6 +46,10 @@ interface Draft {
   weight: string;
   height: string;
   goal: Goal;
+  training: TrainingKind;
+  experience: Experience;
+  cardioMachine: CardioMachine;
+  cardioOrder: CardioOrder;
   practices: Practice[];
   homeEquipment: Equipment[];
   careZones: Zone[];
@@ -37,43 +64,69 @@ function toDraft(profile?: Profile): Draft {
         weight: String(profile.weightKg),
         height: String(profile.heightCm),
         goal: profile.goal,
+        training: profile.training,
+        experience: profile.experience,
+        cardioMachine: profile.cardioMachine,
+        cardioOrder: profile.cardioOrder,
         practices: profile.practices,
         homeEquipment: profile.homeEquipment,
         careZones: profile.careZones,
       }
-    : { name: '', sex: '', birthDate: '', weight: '', height: '', goal: 'salud', practices: [], homeEquipment: [], careZones: [] };
+    : {
+        name: '',
+        sex: '',
+        birthDate: '',
+        weight: '',
+        height: '',
+        goal: 'salud',
+        training: 'pesas',
+        experience: 'nuevo',
+        cardioMachine: 'bici',
+        cardioOrder: 'antes',
+        practices: [],
+        homeEquipment: [],
+        careZones: [],
+      };
 }
 
 function toggle<T>(values: T[], value: T): T[] {
   return values.includes(value) ? values.filter((current) => current !== value) : [...values, value];
 }
 
-/** Desde Perfil se edita una parte: los datos personales o el plan (objetivo, lugares, días, equipo y zonas). */
+/** Se llena una parte a la vez: los datos personales o el plan (objetivo, lugares, días, equipo y zonas). */
 export type ProfileSection = 'datos' | 'plan';
 
 const SECTION_STEPS: Record<ProfileSection, Step[]> = {
   datos: ['datos'],
-  plan: ['objetivo', 'lugares', 'dias', 'equipo', 'zonas'],
+  plan: ['objetivo', 'entrenamiento', 'experiencia', 'cardio', 'lugares', 'dias', 'equipo', 'zonas'],
 };
 
 /**
- * Lo que pregunta el primer ingreso para que la app arme el plan. Desde Perfil (`initial` y `section`) se
- * recorre solo esa parte con lo guardado; el aviso de salud ya aceptado no se repite.
+ * Lo que la app necesita para armar el plan, una parte a la vez (desde la guía de primer uso o desde Perfil), partiendo
+ * de lo guardado en `initial`; el aviso de salud ya aceptado no se repite.
  */
 interface OnboardingProps {
   initial?: Profile;
-  section?: ProfileSection;
+  section: ProfileSection;
   onDone: (profile: Profile) => void;
   onCancel?: () => void;
 }
 
 export function Onboarding({ initial, section, onDone, onCancel }: OnboardingProps) {
-  const sectionSteps = section ? SECTION_STEPS[section] : STEPS;
+  // Sin perfil todavía, los datos terminan con el aviso de salud, que se acepta una sola vez.
+  const sectionSteps: Step[] = initial ? SECTION_STEPS[section] : [...SECTION_STEPS[section], 'aviso'];
   const [step, setStep] = useState<Step>(sectionSteps[0]);
   const [draft, setDraft] = useState(() => toDraft(initial));
   const set = (change: Partial<Draft>) => setDraft((current) => ({ ...current, ...change }));
   const trainsAtHome = draft.practices.some((practice) => practice.place === 'casa');
-  const steps = trainsAtHome ? sectionSteps : sectionSteps.filter((current) => current !== 'equipo');
+  const liftsWeights = draft.training !== 'cardio';
+  // El equipo de casa es para las pesas; el cardio se pregunta solo si lo hace.
+  const steps = sectionSteps.filter(
+    (current) =>
+      (current !== 'equipo' || (trainsAtHome && liftsWeights)) &&
+      (current !== 'experiencia' || liftsWeights) &&
+      (current !== 'cardio' || draft.training !== 'pesas'),
+  );
   const index = steps.indexOf(step);
 
   const weight = Number(draft.weight.replace(',', '.'));
@@ -81,6 +134,9 @@ export function Onboarding({ initial, section, onDone, onCancel }: OnboardingPro
   const canContinue: Record<Step, boolean> = {
     datos: draft.name.trim() !== '' && draft.sex !== '' && draft.birthDate !== '' && weight >= 30 && weight <= 300 && height >= 100 && height <= 250,
     objetivo: true,
+    entrenamiento: true,
+    experiencia: true,
+    cardio: true,
     lugares: draft.practices.length > 0,
     dias: draft.practices.every((practice) => practice.days.length > 0),
     equipo: true,
@@ -110,8 +166,12 @@ export function Onboarding({ initial, section, onDone, onCancel }: OnboardingPro
       weightKg: weight,
       heightCm: height,
       goal: draft.goal,
+      training: draft.training,
+      experience: draft.experience,
+      cardioMachine: draft.cardioMachine,
+      cardioOrder: draft.cardioOrder,
       practices: draft.practices,
-      homeEquipment: trainsAtHome ? draft.homeEquipment : [],
+      homeEquipment: trainsAtHome && liftsWeights ? draft.homeEquipment : [],
       careZones: draft.careZones,
       acceptedHealthNoticeAt: initial?.acceptedHealthNoticeAt ?? Date.now(),
     });
@@ -141,14 +201,6 @@ export function Onboarding({ initial, section, onDone, onCancel }: OnboardingPro
 
       {step === 'datos' && (
         <>
-          {!initial && (
-            <div className="cover">
-              <Logo size={160} name="FitCoach" />
-              <p className="brand">
-                FIT<span className="accent">COACH</span>
-              </p>
-            </div>
-          )}
           <Heading title={initial ? 'Tus datos' : 'Hola, soy tu coach'}>
             Con estos datos te armo el plan y calculo lo que gastas.
           </Heading>
@@ -171,21 +223,33 @@ export function Onboarding({ initial, section, onDone, onCancel }: OnboardingPro
             <input className="text-field" type="date" value={draft.birthDate} onChange={(event) => set({ birthDate: event.target.value })} />
           </label>
           <div className="grid-2">
-            <label className="field">
-              <span className="eyebrow">Peso (kg)</span>
-              <input className="text-field" inputMode="decimal" value={draft.weight} onChange={(event) => set({ weight: event.target.value })} />
-            </label>
-            <label className="field">
-              <span className="eyebrow">Altura (cm)</span>
-              <input className="text-field" inputMode="numeric" value={draft.height} onChange={(event) => set({ height: event.target.value })} />
-            </label>
+            {/* Ejemplos del sexo elegido; antes de elegirlo, los de un hombre. */}
+            <NumberField
+              label="Peso (kg)"
+              value={draft.weight}
+              example={WEIGHT_EXAMPLES_KG[draft.sex || 'hombre']}
+              min={30}
+              max={300}
+              step={0.5}
+              onChange={(weight) => set({ weight })}
+            />
+            <NumberField
+              label="Altura (cm)"
+              value={draft.height}
+              example={HEIGHT_EXAMPLES_CM[draft.sex || 'hombre']}
+              min={100}
+              max={250}
+              step={1}
+              decimal={false}
+              onChange={(height) => set({ height })}
+            />
           </div>
         </>
       )}
 
       {step === 'objetivo' && (
         <>
-          <Heading title="¿Cuál es tu objetivo?">Con esto decido cuántas series te tocan.</Heading>
+          <Heading title="¿Cuál es tu objetivo?">Con esto decido cuántas series y cuántos minutos de cardio te tocan.</Heading>
           <div className="menu-list">
             {GOALS.map((goal) => (
               <button key={goal} type="button" className={draft.goal === goal ? 'menu-item is-on' : 'menu-item'} aria-pressed={draft.goal === goal} onClick={() => set({ goal })}>
@@ -196,6 +260,65 @@ export function Onboarding({ initial, section, onDone, onCancel }: OnboardingPro
         </>
       )}
 
+      {step === 'entrenamiento' && (
+        <>
+          <Heading title="¿Qué entrenas?">Lo que haces en cada sesión.</Heading>
+          <div className="menu-list">
+            {TRAINING_KINDS.map((kind) => (
+              <button key={kind} type="button" className={draft.training === kind ? 'menu-item is-on' : 'menu-item'} aria-pressed={draft.training === kind} onClick={() => set({ training: kind })}>
+                <strong>{TRAINING_LABELS[kind]}</strong>
+                <span className="muted small">{TRAINING_DETAILS[kind]}</span>
+              </button>
+            ))}
+          </div>
+        </>
+      )}
+      {step === 'experiencia' && (
+        <>
+          <Heading title="¿Cuánta experiencia tienes con las pesas?">Con esto ajusto el peso con que partes, las series y qué ejercicios te propongo.</Heading>
+          <div className="menu-list">
+            {EXPERIENCES.map((experience) => (
+              <button
+                key={experience}
+                type="button"
+                className={draft.experience === experience ? 'menu-item is-on' : 'menu-item'}
+                aria-pressed={draft.experience === experience}
+                onClick={() => set({ experience })}
+              >
+                <strong>{EXPERIENCE_LABELS[experience]}</strong>
+                <span className="muted small">{EXPERIENCE_DETAILS[experience]}</span>
+              </button>
+            ))}
+          </div>
+        </>
+      )}
+      {step === 'cardio' && (
+        <>
+          <Heading title="Tu cardio">¿Con qué lo haces{draft.training === 'ambos' ? ' y cuándo' : ''}?</Heading>
+          <div className="pills">
+            {CARDIO_MACHINES.map((machine) => (
+              <button
+                key={machine}
+                type="button"
+                className={draft.cardioMachine === machine ? 'pill is-on' : 'pill'}
+                aria-pressed={draft.cardioMachine === machine}
+                onClick={() => set({ cardioMachine: machine })}
+              >
+                {CARDIO_MACHINE_LABELS[machine]}
+              </button>
+            ))}
+          </div>
+          {draft.training === 'ambos' && (
+            <div className="menu-list">
+              {CARDIO_ORDERS.map((order) => (
+                <button key={order} type="button" className={draft.cardioOrder === order ? 'menu-item is-on' : 'menu-item'} aria-pressed={draft.cardioOrder === order} onClick={() => set({ cardioOrder: order })}>
+                  <strong>{CARDIO_ORDER_LABELS[order]}</strong>
+                </button>
+              ))}
+            </div>
+          )}
+        </>
+      )}
       {step === 'lugares' && (
         <>
           <Heading title="¿Dónde entrenas?">Elige uno o los dos. Te armo un plan para cada lugar.</Heading>
@@ -241,7 +364,7 @@ export function Onboarding({ initial, section, onDone, onCancel }: OnboardingPro
         <>
           <Heading title="¿Qué equipo tienes en casa?">Marca lo que tienes. Sin nada marcado, entrenas solo con tu peso corporal.</Heading>
           <div className="pills">
-            {HOME_EQUIPMENT.map((item) => (
+            {COACH_HOME_EQUIPMENT.map((item) => (
               <button
                 key={item}
                 type="button"
@@ -288,7 +411,7 @@ export function Onboarding({ initial, section, onDone, onCancel }: OnboardingPro
       <div className="hero-actions onboarding-actions">
         <ActionButton
           icon={isLast ? 'check' : 'arrow-right'}
-          label={isLast ? (initial ? 'Guardar' : 'Empezar') : 'Continuar'}
+          label={isLast ? 'Guardar' : 'Continuar'}
           disabled={!canContinue[step]}
           onClick={next}
         />
@@ -298,11 +421,4 @@ export function Onboarding({ initial, section, onDone, onCancel }: OnboardingPro
   );
 }
 
-function Heading({ title, children }: { title: string; children?: ReactNode }) {
-  return (
-    <header className="row-stack onboarding-heading">
-      <h1 className="title">{title}</h1>
-      {children && <p className="muted small">{children}</p>}
-    </header>
-  );
-}
+

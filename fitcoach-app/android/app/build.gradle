@@ -6,6 +6,8 @@ def coreSplashScreenVersion = rootProject.ext.coreSplashScreenVersion
 def junitVersion = rootProject.ext.junitVersion
 def androidxJunitVersion = rootProject.ext.androidxJunitVersion
 def androidxEspressoCoreVersion = rootProject.ext.androidxEspressoCoreVersion
+def voskModelName = 'vosk-model-small-es-0.42'
+def voskAssetsDir = layout.buildDirectory.dir('generated/vosk-assets').get().asFile
 
 android {
     namespace = "com.fitcore.coach"
@@ -16,6 +18,10 @@ android {
         versionCode 1
         versionName "1.0"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+        // Solo teléfonos (ARM): las librerías de Vosk para x86 (emuladores) sumarían 20 MB a la app.
+        ndk {
+            abiFilters 'armeabi-v7a', 'arm64-v8a'
+        }
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
              // Default: https://android.googlesource.com/platform/frameworks/base/+/282e181b58cf72b6ca770dc7ca5f91f135444502/tools/aapt/AaptAssets.cpp#61
@@ -28,7 +34,39 @@ android {
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
     }
+    sourceSets {
+        main {
+            assets.srcDir(voskAssetsDir)
+        }
+    }
 }
+
+// Control por voz: modelo de español de Vosk (reconocimiento dentro del teléfono). Pesa ~40 MB, así que no va en git:
+// se descarga una vez al compilar y se empaqueta en los assets como `model-es`, con el `uuid` que pide StorageService.
+tasks.register('voskModel') {
+    def zipFile = layout.buildDirectory.file("downloads/${voskModelName}.zip").get().asFile
+    def modelDir = new File(voskAssetsDir, 'model-es')
+    outputs.dir(modelDir)
+    doLast {
+        if (!zipFile.exists()) {
+            zipFile.parentFile.mkdirs()
+            URI.create("https://alphacephei.com/vosk/models/${voskModelName}.zip").toURL().withInputStream { input ->
+                zipFile.withOutputStream { it << input }
+            }
+        }
+        project.delete(modelDir)
+        project.copy {
+            from(zipTree(zipFile)) {
+                // El zip trae todo dentro de una carpeta con el nombre del modelo: se copia sin ella.
+                eachFile { it.relativePath = new RelativePath(true, it.relativePath.segments.drop(1)) }
+                includeEmptyDirs = false
+            }
+            into modelDir
+        }
+        new File(modelDir, 'uuid').text = voskModelName
+    }
+}
+preBuild.dependsOn('voskModel')
 
 dependencies {
     implementation fileTree(include: ['*.jar'], dir: 'libs')
@@ -36,6 +74,8 @@ dependencies {
     implementation "androidx.coordinatorlayout:coordinatorlayout:$androidxCoordinatorLayoutVersion"
     implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
     implementation project(':capacitor-android')
+    implementation 'net.java.dev.jna:jna:5.18.1@aar'
+    implementation 'com.alphacephei:vosk-android:0.3.75@aar'
     testImplementation "junit:junit:$junitVersion"
     androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
     androidTestImplementation "androidx.test.espresso:espresso-core:$androidxEspressoCoreVersion"

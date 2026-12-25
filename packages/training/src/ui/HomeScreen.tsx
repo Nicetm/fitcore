@@ -9,7 +9,7 @@ import type { PainReport, PlanPlace, PlanRoutine, Preferences, Session, Training
 import { ActionButton } from './ActionButton';
 import { DayDetailSheet } from './DayDetailSheet';
 import { ExerciseInfoSheet } from './ExerciseInfoSheet';
-import { formatClock, formatLongDate, formatPrescription, formatVolume, greeting } from './format';
+import { formatClock, formatLongDate, formatPrescription, formatSetCount, formatVolume, greeting } from './format';
 import { Icon } from '@fitcore/brand/Icons';
 import { useHumanCoach } from './coach';
 import { ExerciseThumb } from './ExerciseThumb';
@@ -48,6 +48,8 @@ interface HomeScreenProps {
   onSelectRoutine?: (routine: PlanRoutine) => void;
   /** Racha, días y volumen de la semana bajo lo de hoy; FitCoach los muestra en su pestaña de estadísticas. */
   showWeekStats?: boolean;
+  /** Nombre para el saludo («Buenas tardes, Juan»). */
+  userName?: string;
 }
 
 const WEEKDAY_INITIALS = ['L', 'M', 'M', 'J', 'V', 'S', 'D'];
@@ -64,7 +66,7 @@ export function HomeScreen(props: HomeScreenProps) {
     <div className="screen home">
       <header className="home-header">
         <p className="eyebrow">{formatLongDate(now)}</p>
-        <h1 className="title">{greeting(now)}</h1>
+        <h1 className="title">{props.userName ? `${greeting(now)}, ${props.userName}` : greeting(now)}</h1>
       </header>
 
       <WeekStrip history={history} now={now} setup={setup} unit={unit} detailed={showWeekDetail} />
@@ -416,5 +418,5 @@ function ExerciseRow({ exerciseId, name, muscle, detail, onClick }: ExerciseRowP
 
 /** Ej.: «3 series · 40 kg × 8» o «3 series · 30 s», con el mismo formato que la pantalla de series. */
 function describePlanned({ sets, exercise, prescription }: PlannedExercise, unit: WeightUnit): string {
-  return `${sets} series · ${formatPrescription(exercise.measurement, prescription, unit)}`;
+  return `${formatSetCount(sets)} · ${formatPrescription(exercise.measurement, prescription, unit)}`;
 }

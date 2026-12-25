@@ -1,12 +1,22 @@
 import type { BodyCheck } from './domain/bodyChecks';
+import type { GuideStep } from './domain/guide';
+import { DEFAULT_VOICE_NAME, type VoiceName } from './domain/voice';
 import { DEFAULT_REMINDERS, type ReminderSettings } from './domain/reminders';
+import { migrateProfile, type StoredProfile } from './domain/profile';
 import type { Profile, WaterLog } from './domain/types';
 
 /**
  * Perfil y agua de FitCoach; los entrenamientos se guardan aparte, como en FitCore. Todo queda en el
  * teléfono: FitCoach no tiene cuenta ni servidor.
  */
-const KEYS = { profile: 'fitcoach.profile', water: 'fitcoach.water', reminders: 'fitcoach.reminders', checks: 'fitcoach.checks' } as const;
+const KEYS = {
+  profile: 'fitcoach.profile',
+  water: 'fitcoach.water',
+  reminders: 'fitcoach.reminders',
+  checks: 'fitcoach.checks',
+  guide: 'fitcoach.guide',
+  voiceName: 'fitcoach.voiceName',
+} as const;
 
 function read<T>(key: string, fallback: T): T {
   const stored = localStorage.getItem(key);
@@ -18,7 +28,10 @@ function write(key: string, value: unknown): void {
 }
 
 export const storage = {
-  loadProfile: () => read<Profile | null>(KEYS.profile, null),
+  loadProfile: () => {
+    const stored = read<StoredProfile | null>(KEYS.profile, null);
+    return stored && migrateProfile(stored);
+  },
   saveProfile: (profile: Profile) => write(KEYS.profile, profile),
   loadWater: () => read<WaterLog>(KEYS.water, {}),
   saveWater: (water: WaterLog) => write(KEYS.water, water),
@@ -26,5 +39,9 @@ export const storage = {
   saveReminders: (settings: ReminderSettings) => write(KEYS.reminders, settings),
   loadChecks: () => read<BodyCheck[]>(KEYS.checks, []),
   saveChecks: (checks: BodyCheck[]) => write(KEYS.checks, checks),
+  loadVoiceName: () => read<VoiceName>(KEYS.voiceName, DEFAULT_VOICE_NAME),
+  saveVoiceName: (name: VoiceName) => write(KEYS.voiceName, name),
+  loadGuide: () => read<GuideStep[]>(KEYS.guide, []),
+  saveGuide: (done: GuideStep[]) => write(KEYS.guide, done),
   clear: () => Object.values(KEYS).forEach((key) => localStorage.removeItem(key)),
 };

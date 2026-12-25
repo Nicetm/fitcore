@@ -14,6 +14,18 @@ export interface Practice {
   days: Weekday[];
 }
 
+/** Qué hace en cada sesión: solo pesas, solo cardio o las dos cosas. */
+export type TrainingKind = 'pesas' | 'cardio' | 'ambos';
+
+/** Cuánto ha entrenado con pesas: decide el peso de partida, las series y si entran los ejercicios técnicos. */
+export type Experience = 'nuevo' | 'retomando' | 'menos-1' | 'mas-1';
+
+/** Con qué hace el cardio. */
+export type CardioMachine = 'bici' | 'trotadora' | 'eliptica' | 'sin-maquina';
+
+/** Con cardio y pesas en la misma sesión: si el cardio va antes o después de las pesas. */
+export type CardioOrder = 'antes' | 'despues';
+
 /** Lo que el usuario cuenta en el primer ingreso; se edita en Perfil. */
 export interface Profile {
   name: string;
@@ -23,6 +35,13 @@ export interface Profile {
   weightKg: number;
   heightCm: number;
   goal: Goal;
+  training: TrainingKind;
+  /** Solo importa si hace pesas. */
+  experience: Experience;
+  /** Solo importa si hace cardio. */
+  cardioMachine: CardioMachine;
+  /** Solo importa si hace cardio y pesas. */
+  cardioOrder: CardioOrder;
   practices: Practice[];
   /** Lo que tiene en casa; vacío si no entrena en casa o solo usa su peso corporal. */
   homeEquipment: Equipment[];

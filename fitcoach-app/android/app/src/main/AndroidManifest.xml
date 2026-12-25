@@ -46,4 +46,6 @@
     <!-- Permissions -->
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Control por voz en la sesión (VoiceCommandsPlugin). -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
 </manifest>

@@ -33,6 +33,8 @@ function isAllowed(exercise: Exercise, constraints: Constraints): boolean {
 
 /** Alternativas permitidas: primero el mismo patrón de movimiento, luego el mismo músculo. */
 export function findAlternatives(exercise: Exercise, constraints: Constraints, usedIds: Set<string>): Exercise[] {
+  // El cardio se hace con la máquina que se tiene (que no es parte del equipo registrado): no se cambia por otra.
+  if (exercise.pattern === 'cardio') return [];
   const candidates = CATALOG.filter(
     (candidate) => candidate.id !== exercise.id && !usedIds.has(candidate.id) && isAllowed(candidate, constraints),
   );

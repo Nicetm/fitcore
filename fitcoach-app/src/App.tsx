@@ -12,15 +12,32 @@ import { GLASS_ML, waterGoalMl } from './domain/health';
 import { buildSetup } from './domain/plan';
 import { DEFAULT_REMINDERS, plannedReminders, type ReminderSettings } from './domain/reminders';
 import type { Profile, WaterLog } from './domain/types';
-import { onReminderOpened, replaceReminders, takeWaterAnswers, type OpenedReminder } from './notifications';
+import { SETUP_STEPS, type GuideStep, type SetupStep } from './domain/guide';
+import { DEFAULT_VOICE_NAME, type VoiceName } from './domain/voice';
+import {
+  onReminderOpened,
+  replaceReminders,
+  requestNotifications,
+  takeShownWaterReminder,
+  takeWaterAnswers,
+  type OpenedReminder,
+} from './notifications';
 import { storage } from './storage';
 import { AuthScreen } from './ui/AuthScreen';
 import { useCloudAccount } from './useCloudAccount';
+import { BodyCheckSheet } from './ui/BodyCheckCard';
+import { GuideTour } from './ui/GuideTour';
 import { NoRoutinesScreen } from './ui/NoRoutinesScreen';
 import { Onboarding, type ProfileSection } from './ui/Onboarding';
 import { ProfileScreen } from './ui/ProfileScreen';
 import { PullToRefresh } from './ui/PullToRefresh';
+import { SetupGuide } from './ui/SetupGuide';
+import { SettingsScreen } from './ui/SettingsScreen';
 import { StatsScreen } from './ui/StatsScreen';
+import { HOME_TOUR, workoutTour } from './ui/tours';
+import { VoiceButton } from './ui/VoiceButton';
+import { WelcomeScreen } from './ui/WelcomeScreen';
+import { useVoiceControl } from './useVoiceControl';
 import { WaterCheckSheet } from './ui/WaterCheckSheet';
 
 const TABS: Tab[] = ['home', 'stats', 'profile'];
@@ -40,6 +57,16 @@ export function App() {
   const [reminderError, setReminderError] = useState<string>();
   const [openedReminder, setOpenedReminder] = useState<OpenedReminder>();
   const [askingWater, setAskingWater] = useState(false);
+  /** Pasos de la guía de primer uso ya hechos. */
+  const [guide, setGuide] = useState<GuideStep[]>(storage.loadGuide);
+  /** La guía abrió el registro de medidas. */
+  const [recordingCheck, setRecordingCheck] = useState(false);
+  /** Control por voz encendido en la sesión; parte apagado cada vez. */
+  const [voiceOn, setVoiceOn] = useState(false);
+  const [voiceError, setVoiceError] = useState<string>();
+  const [voiceName, setVoiceName] = useState<VoiceName>(storage.loadVoiceName);
+  /** Ajustes abiertos desde Perfil. */
+  const [inSettings, setInSettings] = useState(false);
   const [checks, setChecks] = useState<BodyCheck[]>(storage.loadChecks);
   /** Sube con cada recarga manual para volver a programar los avisos aunque no haya cambiado nada. */
   const [refreshCount, setRefreshCount] = useState(0);
@@ -47,9 +74,29 @@ export function App() {
   const training = useTraining(setup);
   const today = todayInChile(new Date(training.now));
 
+  const workoutRunning = training.inWorkout && training.session !== undefined && training.session.finishedAt === undefined;
+  useVoiceControl({
+    enabled: voiceOn && workoutRunning,
+    name: voiceName,
+    session: training.session,
+    dispatch: training.dispatch,
+    onError: (message) => {
+      setVoiceOn(false);
+      setVoiceError(message);
+    },
+  });
+  const changeVoiceName = (name: VoiceName) => {
+    storage.saveVoiceName(name);
+    setVoiceName(name);
+  };
+  const toggleVoice = () => {
+    setVoiceError(undefined);
+    setVoiceOn(!voiceOn);
+  };
   useEffect(installBackButton, []);
   useEffect(() => onReminderOpened(setOpenedReminder), []);
-  useBack(() => setTab('home'), tab !== 'home' && !training.inWorkout && editing === undefined);
+  // En Ajustes, «atrás» vuelve a Perfil (lo maneja la pantalla de Ajustes).
+  useBack(() => setTab('home'), tab !== 'home' && !training.inWorkout && editing === undefined && !inSettings);
 
   useEffect(() => {
     const timer = setTimeout(() => setMinimumShown(true), MIN_LOADING_MS);
@@ -67,6 +114,34 @@ export function App() {
     );
   }, [loaded, profile, setup, history, water, checks, reminderSettings, today, refreshCount]);
 
+  const completeGuide = (step: GuideStep) => {
+    setGuide((current) => {
+      if (current.includes(step)) return current;
+      const next = [...current, step];
+      storage.saveGuide(next);
+      return next;
+    });
+  };
+  const setupDone = SETUP_STEPS.filter((step) => guide.includes(step));
+  const inSetup = !guide.includes('listo');
+
+  /** Paso de la guía: los datos y la rutina abren su parte del perfil; las medidas, el registro de control. */
+  const startSetupStep = (step: SetupStep) => {
+    if (step === 'datos' || step === 'plan') setEditing(step);
+    else if (step === 'medidas') setRecordingCheck(true);
+    else activateNotifications();
+  };
+
+  /** Pide el permiso de avisos del sistema; con la respuesta (sí o no) se vuelven a programar los avisos. */
+  const activateNotifications = () => {
+    requestNotifications().then(
+      () => {
+        completeGuide('avisos');
+        setRefreshCount((count) => count + 1);
+      },
+      () => setReminderError('No se pudo pedir el permiso de avisos.'),
+    );
+  };
   const changeReminderSettings = (next: ReminderSettings) => {
     storage.saveReminders(next);
     setReminderSettings(next);
@@ -98,12 +173,11 @@ export function App() {
     setChecks(next);
   };
 
-  /** El peso del primer ingreso cuenta como el primer control: el siguiente toca en 4 semanas. */
-  const saveProfile = (next: Profile) => {
+  const saveProfile = (next: Profile, section: ProfileSection) => {
     storage.saveProfile(next);
     setProfile(next);
     setEditing(undefined);
-    if (checks.length === 0) changeChecks([{ at: Date.now(), weightKg: next.weightKg }]);
+    if (inSetup) completeGuide(section);
   };
 
   /** Un control nuevo también actualiza el peso del perfil (meta de agua y calorías). */
@@ -133,11 +207,17 @@ export function App() {
     setWater(next);
   };
 
-  /** Respuestas «Sí» dadas en la notificación con la app cerrada: se cuentan al abrirla o volver a ella. */
+  /**
+   * Al abrir la app o volver a ella: se cuentan los «Sí» dados en la notificación con la app cerrada y, si quedó un
+   * aviso de agua sin responder en la barra, se pregunta aquí.
+   */
   const takeAnswers = () => {
     takeWaterAnswers()
       .then((answers) => addGlasses(answers.filter((answer) => answer.drank).map((answer) => answer.at)))
       .catch(() => setReminderError('No se pudieron leer las respuestas de los avisos de agua.'));
+    takeShownWaterReminder()
+      .then((shown) => shown && setAskingWater(true))
+      .catch(() => setReminderError('No se pudieron revisar los avisos de agua.'));
   };
 
   useEffect(() => {
@@ -166,6 +246,7 @@ export function App() {
     setWater({});
     setChecks([]);
     setReminderSettings(DEFAULT_REMINDERS);
+    setVoiceName(DEFAULT_VOICE_NAME);
     setTab('home');
   };
 
@@ -183,46 +264,89 @@ export function App() {
   const renderScreen = () => {
     if (!minimumShown || !training.loaded || !account.checked) return <LoadingScreen name="FitCoach" />;
     if (account.required && !account.user) return <AuthScreen account={account} />;
-    if (!profile || editing) {
-      // Sin perfil se recorre el primer ingreso completo; con perfil, solo la parte que se edita.
+    // Sin perfil y con la guía ya hecha (p. ej. una cuenta sin datos guardados), se piden los datos directamente.
+    const section = editing ?? (!profile && !inSetup ? 'datos' : undefined);
+    if (section) {
       return (
         <Onboarding
+          key={section}
           initial={profile ?? undefined}
-          section={profile ? editing : undefined}
-          onDone={saveProfile}
-          onCancel={profile ? () => setEditing(undefined) : undefined}
+          section={section}
+          onDone={(next) => saveProfile(next, section)}
+          onCancel={editing ? () => setEditing(undefined) : undefined}
         />
       );
     }
-    if (sessionOnScreen(training, setup)) return <SessionScreens training={training} setup={setup} />;
+    if (inSetup && !guide.includes('bienvenida')) return <WelcomeScreen onContinue={() => completeGuide('bienvenida')} />;
+    if (inSetup || !profile) {
+      // Después de los datos siempre hay perfil, así que las medidas tienen un peso del que partir.
+      return (
+        <>
+          <SetupGuide done={setupDone} onStart={startSetupStep} onFinish={() => completeGuide('listo')} />
+          {recordingCheck && profile && (
+            <BodyCheckSheet
+              weightKg={profile.weightKg}
+              sex={profile.sex}
+              onSave={(check) => {
+                saveCheck(check);
+                setRecordingCheck(false);
+                completeGuide('medidas');
+              }}
+              onClose={() => setRecordingCheck(false)}
+            />
+          )}
+        </>
+      );
+    }
+    if (sessionOnScreen(training, setup)) {
+      return (
+        <>
+          <SessionScreens training={training} setup={setup} headerAction={<VoiceButton on={voiceOn} onToggle={toggleVoice} />} />
+          {training.inWorkout && !training.session?.finishedAt && !guide.includes('sesion') && (
+            <GuideTour stops={workoutTour(voiceName)} onDone={() => completeGuide('sesion')} />
+          )}
+        </>
+      );
+    }
 
     return (
       <>
         <PullToRefresh key={tab} onRefresh={refresh}>
-        {tab === 'profile' ? (
-          <ProfileScreen
+        {tab === 'profile' && inSettings ? (
+          <SettingsScreen
             profile={profile}
-            today={today}
             preferences={training.preferences}
             unit={training.unit}
-            onEdit={setEditing}
             onPreferencesChange={training.changePreferences}
             onUnitChange={training.changeUnit}
             reminders={reminderSettings}
             onRemindersChange={changeReminderSettings}
+            voiceName={voiceName}
+            onVoiceNameChange={changeVoiceName}
             account={account}
             onSignOut={signOut}
             onDelete={account.user ? deleteAccount : clearPhone}
+            onBack={() => setInSettings(false)}
           />
+        ) : tab === 'profile' ? (
+          <ProfileScreen profile={profile} today={today} onEdit={setEditing} onOpenSettings={() => setInSettings(true)} />
         ) : tab === 'stats' ? (
           <StatsScreen training={training} profile={profile} today={today} waterMl={water[today] ?? 0} checks={checks} onSaveCheck={saveCheck} />
         ) : setup && training.day ? (
-          <TrainingHome training={training} setup={setup} showWeekStats={false} canChooseRoutine showWeekDetail />
+<TrainingHome training={training} setup={setup} showWeekStats={false} canChooseRoutine showWeekDetail userName={profile.name} />
         ) : (
           <NoRoutinesScreen onEdit={() => setEditing('plan')} />
         )}
         </PullToRefresh>
-        <BottomNav tab={tab} tabs={TABS} onChange={setTab} />
+        <BottomNav
+          tab={tab}
+          tabs={TABS}
+          onChange={(next) => {
+            setInSettings(false);
+            setTab(next);
+          }}
+        />
+        {tab === 'home' && training.day && !guide.includes('inicio') && <GuideTour stops={HOME_TOUR} onDone={() => completeGuide('inicio')} />}
         {askingWater && (
           <WaterCheckSheet
             waterMl={Math.min(water[today] ?? 0, waterGoalMl(profile))}
@@ -240,10 +364,17 @@ export function App() {
 
   return (
     <HumanCoachContext value={false}>
-      {(training.storageError ?? reminderError) && (
+      {(training.storageError ?? reminderError) ? (
         <p className="alert" role="alert">
           {training.storageError ?? reminderError}
         </p>
+      ) : (
+        voiceError && (
+          // El aviso del control por voz tapa la cabecera de la sesión: se cierra al tocarlo.
+          <button type="button" className="alert alert-dismiss" role="alert" onClick={() => setVoiceError(undefined)}>
+            {voiceError} <span className="muted">Toca para cerrar.</span>
+          </button>
+        )
       )}
       {renderScreen()}
     </HumanCoachContext>

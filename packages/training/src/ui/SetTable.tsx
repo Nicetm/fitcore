@@ -1,5 +1,5 @@
 import { isAtMaxWeight } from '../domain/progression';
-import { lastDoneSetIndex, MIN_SET_VALUE, nextPendingSetIndex, valueStep } from '../domain/session';
+import { lastDoneSetIndex, MIN_SET_VALUE, nextPendingSetIndex, valueUnit } from '../domain/session';
 import type { SessionExercise, WeightUnit, WorkSet } from '../domain/types';
 import { displayWeightStep, fromDisplayWeight, toDisplayWeight } from '../domain/units';
 import { formatClock, formatPrescription } from './format';
@@ -92,12 +92,13 @@ interface ActiveSetProps {
 
 function ActiveSet({ item, set, index, unit, lastText, locked, runningMs, onUpdate }: ActiveSetProps) {
   const { exercise } = item;
-  const valueLabel = exercise.measurement === 'time' ? 'Segundos' : 'Reps';
-  const step = valueStep(exercise.measurement);
+  const { label: valueLabel, step, factor } = valueUnit(exercise);
   const weight = toDisplayWeight(set.weightKg, unit);
   const weightStep = displayWeightStep(exercise, unit);
   const updateWeight = (value: number) => onUpdate(index, { weightKg: fromDisplayWeight(value, unit) });
   const updateValue = (value: number) => onUpdate(index, { value });
+  /** Lo escrito va en la unidad mostrada (p. ej. minutos) y se guarda en repeticiones o segundos. */
+  const commitShown = (shown: number) => updateValue(shown * factor);
 
   return (
     <div className="set-active">
@@ -135,7 +136,7 @@ function ActiveSet({ item, set, index, unit, lastText, locked, runningMs, onUpda
             onDecrement={() => updateValue(set.value - step)}
             onIncrement={() => updateValue(set.value + step)}
           >
-            <NumberInput value={set.value} label={valueLabel} decimal={false} className="stepper-input" disabled={locked} onCommit={updateValue} />
+            <NumberInput value={set.value / factor} label={valueLabel} decimal={false} className="stepper-input" disabled={locked} onCommit={commitShown} />
           </Stepper>
         </label>
       </div>

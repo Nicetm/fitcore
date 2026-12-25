@@ -70,6 +70,8 @@ function lighten(exercise: Exercise, { weightKg, value }: Prescription, factor: 
  * desde ahí, la progresión automática a partir de lo hecho.
  */
 function prescribe(exercise: Exercise, history: Session[], loadKg: number | null, since: number): { prescription: Prescription; basis: PrescriptionBasis } {
+  // El cardio dura lo que indica el plan (en FitCoach, según el objetivo): no se alarga solo de sesión en sesión.
+  if (exercise.pattern === 'cardio') return { prescription: { weightKg: 0, value: exercise.target.min }, basis: 'trainer' };
   const last = findLastPerformance(history, exercise.id, since);
   const progressed = last && nextPrescription({ ...last, exercise }, last.feedback);
   if (progressed) return { prescription: progressed, basis: 'progression' };
@@ -171,8 +173,10 @@ export function planRoutine(routine: PlanRoutine, place: PlanPlace, setup: Train
   return { routine, place, exercises, removedForPain };
 }
 
+/** Lo que toma una serie con su descanso: las de tiempo duran lo programado (un bloque de cardio, varios minutos). */
 function setSeconds(exercise: Exercise): number {
-  return exercise.restSeconds + WORK_SECONDS_PER_SET;
+  const work = exercise.measurement === 'time' ? exercise.target.min : WORK_SECONDS_PER_SET;
+  return exercise.restSeconds + work;
 }
 
 export interface ExerciseLoad {

@@ -3,12 +3,25 @@ import { ActionButton } from '@fitcore/training/ui/ActionButton';
 import { formatLongDate, parseDecimal } from '@fitcore/training/ui/format';
 import { Sheet } from '@fitcore/training/ui/Sheet';
 import { useState } from 'react';
-import { BODY_MEASURE_LABELS, BODY_MEASURES, nextCheckAt, sortChecks, type BodyCheck, type BodyMeasure } from '../domain/bodyChecks';
+import { NumberField } from './NumberField';
+import {
+  BODY_MEASURE_EXAMPLES,
+  BODY_MEASURE_LABELS,
+  BODY_MEASURES,
+  nextCheckAt,
+  sortChecks,
+  WEIGHT_EXAMPLES_KG,
+  type BodyCheck,
+  type BodyMeasure,
+} from '../domain/bodyChecks';
+import type { Sex } from '../domain/types';
 
 const MIN_WEIGHT_KG = 30;
 const MAX_WEIGHT_KG = 300;
 const MIN_MEASURE_CM = 10;
 const MAX_MEASURE_CM = 250;
+const MEASURE_STEP_CM = 0.5;
+const WEIGHT_STEP_KG = 0.5;
 
 function number(value: number): string {
   return value.toLocaleString('es-CL', { maximumFractionDigits: 1 });
@@ -26,11 +39,12 @@ interface BodyCheckCardProps {
   now: number;
   /** Peso del perfil, para partir el formulario. */
   weightKg: number;
+  sex: Sex;
   onSave: (check: BodyCheck) => void;
 }
 
 /** Control cada 4 semanas: el último registrado con su cambio, cuándo toca el próximo y el formulario para anotarlo. */
-export function BodyCheckCard({ checks, now, weightKg, onSave }: BodyCheckCardProps) {
+export function BodyCheckCard({ checks, now, weightKg, sex, onSave }: BodyCheckCardProps) {
   const [editing, setEditing] = useState(false);
   const [showingAll, setShowingAll] = useState(false);
   const sorted = sortChecks(checks);
@@ -72,6 +86,7 @@ export function BodyCheckCard({ checks, now, weightKg, onSave }: BodyCheckCardPr
       {editing && (
         <BodyCheckSheet
           weightKg={last?.weightKg ?? weightKg}
+          sex={sex}
           onSave={(check) => {
             onSave(check);
             setEditing(false);
@@ -100,9 +115,19 @@ export function BodyCheckCard({ checks, now, weightKg, onSave }: BodyCheckCardPr
   );
 }
 
-function BodyCheckSheet({ weightKg, onSave, onClose }: { weightKg: number; onSave: (check: BodyCheck) => void; onClose: () => void }) {
+interface BodyCheckSheetProps {
+  weightKg: number;
+  /** Para los ejemplos de cada medida. */
+  sex: Sex;
+  onSave: (check: BodyCheck) => void;
+  onClose: () => void;
+}
+
+export function BodyCheckSheet({ weightKg, sex, onSave, onClose }: BodyCheckSheetProps) {
   const [weight, setWeight] = useState(number(weightKg));
-  const [measures, setMeasures] = useState<Record<BodyMeasure, string>>({ waistCm: '', hipCm: '', armCm: '', thighCm: '' });
+  const [measures, setMeasures] = useState<Record<BodyMeasure, string>>(
+    () => Object.fromEntries(BODY_MEASURES.map((measure) => [measure, ''])) as Record<BodyMeasure, string>,
+  );
   const [error, setError] = useState<string>();
 
   const save = () => {
@@ -127,21 +152,19 @@ function BodyCheckSheet({ weightKg, onSave, onClose }: { weightKg: number; onSav
   return (
     <Sheet title="Registrar control" subtitle="El peso actualiza tu meta de agua y tus calorías. Las medidas son opcionales." onClose={onClose}>
       <div className="sheet-form-fields">
-        <label className="field">
-          <span className="eyebrow">Peso (kg)</span>
-          <input className="text-field" inputMode="decimal" value={weight} onChange={(event) => setWeight(event.target.value)} />
-        </label>
+        <NumberField label="Peso (kg)" value={weight} example={WEIGHT_EXAMPLES_KG[sex]} min={MIN_WEIGHT_KG} max={MAX_WEIGHT_KG} step={WEIGHT_STEP_KG} onChange={setWeight} />
         <div className="grid-2">
           {BODY_MEASURES.map((measure) => (
-            <label key={measure} className="field">
-              <span className="eyebrow">{BODY_MEASURE_LABELS[measure]} (cm)</span>
-              <input
-                className="text-field"
-                inputMode="decimal"
-                value={measures[measure]}
-                onChange={(event) => setMeasures({ ...measures, [measure]: event.target.value })}
-              />
-            </label>
+            <NumberField
+              key={measure}
+              label={`${BODY_MEASURE_LABELS[measure]} (cm)`}
+              value={measures[measure]}
+              example={BODY_MEASURE_EXAMPLES[sex][measure]}
+              min={MIN_MEASURE_CM}
+              max={MAX_MEASURE_CM}
+              step={MEASURE_STEP_CM}
+              onChange={(value) => setMeasures({ ...measures, [measure]: value })}
+            />
           ))}
         </div>
       </div>

@@ -1,14 +1,27 @@
+import { activeDuration } from '@fitcore/training/domain/session';
+import type { Session } from '@fitcore/training/domain/types';
 import type { Place } from './types';
 
 /**
- * Gasto de una sesión en MET (múltiplos del gasto en reposo), según el Compendio de Actividades Físicas
- * (Ainsworth et al.): entrenamiento con pesas en el gimnasio y ejercicios en casa de esfuerzo moderado.
+ * Gasto en MET (múltiplos del gasto en reposo), según el Compendio de Actividades Físicas (Ainsworth et al.):
+ * entrenamiento con pesas en el gimnasio y ejercicios en casa de esfuerzo moderado, y cardio a ritmo moderado.
  */
 const METS: Record<Place, number> = { gimnasio: 5, casa: 3.8 };
-
+const CARDIO_METS: Record<string, number> = { 'spin-bike': 6.8, treadmill: 5, elliptical: 5, 'easy-jog': 7 };
 const MS_PER_HOUR = 3_600_000;
 
-/** Calorías estimadas de una sesión: MET × peso (kg) × horas. */
-export function sessionKcal(place: Place, durationMs: number, weightKg: number): number {
-  return Math.round(METS[place] * weightKg * (durationMs / MS_PER_HOUR));
+/** Tiempo de cardio hecho en la sesión, por ejercicio: lo que duraron sus series terminadas. */
+function cardioSeconds(session: Session): { exerciseId: string; seconds: number }[] {
+  return session.exercises
+    .filter(({ exercise }) => CARDIO_METS[exercise.id] !== undefined)
+    .map(({ exercise, sets }) => ({ exerciseId: exercise.id, seconds: sets.filter((set) => set.done).reduce((total, set) => total + set.value, 0) }));
+}
+
+/** Calorías estimadas de una sesión (MET × peso en kg × horas): el cardio con lo suyo y el resto como pesas. */
+export function sessionKcal(session: Session, now: number, weightKg: number): number {
+  const cardio = cardioSeconds(session);
+  const cardioMs = cardio.reduce((total, { seconds }) => total + seconds * 1000, 0);
+  const weightsMs = Math.max(0, activeDuration(session, now) - cardioMs);
+  const cardioMetHours = cardio.reduce((total, { exerciseId, seconds }) => total + (CARDIO_METS[exerciseId] * seconds * 1000) / MS_PER_HOUR, 0);
+  return Math.round(weightKg * (METS[session.placeId] * (weightsMs / MS_PER_HOUR) + cardioMetHours));
 }

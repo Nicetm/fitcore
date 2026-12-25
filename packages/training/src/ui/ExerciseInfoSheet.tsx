@@ -4,7 +4,7 @@ import type { PlannedExercise } from '../domain/routine';
 import type { PainReport, WeightUnit } from '../domain/types';
 import { ActionButton } from './ActionButton';
 import { useCoachSeesChange } from './coach';
-import { formatPrescription } from './format';
+import { formatPrescription, formatSetCount } from './format';
 import { EQUIPMENT_LABELS, ZONE_LABELS } from './labels';
 import { PainSheet } from './PainSheet';
 import { Sheet } from './Sheet';
@@ -30,7 +30,7 @@ export function ExerciseInfoSheet({ planned, unit, onClose, onPain }: ExerciseIn
   }
 
   const rows: [string, string][] = [
-    ['Hoy', `${sets} series · ${formatPrescription(exercise.measurement, prescription, unit)}`],
+    ['Hoy', `${formatSetCount(sets)} · ${formatPrescription(exercise.measurement, prescription, unit)}`],
     ['Equipo', equipment],
     ['Trabaja', exercise.works.join(', ')],
   ];

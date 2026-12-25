@@ -24,8 +24,21 @@ export function formatVolume(weightKg: number, unit: WeightUnit): string {
   return integerFormat.format(toDisplayWeight(weightKg, unit));
 }
 
+/** «1 serie», «3 series». */
+export function formatSetCount(sets: number): string {
+  return sets === 1 ? '1 serie' : `${sets} series`;
+}
+
 export function formatValue(measurement: Measurement, value: number): string {
-  return measurement === 'time' ? `${value} s` : `${value} reps`;
+  return measurement === 'time' ? formatSeconds(value) : `${value} reps`;
+}
+
+/** «45 s», «20 min» o «1 min 30 s»: los tiempos largos (cardio) se leen mejor en minutos. */
+function formatSeconds(totalSeconds: number): string {
+  if (totalSeconds < 60) return `${totalSeconds} s`;
+  const minutes = Math.floor(totalSeconds / 60);
+  const seconds = totalSeconds % 60;
+  return seconds === 0 ? `${minutes} min` : `${minutes} min ${seconds} s`;
 }
 
 export function formatPrescription(measurement: Measurement, prescription: Prescription, unit: WeightUnit): string {

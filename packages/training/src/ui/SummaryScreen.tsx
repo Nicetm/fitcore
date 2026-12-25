@@ -22,9 +22,11 @@ interface SummaryScreenProps {
   after?: DayStatus;
   unit: WeightUnit;
   onDone: () => void;
+  /** La sesión se terminó por error: vuelve a ella tal como estaba. */
+  onReopen: () => void;
 }
 
-export function SummaryScreen({ session, finishedAt, history, weeklyTarget, after, unit, onDone }: SummaryScreenProps) {
+export function SummaryScreen({ session, finishedAt, history, weeklyTarget, after, unit, onDone, onReopen }: SummaryScreenProps) {
   const sets = countSets(session);
   const weekCount = trainingDaysInWeek([...history, session], session.startedAt);
   const records = findPersonalRecords(session, history);
@@ -100,6 +102,7 @@ export function SummaryScreen({ session, finishedAt, history, weeklyTarget, afte
 
       <div className="summary-done">
         <ActionButton icon="check" label="Listo" onClick={onDone} />
+        <ActionButton icon="back" label="Volver a la sesión" variant="ghost" onClick={onReopen} />
       </div>
     </div>
   );

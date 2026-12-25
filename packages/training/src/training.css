@@ -775,8 +775,13 @@ span.stepper-input {
 }
 
 /* Pausar la sesión (p. ej. por una llamada): detiene el tiempo, el descanso y los cronómetros. */
-.pause-button {
+.workout-header-actions {
+  display: flex;
   justify-self: end;
+  gap: var(--space-2);
+}
+
+.pause-button {
   border: 1px solid var(--line);
   border-radius: var(--radius-sm);
   background: var(--surface);
@@ -1211,6 +1216,9 @@ span.stepper-input {
 }
 
 .summary-done {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
   margin-top: auto;
 }
 

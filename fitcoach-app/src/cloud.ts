@@ -4,6 +4,7 @@ import { Capacitor } from '@capacitor/core';
 import type { Preferences, Session, WeightUnit } from '@fitcore/training/domain/types';
 import type { BodyCheck } from './domain/bodyChecks';
 import type { ReminderSettings } from './domain/reminders';
+import { migrateProfile, type StoredProfile } from './domain/profile';
 import type { Profile, WaterLog } from './domain/types';
 
 /**
@@ -17,6 +18,9 @@ export interface CloudUser {
   email: string | null;
   name: string | null;
 }
+
+/** Respaldo tal como puede venir de versiones anteriores de la app. */
+type StoredCloudData = Omit<CloudData, 'profile'> & { profile: StoredProfile };
 
 /** Lo que se respalda además de las sesiones. */
 export interface CloudData {
@@ -110,10 +114,14 @@ export async function signOutOfCloud(): Promise<void> {
 /** Lo respaldado en la cuenta: los datos (si hay) y todas las sesiones. */
 export async function readCloud(uid: string): Promise<{ data: CloudData | null; sessions: Session[] }> {
   const [{ snapshot }, { snapshots }] = await Promise.all([
-    FirebaseFirestore.getDocument<CloudData>({ reference: userReference(uid) }),
+    FirebaseFirestore.getDocument<StoredCloudData>({ reference: userReference(uid) }),
     FirebaseFirestore.getCollection<Session>({ reference: sessionsReference(uid) }),
   ]);
-  return { data: snapshot.data, sessions: snapshots.flatMap(({ data }) => (data ? [data] : [])) };
+  const stored = snapshot.data;
+  return {
+    data: stored && { ...stored, profile: migrateProfile(stored.profile) },
+    sessions: snapshots.flatMap(({ data }) => (data ? [data] : [])),
+  };
 }
 
 export async function writeCloudData(uid: string, data: CloudData): Promise<void> {

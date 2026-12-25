@@ -1,6 +1,5 @@
 import { Icon } from '@fitcore/brand/Icons';
 import { isSameDay } from '@fitcore/training/domain/history';
-import { activeDuration } from '@fitcore/training/domain/session';
 import type { Session } from '@fitcore/training/domain/types';
 import { Stat } from '@fitcore/training/ui/Stat';
 import { sessionKcal } from '../domain/calories';
@@ -21,7 +20,7 @@ interface HealthTodayProps {
 export function HealthToday({ profile, today, now, history, waterMl }: HealthTodayProps) {
   const trainingKcal = history
     .filter((session) => isSameDay(new Date(now), session.startedAt))
-    .reduce((total, session) => total + sessionKcal(session.placeId, activeDuration(session, now), profile.weightKg), 0);
+    .reduce((total, session) => total + sessionKcal(session, now, profile.weightKg), 0);
   const resting = restingKcal(profile, today);
   const waterGoal = waterGoalMl(profile);
   /** El registro llega hasta la meta: lo que tome de más no cuenta. */
@@ -32,7 +31,7 @@ export function HealthToday({ profile, today, now, history, waterMl }: HealthTod
     <section className="exercise-section">
       <h2 className="section-title">Tu salud hoy</h2>
       <div className="stats health-stats">
-        <Stat icon="flame" value={resting + trainingKcal} label="kcal que gastas hoy" />
+        <Stat icon="flame" value={resting + trainingKcal} label="kcal estimadas del día" />
         <Stat icon="dumbbell" value={trainingKcal} label="kcal entrenando" />
       </div>
       <div className="card health-water">
@@ -59,7 +58,8 @@ export function HealthToday({ profile, today, now, history, waterMl }: HealthTod
           </p>
         )}
       </div>
-      <p className="banner">Gasto en reposo estimado: {resting} kcal al día. Las calorías son estimaciones, no consejo médico.</p>
+      <p className="banner">Las kcal del día suman lo que gasta tu cuerpo en reposo en 24 horas ({resting} kcal) y lo que entrenes hoy. Son estimaciones, no consejo
+        médico.</p>
     </section>
   );
 }
