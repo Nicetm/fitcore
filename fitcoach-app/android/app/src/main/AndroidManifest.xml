@@ -24,6 +24,14 @@
 
         </activity>
 
+        <!-- Avisos de agua: llegan con la app cerrada y se responden desde la notificación. -->
+        <receiver android:name=".WaterAlarmReceiver" android:exported="false" />
+        <receiver android:name=".WaterActionReceiver" android:exported="false" />
+        <receiver android:name=".WaterBootReceiver" android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"

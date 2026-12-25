@@ -1,29 +1,47 @@
-import { Capacitor } from '@capacitor/core';
+import { Capacitor, registerPlugin, type PluginListenerHandle } from '@capacitor/core';
 import { LocalNotifications } from '@capacitor/local-notifications';
+import { todayInChile } from '@fitcore/shared/membership';
 import type { Reminder, ReminderTarget } from './domain/reminders';
 
 const TARGETS: ReminderTarget[] = ['home', 'stats'];
 
-/** Botones del aviso de agua. */
-const WATER_ACTION_TYPE = 'water';
-const DRANK_ACTION = 'drank';
-const NOT_YET_ACTION = 'not-yet';
+/**
+ * Avisos de agua nativos (`WaterRemindersPlugin`): salen con la app cerrada y sus botones «Sí» y «No» se responden
+ * en la notificación sin abrir la app.
+ */
+interface WaterRemindersPlugin {
+  schedule(options: { reminders: { id: number; at: number; day: string; title: string; body: string }[] }): Promise<void>;
+  takeAnswers(): Promise<{ answers: WaterAnswer[] }>;
+  addListener(event: 'waterReminderOpened', listener: () => void): Promise<PluginListenerHandle>;
+}
 
-/** Lo que respondió en el aviso de agua: con un botón, «Sí» o «No»; tocando el aviso, todavía nada. */
-export type WaterAnswer = 'drank' | 'not-yet' | 'unanswered';
+const WaterReminders = registerPlugin<WaterRemindersPlugin>('WaterReminders');
+
+/** Una respuesta dada desde la notificación: cuándo y si se tomó el vaso. */
+export interface WaterAnswer {
+  at: number;
+  drank: boolean;
+}
 
 export interface OpenedReminder {
   target: ReminderTarget;
-  /** Solo en los avisos de agua. */
-  water?: WaterAnswer;
+  /** Se tocó un aviso de agua: la app pregunta si se tomó el vaso. */
+  asksWater?: boolean;
 }
 
 /**
- * Reemplaza los avisos programados en el teléfono por `reminders` (vacío: los cancela todos). Salen en la barra
- * de notificaciones aunque la app esté cerrada. En el navegador no hay notificaciones del sistema: no hace nada.
+ * Reemplaza los avisos programados en el teléfono por `reminders` (vacío: los cancela todos). Los de agua van al
+ * módulo nativo y los demás a las notificaciones locales. En el navegador no hay notificaciones del sistema.
  */
 export async function replaceReminders(reminders: Reminder[]): Promise<void> {
   if (!Capacitor.isNativePlatform()) return;
+
+  const water = reminders.filter((reminder) => reminder.asksWater);
+  const others = reminders.filter((reminder) => !reminder.asksWater);
+
+  await WaterReminders.schedule({
+    reminders: water.map(({ id, at, title, body }) => ({ id, at: at.getTime(), day: todayInChile(at), title, body })),
+  });
 
   const pending = await LocalNotifications.getPending();
   if (pending.notifications.length > 0) {
@@ -32,50 +50,41 @@ export async function replaceReminders(reminders: Reminder[]): Promise<void> {
   if (reminders.length === 0) return;
 
   const { display } = await LocalNotifications.requestPermissions();
-  if (display !== 'granted') return;
+  if (display !== 'granted' || others.length === 0) return;
 
-  await LocalNotifications.registerActionTypes({
-    types: [
-      {
-        id: WATER_ACTION_TYPE,
-        actions: [
-          { id: DRANK_ACTION, title: 'Sí' },
-          { id: NOT_YET_ACTION, title: 'No' },
-        ],
-      },
-    ],
-  });
   await LocalNotifications.schedule({
-    notifications: reminders.map(({ id, at, title, body, opens, asksWater }) => ({
+    notifications: others.map(({ id, at, title, body, opens }) => ({
       id,
       title,
       body,
       // Un recordatorio no necesita la hora exacta: sin alarma exacta Android no pide el permiso de alarmas.
       schedule: { at, allowWhileIdle: true },
       isExactNotification: false,
-      actionTypeId: asksWater ? WATER_ACTION_TYPE : undefined,
-      extra: { opens, asksWater: asksWater === true },
+      extra: { opens },
     })),
   });
 }
 
-function waterAnswer(actionId: string): WaterAnswer {
-  if (actionId === DRANK_ACTION) return 'drank';
-  if (actionId === NOT_YET_ACTION) return 'not-yet';
-  return 'unanswered';
+/** Respuestas «Sí» / «No» que se dieron en la notificación con la app cerrada; se entregan una sola vez. */
+export async function takeWaterAnswers(): Promise<WaterAnswer[]> {
+  if (!Capacitor.isNativePlatform()) return [];
+  return (await WaterReminders.takeAnswers()).answers;
 }
 
 /**
- * Al tocar un aviso o uno de sus botones se abre la app en la pestaña que corresponde. Android guarda el toque
- * hasta que la app lo escucha, así que también funciona cuando el aviso abre la app cerrada. Devuelve la
+ * Al tocar un aviso se abre la app en la pestaña que corresponde (el de agua, con la pregunta). Android guarda el
+ * toque hasta que la app lo escucha, así que también funciona cuando el aviso abre la app cerrada. Devuelve la
  * función que deja de escuchar.
  */
 export function onReminderOpened(open: (opened: OpenedReminder) => void): () => void {
   if (!Capacitor.isNativePlatform()) return () => undefined;
-  const listener = LocalNotifications.addListener('localNotificationActionPerformed', ({ actionId, notification }) => {
-    const extra = notification.extra as { opens?: ReminderTarget; asksWater?: boolean } | undefined;
-    if (!extra?.opens || !TARGETS.includes(extra.opens)) return;
-    open({ target: extra.opens, water: extra.asksWater ? waterAnswer(actionId) : undefined });
+  const local = LocalNotifications.addListener('localNotificationActionPerformed', ({ notification }) => {
+    const target = (notification.extra as { opens?: ReminderTarget } | undefined)?.opens;
+    if (target && TARGETS.includes(target)) open({ target });
   });
-  return () => void listener.then((handle) => handle.remove());
+  const water = WaterReminders.addListener('waterReminderOpened', () => open({ target: 'stats', asksWater: true }));
+  return () => {
+    void local.then((handle) => handle.remove());
+    void water.then((handle) => handle.remove());
+  };
 }

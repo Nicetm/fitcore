@@ -1,3 +1,4 @@
+import { App as NativeApp } from '@capacitor/app';
 import { LoadingScreen } from '@fitcore/brand/LoadingScreen';
 import { todayInChile } from '@fitcore/shared/membership';
 import { BottomNav, type Tab } from '@fitcore/training/ui/BottomNav';
@@ -5,13 +6,13 @@ import { HumanCoachContext } from '@fitcore/training/ui/coach';
 import { sessionOnScreen, SessionScreens, TrainingHome } from '@fitcore/training/ui/TrainingScreens';
 import { installBackButton, useBack } from '@fitcore/training/ui/useBack';
 import { useTraining } from '@fitcore/training/ui/useTraining';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { sortChecks, type BodyCheck } from './domain/bodyChecks';
 import { GLASS_ML, waterGoalMl } from './domain/health';
 import { buildSetup } from './domain/plan';
 import { DEFAULT_REMINDERS, plannedReminders, type ReminderSettings } from './domain/reminders';
 import type { Profile, WaterLog } from './domain/types';
-import { onReminderOpened, replaceReminders, type OpenedReminder } from './notifications';
+import { onReminderOpened, replaceReminders, takeWaterAnswers, type OpenedReminder } from './notifications';
 import { storage } from './storage';
 import { AuthScreen } from './ui/AuthScreen';
 import { useCloudAccount } from './useCloudAccount';
@@ -115,22 +116,46 @@ export function App() {
     }
   };
 
-  /** Suma un vaso hasta la meta del día: lo que tome de más no se registra. */
-  const addGlass = () => {
-    if (!profile) return;
-    const next = { ...water, [today]: Math.min(waterGoalMl(profile), (water[today] ?? 0) + GLASS_ML) };
+  /** Siempre el agua más reciente, para las respuestas que llegan de la notificación fuera de un renderizado. */
+  const waterRef = useRef(water);
+  waterRef.current = water;
+
+  /** Suma vasos a la meta de cada día en que se tomaron: lo que se tome de más no se registra. */
+  const addGlasses = (moments: number[]) => {
+    if (!profile || moments.length === 0) return;
+    const goal = waterGoalMl(profile);
+    const next = { ...waterRef.current };
+    for (const moment of moments) {
+      const day = todayInChile(new Date(moment));
+      next[day] = Math.min(goal, (next[day] ?? 0) + GLASS_ML);
+    }
     storage.saveWater(next);
     setWater(next);
   };
 
-  /** Aviso tocado: abre su pestaña; en el de agua, «Sí» suma un vaso y tocar el aviso pregunta en la app. */
+  /** Respuestas «Sí» dadas en la notificación con la app cerrada: se cuentan al abrirla o volver a ella. */
+  const takeAnswers = () => {
+    takeWaterAnswers()
+      .then((answers) => addGlasses(answers.filter((answer) => answer.drank).map((answer) => answer.at)))
+      .catch(() => setReminderError('No se pudieron leer las respuestas de los avisos de agua.'));
+  };
+
+  useEffect(() => {
+    if (!loaded || !profile) return;
+    takeAnswers();
+    const resume = NativeApp.addListener('appStateChange', ({ isActive }) => {
+      if (isActive) takeAnswers();
+    });
+    return () => void resume.then((handle) => handle.remove());
+    // Con cada perfil nuevo se vuelve a leer; `takeAnswers` usa el agua de ese momento.
+  }, [loaded, profile]);
+
+  /** Aviso de agua tocado: abre Estadísticas y pregunta si se tomó el vaso. */
   useEffect(() => {
     if (!openedReminder) return;
     setTab(openedReminder.target);
-    if (openedReminder.water === 'drank') addGlass();
-    if (openedReminder.water === 'unanswered') setAskingWater(true);
+    if (openedReminder.asksWater) setAskingWater(true);
     setOpenedReminder(undefined);
-    // Solo reacciona al aviso tocado; `addGlass` usa el agua de este momento.
   }, [openedReminder]);
 
   /** Deja el teléfono sin perfil, agua ni entrenamientos, como recién instalado. */
@@ -203,7 +228,7 @@ export function App() {
             waterMl={Math.min(water[today] ?? 0, waterGoalMl(profile))}
             goalMl={waterGoalMl(profile)}
             onDrank={() => {
-              addGlass();
+              addGlasses([Date.now()]);
               setAskingWater(false);
             }}
             onClose={() => setAskingWater(false)}

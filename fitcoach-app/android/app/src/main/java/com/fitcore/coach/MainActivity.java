@@ -8,6 +8,7 @@ import com.getcapacitor.BridgeActivity;
 public class MainActivity extends BridgeActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
+        registerPlugin(WaterRemindersPlugin.class);
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
         // Android estira toda la vista web en los bordes, con la barra de abajo incluida. El estiramiento lo hace
