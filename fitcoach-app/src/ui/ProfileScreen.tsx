@@ -53,13 +53,13 @@ export function ProfileScreen({ profile, today, avatar, accountPhoto, onAvatarCh
       {signOutError && <p className="banner">{signOutError}</p>}
 
       <div className="card profile-identity">
+        <ProfileAvatar name={profile.name} avatar={avatar} accountPhoto={accountPhoto} onChange={onAvatarChange} />
         <span className="row-main row-stack">
           <strong className="profile-name">{profile.name}</strong>
           <span className="muted small">
             {GOAL_LABELS[profile.goal]} · {TRAINING_LABELS[profile.training].toLowerCase()}
           </span>
         </span>
-        <ProfileAvatar name={profile.name} avatar={avatar} accountPhoto={accountPhoto} onChange={onAvatarChange} />
       </div>
 
       <Field title="Tus datos">

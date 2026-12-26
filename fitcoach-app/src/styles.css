@@ -116,7 +116,7 @@ body {
   color: var(--surface-3);
 }
 /* ---------- Foto de perfil ---------- */
-/* Nombre a la izquierda y foto a la derecha, en una tarjeta compacta. */
+/* Foto a la izquierda y nombre a la derecha, en una tarjeta compacta. */
 .profile-identity {
   display: flex;
   align-items: center;
