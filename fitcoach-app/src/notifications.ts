@@ -12,8 +12,9 @@ const TARGETS: ReminderTarget[] = ['home', 'stats'];
 interface WaterRemindersPlugin {
   schedule(options: { reminders: { id: number; at: number; day: string; title: string; body: string }[] }): Promise<void>;
   takeAnswers(): Promise<{ answers: WaterAnswer[] }>;
-  takeShown(): Promise<{ shown: boolean }>;
+  takeShown(): Promise<{ count: number }>;
   addListener(event: 'waterReminderOpened', listener: () => void): Promise<PluginListenerHandle>;
+  addListener(event: 'waterAnswered', listener: () => void): Promise<PluginListenerHandle>;
 }
 
 const WaterReminders = registerPlugin<WaterRemindersPlugin>('WaterReminders');
@@ -91,10 +92,17 @@ export async function takeWaterAnswers(): Promise<WaterAnswer[]> {
   return (await WaterReminders.takeAnswers()).answers;
 }
 
-/** Si quedaban avisos de agua sin responder en la barra: se quitan para que la app haga la pregunta. */
-export async function takeShownWaterReminder(): Promise<boolean> {
-  if (!Capacitor.isNativePlatform()) return false;
-  return (await WaterReminders.takeShown()).shown;
+/** Avisa cada vez que se responde un aviso de agua desde la notificación con la app abierta. Devuelve cómo dejar de escuchar. */
+export function onWaterAnswered(listener: () => void): () => void {
+  if (!Capacitor.isNativePlatform()) return () => undefined;
+  const handle = WaterReminders.addListener('waterAnswered', listener);
+  return () => void handle.then((registered) => registered.remove());
+}
+
+/** Avisos de agua que quedaban sin responder en la barra: se quitan para que la app pregunte por cada uno. */
+export async function takeShownWaterReminders(): Promise<number> {
+  if (!Capacitor.isNativePlatform()) return 0;
+  return (await WaterReminders.takeShown()).count;
 }
 
 /**

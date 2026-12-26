@@ -18,5 +18,6 @@ public class WaterActionReceiver extends BroadcastReceiver {
             // Sin respuesta guardada no hay nada que contar; el aviso igual se quita.
         }
         NotificationManagerCompat.from(context).cancel(id);
+        WaterRemindersPlugin.notifyAnswered();
     }
 }

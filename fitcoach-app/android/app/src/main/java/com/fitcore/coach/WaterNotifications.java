@@ -1,6 +1,7 @@
 package com.fitcore.coach;
 
 import android.annotation.SuppressLint;
+import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
@@ -66,15 +67,17 @@ final class WaterNotifications {
         manager.notify(id, builder.build());
     }
 
-    /** Quita de la barra los avisos de agua sin responder; devuelve si había alguno. */
-    static boolean dismissShown(Context context) {
+    /** Quita de la barra los avisos de agua sin responder; devuelve cuántos había. */
+    static int dismissShown(Context context) {
         NotificationManager manager = context.getSystemService(NotificationManager.class);
-        boolean any = false;
+        int count = 0;
         for (StatusBarNotification shown : manager.getActiveNotifications()) {
             if (!CHANNEL_ID.equals(shown.getNotification().getChannelId())) continue;
+            // El resumen del grupo que arma Android no es un aviso propio: no cuenta como pregunta.
+            if ((shown.getNotification().flags & Notification.FLAG_GROUP_SUMMARY) != 0) continue;
             manager.cancel(shown.getId());
-            any = true;
+            count++;
         }
-        return any;
+        return count;
     }
 }

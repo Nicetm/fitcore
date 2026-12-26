@@ -19,9 +19,10 @@ import { isCurrent, LEGAL_VERSION, type LegalAcceptance } from './domain/legal';
 import { LegalScreen } from './ui/LegalScreen';
 import {
   onReminderOpened,
+  onWaterAnswered,
   replaceReminders,
   requestNotifications,
-  takeShownWaterReminder,
+  takeShownWaterReminders,
   takeWaterAnswers,
   type OpenedReminder,
 } from './notifications';
@@ -59,7 +60,8 @@ export function App() {
   const [reminderSettings, setReminderSettings] = useState<ReminderSettings>(storage.loadReminders);
   const [reminderError, setReminderError] = useState<string>();
   const [openedReminder, setOpenedReminder] = useState<OpenedReminder>();
-  const [askingWater, setAskingWater] = useState(false);
+  /** Avisos de agua por responder en la app: uno por cada aviso tocado o que quedó sin responder en la barra. */
+  const [waterQuestions, setWaterQuestions] = useState(0);
   /** Pasos de la guía de primer uso ya hechos. */
   const [guide, setGuide] = useState<GuideStep[]>(storage.loadGuide);
   /** La guía abrió el registro de medidas. */
@@ -245,12 +247,15 @@ export function App() {
    * Al abrir la app o volver a ella: se cuentan los «Sí» dados en la notificación con la app cerrada y, si quedó un
    * aviso de agua sin responder en la barra, se pregunta aquí.
    */
-  const takeAnswers = () => {
+  const countAnswers = () => {
     takeWaterAnswers()
       .then((answers) => addGlasses(answers.filter((answer) => answer.drank).map((answer) => answer.at)))
       .catch(() => setReminderError('No se pudieron leer las respuestas de los avisos de agua.'));
-    takeShownWaterReminder()
-      .then((shown) => shown && setAskingWater(true))
+  };
+  const takeAnswers = () => {
+    countAnswers();
+    takeShownWaterReminders()
+      .then((count) => setWaterQuestions((current) => current + count))
       .catch(() => setReminderError('No se pudieron revisar los avisos de agua.'));
   };
 
@@ -260,7 +265,12 @@ export function App() {
     const resume = NativeApp.addListener('appStateChange', ({ isActive }) => {
       if (isActive) takeAnswers();
     });
-    return () => void resume.then((handle) => handle.remove());
+    // Respondido desde la barra con la app abierta: se cuenta ya, sin tocar los demás avisos que siguen en la barra.
+    const stopAnswered = onWaterAnswered(countAnswers);
+    return () => {
+      void resume.then((handle) => handle.remove());
+      stopAnswered();
+    };
     // Con cada perfil nuevo se vuelve a leer; `takeAnswers` usa el agua de ese momento.
   }, [loaded, profile]);
 
@@ -268,7 +278,7 @@ export function App() {
   useEffect(() => {
     if (!openedReminder) return;
     setTab(openedReminder.target);
-    if (openedReminder.asksWater) setAskingWater(true);
+    if (openedReminder.asksWater) setWaterQuestions((current) => current + 1);
     setOpenedReminder(undefined);
   }, [openedReminder]);
 
@@ -413,15 +423,16 @@ export function App() {
           }}
         />
         {tab === 'home' && training.day && !guide.includes('inicio') && <GuideTour stops={HOME_TOUR} onDone={() => completeGuide('inicio')} />}
-        {askingWater && (
+        {waterQuestions > 0 && (
           <WaterCheckSheet
             waterMl={Math.min(water[today] ?? 0, waterGoalMl(profile))}
             goalMl={waterGoalMl(profile)}
+            pending={waterQuestions}
             onDrank={() => {
               addGlasses([Date.now()]);
-              setAskingWater(false);
+              setWaterQuestions((count) => count - 1);
             }}
-            onClose={() => setAskingWater(false)}
+            onClose={() => setWaterQuestions(0)}
           />
         )}
       </>

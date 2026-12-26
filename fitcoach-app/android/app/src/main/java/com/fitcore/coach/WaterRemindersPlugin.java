@@ -16,6 +16,28 @@ import org.json.JSONException;
  */
 @CapacitorPlugin(name = "WaterReminders")
 public class WaterRemindersPlugin extends Plugin {
+
+    /** El plugin de la app abierta, si la hay: para avisarle al momento de una respuesta dada en la notificación. */
+    private static WaterRemindersPlugin running;
+
+    @Override
+    public void load() {
+        running = this;
+    }
+
+    @Override
+    protected void handleOnDestroy() {
+        if (running == this) running = null;
+    }
+
+    /**
+     * Se respondió un aviso desde la notificación. Con la app abierta (por ejemplo, bajando la barra mientras se usa)
+     * no hay un «volver a la app» que la haga leer las respuestas, así que se le avisa para que las cuente ya.
+     */
+    static void notifyAnswered() {
+        WaterRemindersPlugin plugin = running;
+        if (plugin != null) plugin.notifyListeners("waterAnswered", new JSObject());
+    }
     /** Reemplaza todos los avisos de agua: `reminders` trae id, at (ms), day, title y body de cada uno. */
     @PluginMethod
     public void schedule(PluginCall call) {
@@ -43,12 +65,12 @@ public class WaterRemindersPlugin extends Plugin {
 
     /**
      * Avisos de agua que siguen en la barra sin responder: se quitan (la app hace la pregunta) y se informa si
-     * había alguno.
+     * cuántos había.
      */
     @PluginMethod
     public void takeShown(PluginCall call) {
         JSObject result = new JSObject();
-        result.put("shown", WaterNotifications.dismissShown(getContext()));
+        result.put("count", WaterNotifications.dismissShown(getContext()));
         call.resolve(result);
     }
 

@@ -6,16 +6,19 @@ import { WATER_QUESTION } from '../domain/reminders';
 interface WaterCheckSheetProps {
   waterMl: number;
   goalMl: number;
+  /** Avisos por responder: con más de uno, «Sí» suma un vaso y vuelve a preguntar por el siguiente. */
+  pending: number;
   onDrank: () => void;
   onClose: () => void;
 }
 
 /** Lo que se abre al tocar el aviso de agua: «Sí» suma un vaso a la meta del día. */
-export function WaterCheckSheet({ waterMl, goalMl, onDrank, onClose }: WaterCheckSheetProps) {
+export function WaterCheckSheet({ waterMl, goalMl, pending, onDrank, onClose }: WaterCheckSheetProps) {
+  const progress = `Llevas ${(waterMl / 1000).toLocaleString('es-CL')} de ${(goalMl / 1000).toLocaleString('es-CL')} litros.`;
   return (
     <Sheet
       title={WATER_QUESTION}
-      subtitle={`Llevas ${(waterMl / 1000).toLocaleString('es-CL')} de ${(goalMl / 1000).toLocaleString('es-CL')} litros.`}
+      subtitle={pending > 1 ? `${progress} Tienes ${pending} avisos sin responder.` : progress}
       onClose={onClose}
     >
       <div className="sheet-actions">
