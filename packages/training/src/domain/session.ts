@@ -118,7 +118,8 @@ export function sessionReducer(session: Session, action: SessionAction): Session
     case 'complete-all':
       return completeAll(session, action.exerciseIndex, action.now);
     case 'pause':
-      return { ...session, pausedAt: action.now };
+      // Una sesión terminada (en su resumen) ya no corre: no hay nada que pausar.
+      return session.finishedAt === undefined ? { ...session, pausedAt: action.now } : session;
     case 'resume':
       return resume(session, action.now);
     case 'start-set':

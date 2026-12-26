@@ -68,6 +68,18 @@ export function useTraining(setup: TrainingSetup | undefined, onFinished?: (sess
     setSession((current) => current && sessionReducer(current, action));
   }, []);
 
+  /**
+   * Al salir de la app (o cerrarla) la sesión en curso se pausa: el tiempo, el descanso y las series por tiempo quedan
+   * donde estaban, y al volver se ve «Sesión en pausa» con «Reanudar».
+   */
+  useEffect(() => {
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'hidden') dispatch({ type: 'pause', now: Date.now() });
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    return () => document.removeEventListener('visibilitychange', onVisibilityChange);
+  }, [dispatch]);
+
   const timing = inWorkout && session !== undefined && session.finishedAt === undefined;
   const now = useNow(timing ? WORKOUT_TICK_MS : IDLE_TICK_MS);
 
