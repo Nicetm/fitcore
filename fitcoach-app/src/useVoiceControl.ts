@@ -54,13 +54,15 @@ interface VoiceControlOptions {
   voice: string | null;
   /** Nombre del usuario, para el saludo. */
   userName: string;
+  /** Saludo pendiente: se marca al prender el micrófono y la escucha lo apaga al saludar. */
+  greetRef: { current: boolean };
   session: Session | undefined;
   dispatch: (action: SessionAction) => void;
   onError: (message: string) => void;
 }
 
 /** Mientras `enabled`, ejecuta las órdenes que empiezan con `name` («coach» u otro) y responde en voz alta. */
-export function useVoiceControl({ enabled, name, voice, userName, session, dispatch, onError }: VoiceControlOptions): void {
+export function useVoiceControl({ enabled, name, voice, userName, greetRef, session, dispatch, onError }: VoiceControlOptions): void {
   /** La sesión al momento de cada orden, no la de cuando empezó la escucha. */
   const sessionRef = useRef(session);
   sessionRef.current = session;
@@ -105,8 +107,12 @@ export function useVoiceControl({ enabled, name, voice, userName, session, dispa
     ];
     VoiceCommands.start({ phrases: voicePhrases(name) }).then(
       () => {
-        // Al encender, el coach saluda: así se sabe que ya está escuchando.
-        if (active) void reply(voiceGreeting(userName, name));
+        // El coach saluda solo cuando el usuario prende el micrófono, no cada vez que la escucha se retoma (al volver
+        // a la sesión desde el inicio, por ejemplo).
+        if (active && greetRef.current) {
+          greetRef.current = false;
+          void reply(voiceGreeting(userName, name));
+        }
       },
       (error: unknown) => {
         const code = error instanceof Error ? error.message : String(error);

@@ -67,6 +67,8 @@ export function App() {
   /** Control por voz encendido en la sesión; parte apagado cada vez. */
   const [voiceOn, setVoiceOn] = useState(false);
   const [voiceError, setVoiceError] = useState<string>();
+  /** El coach saluda al prender el micrófono, una vez; no al retomar la escucha. */
+  const greetRef = useRef(false);
   const [resumeError, setResumeError] = useState<string>();
   /** Foto de perfil elegida en la app; sin ella se usa la de la cuenta de Google, si hay. */
   const [avatar, setAvatar] = useState<string | null>(storage.loadAvatar);
@@ -90,6 +92,7 @@ export function App() {
     name: voiceName,
     voice: coachVoice,
     userName: profile?.name ?? '',
+    greetRef,
     session: training.session,
     dispatch: training.dispatch,
     onError: (message) => {
@@ -115,6 +118,7 @@ export function App() {
   };
   const toggleVoice = () => {
     setVoiceError(undefined);
+    greetRef.current = !voiceOn;
     setVoiceOn(!voiceOn);
   };
   useEffect(installBackButton, []);
