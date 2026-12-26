@@ -1,4 +1,3 @@
-import { Icon } from '@fitcore/brand/Icons';
 import { EQUIPMENT_LABELS, ZONE_LABELS } from '@fitcore/shared/catalog';
 import { formatLongDate } from '@fitcore/shared/membership';
 import { describeWeekdays, GOAL_LABELS, PLACE_LABELS } from '@fitcore/shared/plan';
@@ -7,6 +6,9 @@ import { ageOn, restingKcal, waterGoalMl } from '../domain/health';
 import { CARDIO_MACHINE_LABELS, CARDIO_ORDER_LABELS, EXPERIENCE_LABELS, TRAINING_LABELS } from '../domain/labels';
 import type { Profile } from '../domain/types';
 import type { ProfileSection } from './Onboarding';
+import { useState } from 'react';
+import { cloudErrorMessage } from '../cloud';
+import { HeaderMenu } from './HeaderMenu';
 import { ProfileAvatar } from './ProfileAvatar';
 import { Field, InfoRow } from './SettingsRows';
 
@@ -18,10 +20,21 @@ interface ProfileScreenProps {
   onAvatarChange: (avatar: string | null) => void;
   onEdit: (section: ProfileSection) => void;
   onOpenSettings: () => void;
+  /** Sale de la cuenta y deja el teléfono sin datos; sin cuenta (navegador) no se ofrece. */
+  onSignOut?: () => Promise<void>;
 }
 
 /** Lo que el usuario le contó a su coach, para revisarlo y cambiarlo; con eso la app arma el plan. */
-export function ProfileScreen({ profile, today, avatar, accountPhoto, onAvatarChange, onEdit, onOpenSettings }: ProfileScreenProps) {
+export function ProfileScreen({ profile, today, avatar, accountPhoto, onAvatarChange, onEdit, onOpenSettings, onSignOut }: ProfileScreenProps) {
+  const [signOutError, setSignOutError] = useState<string>();
+  const signOut = async (action: () => Promise<void>) => {
+    setSignOutError(undefined);
+    try {
+      await action();
+    } catch (caught) {
+      setSignOutError(cloudErrorMessage(caught));
+    }
+  };
   // El equipo de casa es para las pesas.
   const trainsAtHome = profile.training !== 'cardio' && profile.practices.some((practice) => practice.place === 'casa');
 
@@ -29,10 +42,15 @@ export function ProfileScreen({ profile, today, avatar, accountPhoto, onAvatarCh
     <div className="screen profile">
       <header className="profile-header">
         <h1 className="title">Perfil</h1>
-        <button type="button" className="icon-button" aria-label="Ajustes" onClick={onOpenSettings}>
-          <Icon name="settings" size="md" />
-        </button>
+        <HeaderMenu
+          title="Más opciones"
+          options={[
+            { label: 'Ajustes', onSelect: onOpenSettings },
+            ...(onSignOut ? [{ label: 'Cerrar sesión', onSelect: () => void signOut(onSignOut) }] : []),
+          ]}
+        />
       </header>
+      {signOutError && <p className="banner">{signOutError}</p>}
 
       <div className="profile-identity">
         <ProfileAvatar name={profile.name} avatar={avatar} accountPhoto={accountPhoto} onChange={onAvatarChange} />

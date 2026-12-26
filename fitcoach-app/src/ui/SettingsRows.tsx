@@ -34,6 +34,19 @@ export function ToggleRow({ icon, title, detail, on, onToggle }: ToggleRowProps)
   );
 }
 
+/** Fila con un control propio a la derecha (p. ej. kg / lb). */
+export function ControlRow({ icon, title, children }: { icon: IconName; title: string; children: ReactNode }) {
+  return (
+    <div className="row-card">
+      <span className="thumb" aria-hidden="true">
+        <Icon name={icon} size="md" />
+      </span>
+      <span className="row-main item-text">{title}</span>
+      {children}
+    </div>
+  );
+}
+
 export function InfoRow({ icon, action, children }: { icon: IconName; action?: { label: string; onClick: () => void }; children: ReactNode }) {
   return (
     <div className="row-card">

@@ -384,7 +384,6 @@ export function App() {
             coachVoice={coachVoice}
             onCoachVoiceChange={changeCoachVoice}
             account={account}
-            onSignOut={signOut}
             onDelete={account.user ? deleteAccount : clearPhone}
             onBack={() => setInSettings(false)}
           />
@@ -397,6 +396,7 @@ export function App() {
             onAvatarChange={changeAvatar}
             onEdit={setEditing}
             onOpenSettings={() => setInSettings(true)}
+            onSignOut={account.user ? signOut : undefined}
           />
         ) : tab === 'stats' ? (
           <StatsScreen training={training} profile={profile} today={today} waterMl={water[today] ?? 0} checks={checks} onSaveCheck={saveCheck} />

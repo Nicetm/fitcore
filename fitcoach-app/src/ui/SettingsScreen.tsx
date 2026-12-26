@@ -7,16 +7,17 @@ import { useBack } from '@fitcore/training/ui/useBack';
 import { useState } from 'react';
 import { cloudErrorMessage } from '../cloud';
 import { waterGoalMl } from '../domain/health';
+import { PRIVACY, TERMS } from '../domain/legal';
 import { glassesLeft, TRAINING_HOUR, WATER_END_HOUR, WATER_START_HOUR, type ReminderSettings } from '../domain/reminders';
 import type { Profile } from '../domain/types';
 import type { VoiceName } from '../domain/voice';
 import type { BackupStatus, CloudAccount } from '../useCloudAccount';
-import { Field, InfoRow, ToggleRow } from './SettingsRows';
 import { CoachVoiceField } from './CoachVoiceField';
+import { HeaderMenu } from './HeaderMenu';
+import { LegalSheet } from './LegalSheet';
+import { ControlRow, Field, InfoRow, ToggleRow } from './SettingsRows';
 import { VoiceCommandsSheet } from './VoiceCommandsSheet';
 import { VoiceNameField } from './VoiceNameField';
-import { LegalSheet } from './LegalSheet';
-import { PRIVACY, TERMS } from '../domain/legal';
 
 interface SettingsScreenProps {
   profile: Profile;
@@ -32,8 +33,6 @@ interface SettingsScreenProps {
   coachVoice: string | null;
   onCoachVoiceChange: (uri: string) => void;
   account: CloudAccount;
-  /** Sale de la cuenta y deja el teléfono sin datos; lo respaldado se mantiene. */
-  onSignOut: () => Promise<void>;
   /** Con cuenta: la elimina con todo lo respaldado. Sin cuenta (navegador): borra los datos del teléfono. */
   onDelete: () => Promise<void>;
   onBack: () => void;
@@ -45,11 +44,11 @@ const BACKUP_TEXT: Record<BackupStatus, string> = {
   error: 'No se pudo respaldar. Revisa tu conexión; se reintenta con el próximo cambio.',
 };
 
-/** Cómo funciona la app (unidad, avisos, voz y cuenta), aparte de los datos y el plan de Perfil. */
+/** Cómo funciona la app (unidad, avisos, voz); los textos legales y borrar la cuenta van en el menú de tres puntos. */
 export function SettingsScreen(props: SettingsScreenProps) {
   const { profile, preferences, unit, onPreferencesChange, onUnitChange, reminders, onRemindersChange, voiceName, onVoiceNameChange, coachVoice, onCoachVoiceChange } =
     props;
-  const { account, onSignOut, onDelete, onBack } = props;
+  const { account, onDelete, onBack } = props;
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [working, setWorking] = useState(false);
   const [error, setError] = useState<string>();
@@ -57,11 +56,12 @@ export function SettingsScreen(props: SettingsScreenProps) {
   const [showingCommands, setShowingCommands] = useState(false);
   useBack(onBack);
 
-  const act = async (action: () => Promise<void>) => {
+  const deleteLabel = account.user ? 'Eliminar mi cuenta' : 'Borrar mis datos';
+  const remove = async () => {
     setWorking(true);
     setError(undefined);
     try {
-      await action();
+      await onDelete();
     } catch (caught) {
       setError(cloudErrorMessage(caught));
       setWorking(false);
@@ -75,6 +75,14 @@ export function SettingsScreen(props: SettingsScreenProps) {
           <Icon name="back" size="md" />
         </button>
         <h1 className="title">Ajustes</h1>
+        <HeaderMenu
+          title="Más opciones"
+          options={[
+            { label: 'Términos y condiciones', onSelect: () => setReading('terms') },
+            { label: 'Política de privacidad', onSelect: () => setReading('privacy') },
+            { label: deleteLabel, onSelect: () => setConfirmingDelete(true) },
+          ]}
+        />
       </header>
 
       {account.user && (
@@ -86,17 +94,22 @@ export function SettingsScreen(props: SettingsScreenProps) {
         </Field>
       )}
 
-      <Field title="Unidad de peso">
-        <UnitToggle unit={unit} onChange={onUnitChange} />
-      </Field>
-
-      <Field title="Antes de entrenar">
-        <ToggleRow
-          icon="help"
-          title="Preguntar ¿Cómo llegas hoy?"
-          on={preferences.askDayCheck}
-          onToggle={() => onPreferencesChange({ ...preferences, askDayCheck: !preferences.askDayCheck })}
-        />
+      <Field title="Entrenamiento">
+        <ul className="row-list">
+          <li>
+            <ControlRow icon="dumbbell" title="Unidad de peso">
+              <UnitToggle unit={unit} onChange={onUnitChange} />
+            </ControlRow>
+          </li>
+          <li>
+            <ToggleRow
+              icon="help"
+              title="Preguntar ¿Cómo llegas hoy?"
+              on={preferences.askDayCheck}
+              onToggle={() => onPreferencesChange({ ...preferences, askDayCheck: !preferences.askDayCheck })}
+            />
+          </li>
+        </ul>
       </Field>
 
       <Field title="Recordatorios">
@@ -123,39 +136,19 @@ export function SettingsScreen(props: SettingsScreenProps) {
       </Field>
 
       <Field title="Control por voz">
-        <VoiceNameField name={voiceName} onChange={onVoiceNameChange} />
-        <button type="button" className="link-button" onClick={() => setShowingCommands(true)}>
-          Ver las órdenes de voz
-        </button>
-        <CoachVoiceField voice={coachVoice} onChange={onCoachVoiceChange} />
-      </Field>
-
-      <Field title="Legal">
         <ul className="row-list">
-          <li>
-            <InfoRow icon="help" action={{ label: 'Ver', onClick: () => setReading('terms') }}>
-              <span className="item-text">Términos y condiciones</span>
-            </InfoRow>
+          <li className="card settings-card">
+            <VoiceNameField name={voiceName} onChange={onVoiceNameChange} />
+            <CoachVoiceField voice={coachVoice} onChange={onCoachVoiceChange} />
           </li>
           <li>
-            <InfoRow icon="lock" action={{ label: 'Ver', onClick: () => setReading('privacy') }}>
-              <span className="item-text">Política de privacidad</span>
+            <InfoRow icon="mic" action={{ label: 'Ver', onClick: () => setShowingCommands(true) }}>
+              <span className="item-text">Órdenes de voz</span>
+              <span className="muted small">Todo lo que le puedes decir al coach</span>
             </InfoRow>
           </li>
         </ul>
       </Field>
-
-      {/* Las acciones de la cuenta van al final, juntas y separadas del resto. */}
-      <div className="settings-account-actions">
-        {account.user && <ActionButton icon="logout" label="Cerrar sesión" variant="ghost" onClick={() => void act(onSignOut)} />}
-        <ActionButton
-          icon="stop"
-          label={account.user ? 'Eliminar mi cuenta' : 'Borrar mis datos'}
-          variant="ghost"
-          onClick={() => setConfirmingDelete(true)}
-        />
-        {error && !confirmingDelete && <p className="banner">{error}</p>}
-      </div>
 
       {showingCommands && <VoiceCommandsSheet name={voiceName} onClose={() => setShowingCommands(false)} />}
       {reading === 'terms' && <LegalSheet title="Términos y condiciones" sections={TERMS} onClose={() => setReading(undefined)} />}
@@ -163,7 +156,7 @@ export function SettingsScreen(props: SettingsScreenProps) {
 
       {confirmingDelete && (
         <Sheet
-          title={account.user ? 'Eliminar mi cuenta' : 'Borrar mis datos'}
+          title={deleteLabel}
           subtitle={
             account.user
               ? 'Se borran tu cuenta, todo lo respaldado y los datos de este teléfono: perfil, entrenamientos y agua. No se puede deshacer.'
@@ -173,7 +166,7 @@ export function SettingsScreen(props: SettingsScreenProps) {
         >
           {error && <p className="banner">{error}</p>}
           <div className="sheet-actions">
-            <ActionButton icon="check" label={working ? 'Eliminando…' : 'Eliminar todo'} disabled={working} onClick={() => void act(onDelete)} />
+            <ActionButton icon="check" label={working ? 'Eliminando…' : 'Eliminar todo'} disabled={working} onClick={() => void remove()} />
           </div>
         </Sheet>
       )}

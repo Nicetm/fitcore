@@ -100,16 +100,6 @@ const PATHS = {
   /** Agua: gota. */
   drop: <path d="M12 3.5c3 4 6.5 7.6 6.5 11a6.5 6.5 0 0 1-13 0c0-3.4 3.5-7 6.5-11z" />,
   plus: <path d="M12 4.5v15M4.5 12h15" />,
-  // Engranaje de Feather (licencia MIT), achicado al mismo cuadro que los demás sin adelgazar el trazo.
-  settings: (
-    <g transform="translate(12 12) scale(0.74) translate(-12 -12)">
-      <circle cx="12" cy="12" r="3" vectorEffect="non-scaling-stroke" />
-      <path
-        vectorEffect="non-scaling-stroke"
-        d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"
-      />
-    </g>
-  ),
 } satisfies Record<string, ReactNode>;
 
 export type IconName = keyof typeof PATHS;
