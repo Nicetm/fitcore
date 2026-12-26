@@ -13,12 +13,15 @@ interface HealthTodayProps {
   today: string;
   now: number;
   history: Session[];
+  /** Sesión empezada y aún sin terminar, si hay. */
+  activeSession?: Session;
   waterMl: number;
 }
 
 /** La salud del día: calorías (reposo y sesiones de hoy) y el avance de la meta de agua, que se suma desde los avisos. */
-export function HealthToday({ profile, today, now, history, waterMl }: HealthTodayProps) {
-  const trainingKcal = history
+export function HealthToday({ profile, today, now, history, activeSession, waterMl }: HealthTodayProps) {
+  // La sesión en curso también suma: si no, entrenando se ven 0 kcal hasta terminar.
+  const trainingKcal = [...history, ...(activeSession && !activeSession.finishedAt ? [activeSession] : [])]
     .filter((session) => isSameDay(new Date(now), session.startedAt))
     .reduce((total, session) => total + sessionKcal(session, now, profile.weightKg), 0);
   const resting = restingKcal(profile, today);

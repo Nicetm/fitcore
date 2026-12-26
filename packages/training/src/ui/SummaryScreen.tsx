@@ -11,6 +11,7 @@ import { NextVisit } from './NextVisit';
 import { ProgressRing } from './ProgressRing';
 import { Stat } from './Stat';
 import { TrendMark } from './TrendMark';
+import { useSessionKcal } from './calories';
 
 interface SummaryScreenProps {
   session: Session;
@@ -28,6 +29,7 @@ interface SummaryScreenProps {
 
 export function SummaryScreen({ session, finishedAt, history, weeklyTarget, after, unit, onDone, onReopen }: SummaryScreenProps) {
   const sets = countSets(session);
+  const kcal = useSessionKcal();
   const weekCount = trainingDaysInWeek([...history, session], session.startedAt);
   const records = findPersonalRecords(session, history);
   const adjustments = session.exercises.flatMap((item) => {
@@ -60,10 +62,11 @@ export function SummaryScreen({ session, finishedAt, history, weeklyTarget, afte
         {after?.kind === 'done' && after.next && <NextVisit upcoming={after.next} now={finishedAt} />}
       </header>
 
-      <div className="stats">
+      <div className={kcal ? 'stats stats-2' : 'stats'}>
         <Stat icon="clock" value={formatClock(activeDuration(session, finishedAt))} label="duración" />
         <Stat icon="dumbbell" value={formatVolume(sessionVolumeKg(session), unit)} label={`${unit} volumen`} />
         <Stat icon="check" value={`${sets.done}/${sets.total}`} label="series" />
+        {kcal && <Stat icon="flame" value={kcal(session)} label="kcal" />}
       </div>
 
       {records.map((record) => (

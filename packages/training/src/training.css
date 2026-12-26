@@ -717,6 +717,11 @@ span.stepper-input {
   gap: var(--space-3);
 }
 
+/* Cuatro métricas (con calorías): en dos columnas, para que no queden apretadas. */
+.stats.stats-2 {
+  grid-template-columns: repeat(2, 1fr);
+}
+
 .stat {
   display: flex;
   flex-direction: column;

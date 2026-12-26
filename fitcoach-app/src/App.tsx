@@ -2,6 +2,7 @@ import { App as NativeApp } from '@capacitor/app';
 import { LoadingScreen } from '@fitcore/brand/LoadingScreen';
 import { todayInChile } from '@fitcore/shared/membership';
 import { BottomNav, type Tab } from '@fitcore/training/ui/BottomNav';
+import { SessionKcalContext } from '@fitcore/training/ui/calories';
 import { HumanCoachContext } from '@fitcore/training/ui/coach';
 import { sessionOnScreen, SessionScreens, TrainingHome } from '@fitcore/training/ui/TrainingScreens';
 import { installBackButton, useBack } from '@fitcore/training/ui/useBack';
@@ -9,6 +10,7 @@ import { useTraining } from '@fitcore/training/ui/useTraining';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { sortChecks, type BodyCheck } from './domain/bodyChecks';
 import { GLASS_ML, waterGoalMl } from './domain/health';
+import { sessionKcal } from './domain/calories';
 import { buildSetup } from './domain/plan';
 import { DEFAULT_REMINDERS, plannedReminders, type ReminderSettings } from './domain/reminders';
 import type { Session } from '@fitcore/training/domain/types';
@@ -282,6 +284,13 @@ export function App() {
     setOpenedReminder(undefined);
   }, [openedReminder]);
 
+  /** Calorías de una sesión para el resumen y el detalle del día, con el peso de hoy. */
+  const weightKg = profile?.weightKg;
+  const kcalOf = useMemo(
+    () => (weightKg === undefined ? undefined : (session: Session) => sessionKcal(session, session.finishedAt ?? Date.now(), weightKg)),
+    [weightKg],
+  );
+
   /** Retoma la sesión de hoy terminada antes de tiempo: primero sale del respaldo, para que no vuelva como terminada. */
   const resumeFinished = (session: Session) => {
     account
@@ -441,6 +450,7 @@ export function App() {
 
   return (
     <HumanCoachContext value={false}>
+    <SessionKcalContext value={kcalOf}>
       {(training.storageError ?? reminderError ?? resumeError) ? (
         <p className="alert" role="alert">
           {training.storageError ?? reminderError ?? resumeError}
@@ -454,6 +464,7 @@ export function App() {
         )
       )}
       {renderScreen()}
+    </SessionKcalContext>
     </HumanCoachContext>
   );
 }

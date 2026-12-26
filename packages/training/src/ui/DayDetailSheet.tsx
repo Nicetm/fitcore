@@ -5,6 +5,7 @@ import { activeDuration, countSets, sessionVolumeKg } from '../domain/session';
 import type { Session, SessionExercise, TrainingSetup, WeightUnit } from '../domain/types';
 import { formatClock, formatLongDate, formatPrescription, formatSetCount, formatVolume } from './format';
 import { Sheet } from './Sheet';
+import { useSessionKcal } from './calories';
 
 interface DayDetailSheetProps {
   day: Date;
@@ -41,6 +42,7 @@ function emptyDayText(day: Date, now: number, plannedNames: string): string {
 
 function SessionDetail({ session, unit }: { session: Session; unit: WeightUnit }) {
   const sets = countSets(session);
+  const kcal = useSessionKcal();
   return (
     <section className="day-session">
       <div className="row-stack">
@@ -48,6 +50,7 @@ function SessionDetail({ session, unit }: { session: Session; unit: WeightUnit }
         <span className="muted small">
           {PLACE_LABELS[session.placeId]} · {formatClock(activeDuration(session, session.finishedAt ?? session.startedAt))} · {sets.done}/{sets.total} series ·{' '}
           {formatVolume(sessionVolumeKg(session), unit)} {unit}
+          {kcal && ` · ${kcal(session)} kcal`}
         </span>
       </div>
       <ul className="info-list">
