@@ -3,7 +3,7 @@ import { TextToSpeech } from '@capacitor-community/text-to-speech';
 const LANGUAGE = 'es-CL';
 
 /**
- * Voces del teléfono que hablan español sin internet, primero las latinas. Android las nombra por código
+ * Voces latinas del teléfono que hablan español sin internet. Android las nombra por código
  * («es-us-x-esd-local») y no dice si suenan masculinas o femeninas: el usuario las prueba y elige.
  */
 export interface CoachVoice {
@@ -11,7 +11,8 @@ export interface CoachVoice {
   label: string;
 }
 
-const REGION_LABELS: Record<string, string> = { 'es-us': 'Latina', 'es-es': 'España' };
+/** Prefijo de las voces latinas: las de España pronuncian «coach» como «chouch». */
+const LATIN_PREFIX = 'es-us';
 
 let voicesPromise: Promise<{ uri: string; index: number }[]> | undefined;
 
@@ -22,19 +23,14 @@ function deviceVoices(): Promise<{ uri: string; index: number }[]> {
 }
 
 export async function coachVoices(): Promise<CoachVoice[]> {
-  const local = (await deviceVoices()).filter(({ uri }) => uri.endsWith('-local') && REGION_LABELS[uri.slice(0, 5)] !== undefined);
-  const ordered = [...local.filter(({ uri }) => uri.startsWith('es-us')), ...local.filter(({ uri }) => uri.startsWith('es-es'))];
-  const counts: Record<string, number> = {};
-  return ordered.map(({ uri }) => {
-    const region = REGION_LABELS[uri.slice(0, 5)];
-    counts[region] = (counts[region] ?? 0) + 1;
-    return { uri, label: `${region} ${counts[region]}` };
-  });
+  const latin = (await deviceVoices()).filter(({ uri }) => uri.startsWith(LATIN_PREFIX) && uri.endsWith('-local'));
+  return latin.map(({ uri }, index) => ({ uri, label: `Voz ${index + 1}` }));
 }
 
 /** Habla con la voz elegida (si el teléfono todavía la tiene) o con la voz en español por defecto. */
 export async function speak(text: string, voiceUri: string | null): Promise<void> {
-  const voice = voiceUri ? (await deviceVoices()).find(({ uri }) => uri === voiceUri)?.index : undefined;
+  // Solo una voz latina: una de España elegida antes de que se quitaran ya no se usa.
+  const voice = voiceUri?.startsWith(LATIN_PREFIX) ? (await deviceVoices()).find(({ uri }) => uri === voiceUri)?.index : undefined;
   await TextToSpeech.speak({ text, lang: LANGUAGE, voice });
 }
 
