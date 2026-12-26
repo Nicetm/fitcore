@@ -1,5 +1,4 @@
 import { Icon } from '@fitcore/brand/Icons';
-import { ActionButton } from '@fitcore/training/ui/ActionButton';
 import { Sheet } from '@fitcore/training/ui/Sheet';
 import { useState } from 'react';
 import { pickAvatar, type AvatarSource } from '../avatar';
@@ -39,19 +38,25 @@ export function ProfileAvatar({ name, avatar, accountPhoto, onChange }: ProfileA
       {choosing && (
         <Sheet title="Foto de perfil" onClose={() => setChoosing(false)}>
           {error && <p className="banner">{error}</p>}
-          <div className="sheet-actions">
-            <ActionButton icon="plus" label="Tomar una foto" onClick={() => choose('camera')} />
-            <ActionButton icon="plus" label="Elegir de la galería" variant="ghost" onClick={() => choose('gallery')} />
+          {/* Opciones del mismo peso, una por fila, como los demás menús de la app. */}
+          <div className="menu-list">
+            <button type="button" className="menu-item" onClick={() => choose('camera')}>
+              <strong>Tomar una foto</strong>
+            </button>
+            <button type="button" className="menu-item" onClick={() => choose('gallery')}>
+              <strong>Elegir de la galería</strong>
+            </button>
             {avatar && (
-              <ActionButton
-                icon="stop"
-                label={accountPhoto ? 'Usar la foto de mi cuenta' : 'Quitar la foto'}
-                variant="ghost"
+              <button
+                type="button"
+                className="menu-item"
                 onClick={() => {
                   onChange(null);
                   setChoosing(false);
                 }}
-              />
+              >
+                <strong>{accountPhoto ? 'Usar la foto de mi cuenta' : 'Quitar la foto'}</strong>
+              </button>
             )}
           </div>
         </Sheet>
