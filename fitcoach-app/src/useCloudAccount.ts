@@ -13,7 +13,9 @@ import {
   type CloudUser,
 } from './cloud';
 import { mergeChecks, type BodyCheck } from './domain/bodyChecks';
+import { ALL_GUIDE_STEPS, mergeGuide, type GuideStep } from './domain/guide';
 import { newestAcceptance, type LegalAcceptance } from './domain/legal';
+import type { VoiceName } from './domain/voice';
 import type { ReminderSettings } from './domain/reminders';
 import type { Profile, WaterLog } from './domain/types';
 
@@ -26,6 +28,11 @@ export interface LocalData {
   legal: LegalAcceptance | null;
   /** Foto de perfil elegida en la app. */
   avatar: string | null;
+  /** Pasos de la guía de primer uso ya hechos. */
+  guide: GuideStep[];
+  /** Control por voz: nombre del coach y voz elegida. */
+  voiceName: VoiceName;
+  coachVoice: string | null;
 }
 
 interface CloudAccountInput {
@@ -76,10 +83,23 @@ export function useCloudAccount({ training, local, applyLocal }: CloudAccountInp
     const legal = newestAcceptance(local.legal, cloud.data?.legal);
     // La foto del teléfono manda; si este no tiene, se trae la del respaldo.
     const avatar = local.avatar ?? cloud.data?.avatar ?? null;
+    // Un respaldo con perfil pero sin la guía es de antes de que existiera: esa persona ya configuró la app.
+    const cloudGuide = cloud.data ? (cloud.data.guide ?? ALL_GUIDE_STEPS) : [];
+    const guide = mergeGuide(local.guide, cloudGuide);
     applyLocal(
       fromCloud && cloud.data
-        ? { profile: cloud.data.profile, water, reminders: cloud.data.reminders, checks, legal, avatar }
-        : { ...local, water, checks, legal, avatar },
+        ? {
+            profile: cloud.data.profile,
+            water,
+            reminders: cloud.data.reminders,
+            checks,
+            legal,
+            avatar,
+            guide,
+            voiceName: cloud.data.voiceName ?? local.voiceName,
+            coachVoice: cloud.data.coachVoice ?? local.coachVoice,
+          }
+        : { ...local, water, checks, legal, avatar, guide },
     );
     const inCloud = new Set(cloud.sessions.map((session) => session.id));
     await writeCloudSessions(signedIn.uid, history.filter((session) => !inCloud.has(session.id)));
@@ -114,13 +134,16 @@ export function useCloudAccount({ training, local, applyLocal }: CloudAccountInp
       checks: local.checks,
       ...(local.legal && { legal: local.legal }),
       ...(local.avatar && { avatar: local.avatar }),
+      guide: local.guide,
+      voiceName: local.voiceName,
+      ...(local.coachVoice && { coachVoice: local.coachVoice }),
       preferences,
       unit,
       updatedAt: Date.now(),
     };
     setStatus('syncing');
     writeCloudData(user.uid, data).then(() => setStatus('saved'), fail);
-  }, [user, synced, local.profile, local.water, local.reminders, local.checks, local.legal, local.avatar, preferences, unit]);
+  }, [user, synced, local.profile, local.water, local.reminders, local.checks, local.legal, local.avatar, local.guide, local.voiceName, local.coachVoice, preferences, unit]);
 
   /** Cada sesión terminada se sube a la cuenta. */
   useEffect(() => {
@@ -174,7 +197,9 @@ export function useCloudAccount({ training, local, applyLocal }: CloudAccountInp
     forget();
   };
 
-  return { required: cloudAvailable, checked, user, status, enter, signOut, deleteAccount, refresh, forgetSession };
+  /** Con sesión iniciada, se está trayendo lo de la cuenta por primera vez (si falla, se sigue con lo del teléfono). */
+  const restoring = user !== null && !synced && status !== 'error';
+  return { required: cloudAvailable, checked, user, status, restoring, enter, signOut, deleteAccount, refresh, forgetSession };
 }
 
 export type CloudAccount = ReturnType<typeof useCloudAccount>;

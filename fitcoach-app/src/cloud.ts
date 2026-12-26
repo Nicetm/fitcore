@@ -4,7 +4,9 @@ import { Capacitor } from '@capacitor/core';
 import type { Preferences, Session, WeightUnit } from '@fitcore/training/domain/types';
 import type { BodyCheck } from './domain/bodyChecks';
 import type { ReminderSettings } from './domain/reminders';
+import type { GuideStep } from './domain/guide';
 import type { LegalAcceptance } from './domain/legal';
+import type { VoiceName } from './domain/voice';
 import { migrateProfile, type StoredProfile } from './domain/profile';
 import type { Profile, WaterLog } from './domain/types';
 
@@ -36,6 +38,11 @@ export interface CloudData {
   legal?: LegalAcceptance;
   /** Foto de perfil elegida en la app (URL de datos JPEG); falta si no eligió una. */
   avatar?: string;
+  /** Pasos de la guía de primer uso hechos; falta en los respaldos anteriores a ella. */
+  guide?: GuideStep[];
+  /** Nombre del coach y voz elegida para el control por voz; faltan en los respaldos anteriores. */
+  voiceName?: VoiceName;
+  coachVoice?: string;
   preferences: Preferences;
   unit: WeightUnit;
   updatedAt: number;

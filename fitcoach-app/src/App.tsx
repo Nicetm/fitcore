@@ -177,10 +177,14 @@ export function App() {
 
   const account = useCloudAccount({
     training,
-    local: { profile, water, reminders: reminderSettings, checks, legal, avatar },
+    local: { profile, water, reminders: reminderSettings, checks, legal, avatar, guide, voiceName, coachVoice },
     applyLocal: (data) => {
       if (data.legal) acceptLegal(data.legal);
       changeAvatar(data.avatar);
+      storage.saveGuide(data.guide);
+      setGuide(data.guide);
+      changeVoiceName(data.voiceName);
+      if (data.coachVoice) changeCoachVoice(data.coachVoice);
       if (data.profile) storage.saveProfile(data.profile);
       storage.saveWater(data.water);
       storage.saveReminders(data.reminders);
@@ -304,7 +308,8 @@ export function App() {
   };
 
   const renderScreen = () => {
-    if (!minimumShown || !training.loaded || !account.checked) return <LoadingScreen name="FitCoach" />;
+    // Al entrar se espera lo de la cuenta: si no, se pedirían términos y configuración que ya están respaldados.
+    if (!minimumShown || !training.loaded || !account.checked || account.restoring) return <LoadingScreen name="FitCoach" />;
     if (account.required && !account.user) return <AuthScreen account={account} />;
     if (!isCurrent(legal)) return <LegalScreen onAccept={() => acceptLegal({ version: LEGAL_VERSION, acceptedAt: Date.now() })} />;
     // Sin perfil y con la guía ya hecha (p. ej. una cuenta sin datos guardados), se piden los datos directamente.
