@@ -5,18 +5,25 @@ import { pickAvatar, type AvatarSource } from '../avatar';
 
 interface ProfileAvatarProps {
   name: string;
-  /** Foto elegida en la app. */
+  /** Foto elegida en la app (una propia o la de la cuenta de Google). */
   avatar: string | null;
-  /** Foto de la cuenta (Google), si no eligió otra. */
+  /** Foto de la cuenta de Google, para ofrecerla. */
   accountPhoto: string | null;
   onChange: (avatar: string | null) => void;
 }
 
-/** Foto de perfil: la elegida, la de la cuenta o la inicial del nombre. Al tocarla se cambia o se quita. */
+/**
+ * Foto de perfil: la elegida o, sin ella, la inicial del nombre en gris. La de Google se ofrece pero no se pone sola:
+ * cuando la cuenta no tiene foto, Google entrega una inicial sobre un color propio, que no se puede distinguir de una
+ * foto real.
+ */
 export function ProfileAvatar({ name, avatar, accountPhoto, onChange }: ProfileAvatarProps) {
   const [choosing, setChoosing] = useState(false);
   const [error, setError] = useState<string>();
-  const photo = avatar ?? accountPhoto;
+  const set = (next: string | null) => {
+    onChange(next);
+    setChoosing(false);
+  };
   const choose = (source: AvatarSource) => {
     setError(undefined);
     pickAvatar(source).then(
@@ -30,7 +37,7 @@ export function ProfileAvatar({ name, avatar, accountPhoto, onChange }: ProfileA
   return (
     <>
       <button type="button" className="profile-avatar" aria-label="Cambiar foto de perfil" onClick={() => setChoosing(true)}>
-        {photo ? <img src={photo} alt="" /> : <span className="profile-avatar-initial">{name.charAt(0).toUpperCase()}</span>}
+        {avatar ? <img src={avatar} alt="" /> : <span className="profile-avatar-initial">{name.charAt(0).toUpperCase()}</span>}
         <span className="profile-avatar-badge" aria-hidden="true">
           <Icon name="plus" />
         </span>
@@ -46,16 +53,14 @@ export function ProfileAvatar({ name, avatar, accountPhoto, onChange }: ProfileA
             <button type="button" className="menu-item" onClick={() => choose('gallery')}>
               <strong>Elegir de la galería</strong>
             </button>
+            {accountPhoto && avatar !== accountPhoto && (
+              <button type="button" className="menu-item" onClick={() => set(accountPhoto)}>
+                <strong>Usar la foto de mi cuenta de Google</strong>
+              </button>
+            )}
             {avatar && (
-              <button
-                type="button"
-                className="menu-item"
-                onClick={() => {
-                  onChange(null);
-                  setChoosing(false);
-                }}
-              >
-                <strong>{accountPhoto ? 'Usar la foto de mi cuenta' : 'Quitar la foto'}</strong>
+              <button type="button" className="menu-item" onClick={() => set(null)}>
+                <strong>Quitar la foto</strong>
               </button>
             )}
           </div>
