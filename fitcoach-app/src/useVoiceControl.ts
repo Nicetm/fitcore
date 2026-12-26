@@ -92,7 +92,7 @@ export function useVoiceControl({ enabled, name, voice, userName, session, dispa
         void reply(notUnderstoodReply(name));
         return;
       }
-      const { action, reply: answer, asks } = voiceResult(current, command, now, name);
+      const { action, reply: answer, asks } = voiceResult(current, command, now, name, userName);
       if (action) dispatch(action);
       void reply(answer).then(() => {
         // El plazo para responder corre desde que termina la pregunta.

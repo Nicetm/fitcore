@@ -1,4 +1,4 @@
-import { countSets, findNextExerciseIndex, nextPendingSetIndex, upcomingExercise, type SessionAction } from '@fitcore/training/domain/session';
+import { activeDuration, countSets, findNextExerciseIndex, nextPendingSetIndex, upcomingExercise, type SessionAction } from '@fitcore/training/domain/session';
 import type { Session } from '@fitcore/training/domain/types';
 
 /**
@@ -33,7 +33,33 @@ export type VoiceCommand =
   | 'next'
   | 'finish-session'
   /** «Sí» después de preguntar si termina con series pendientes. */
-  | 'finish-session-confirmed';
+  | 'finish-session-confirmed'
+  | SocialCommand;
+
+/** Conversación: no cambia la sesión, el coach solo responde. */
+type SocialCommand = 'greet' | 'thanks' | 'progress' | 'whats-next' | 'motivate' | 'joke';
+const SOCIAL_COMMANDS: SocialCommand[] = ['greet', 'thanks', 'progress', 'whats-next', 'motivate', 'joke'];
+
+function isSocial(command: VoiceCommand): command is SocialCommand {
+  return (SOCIAL_COMMANDS as VoiceCommand[]).includes(command);
+}
+
+/** Conversación después del nombre («coach, ¿cómo voy?»). Va antes que las órdenes: «qué sigue» no es «sigue». */
+const SOCIAL: [VoiceCommand, string[]][] = [
+  ['progress', ['cómo voy', 'cuánto me falta', 'cuánto falta']],
+  ['whats-next', ['qué sigue', 'qué me toca', 'qué toca']],
+  ['motivate', ['dame ánimo', 'ánimo']],
+  ['joke', ['cuéntame un chiste', 'un chiste']],
+  ['thanks', ['gracias']],
+  ['greet', ['hola', 'buenas', 'buenos días', 'cómo estás', 'qué tal']],
+];
+
+/** Saludos y gracias que también se dicen antes del nombre («hola coach»), solos o seguidos de «¿cómo estás?». */
+const SOCIAL_BEFORE: [VoiceCommand, string[]][] = [
+  ['thanks', ['gracias']],
+  ['greet', ['hola', 'buenas', 'buenos días', 'qué tal']],
+];
+const GREETING_FOLLOW_UPS = ['cómo estás', 'qué tal'];
 
 /**
  * Frases de cada orden, sin tildes ni mayúsculas. Se revisan en este orden, de la más específica a la más general:
@@ -79,12 +105,21 @@ const ANSWER_PHRASES = Object.values(ANSWERS).flatMap((table) =>
 /** Todo lo que el reconocimiento de voz puede entender: cada orden con el nombre y las respuestas. */
 export function voicePhrases(name: VoiceName): string[] {
   const wakes = wakeWords(name);
-  // El nombre solo también se reconoce: así, si después viene algo que no es una orden, el coach avisa que no entendió.
-  return [...wakes, ...wakes.flatMap((wake) => PHRASES.flatMap(([, phrases]) => phrases.map((phrase) => `${wake} ${phrase}`))), ...ANSWER_PHRASES];
+  const after = [...SOCIAL, ...PHRASES].flatMap(([, phrases]) => phrases);
+  const before = SOCIAL_BEFORE.flatMap(([, phrases]) => phrases);
+  return [
+    // El nombre solo también se reconoce: así, si después viene algo que no es una orden, el coach avisa que no entendió.
+    ...wakes,
+    ...wakes.flatMap((wake) => after.map((phrase) => `${wake} ${phrase}`)),
+    ...wakes.flatMap((wake) => before.flatMap((phrase) => [`${phrase} ${wake}`, ...GREETING_FOLLOW_UPS.map((follow) => `${phrase} ${wake} ${follow}`)])),
+    ...ANSWER_PHRASES,
+  ];
 }
 
 /** Palabras de las órdenes y respuestas: un nombre igual a una de ellas confundiría las órdenes. */
-const COMMAND_WORDS = new Set([...PHRASES, ...Object.values(ANSWERS).flat()].flatMap(([, phrases]) => phrases.flatMap((phrase) => phrase.split(' '))));
+const COMMAND_WORDS = new Set(
+  [...PHRASES, ...SOCIAL, ...Object.values(ANSWERS).flat()].flatMap(([, phrases]) => phrases.flatMap((phrase) => normalize(phrase).split(' '))),
+);
 
 export function isCommandWord(name: VoiceName): boolean {
   return COMMAND_WORDS.has(normalize(name));
@@ -100,17 +135,18 @@ function normalize(text: string): string {
     .trim();
 }
 
-/** Lo que se dijo después del nombre, o `undefined` si no se dijo. */
-function afterWakeWord(text: string, name: VoiceName): string | undefined {
+/** Lo dicho antes y después del nombre, o `undefined` si no se dijo el nombre. */
+function aroundWakeWord(text: string, name: VoiceName): { before: string; after: string } | undefined {
   const wake = wakeWords(name).map(normalize);
   const words = normalize(text).split(' ');
   const index = words.findIndex((word) => wake.includes(word));
-  return index === -1 ? undefined : words.slice(index + 1).join(' ');
+  return index === -1 ? undefined : { before: words.slice(0, index).join(' '), after: words.slice(index + 1).join(' ') };
 }
 
+/** Las frases de las tablas pueden llevar tildes: se comparan sin ellas, igual que lo escuchado. */
 function commandIn(text: string, table: [VoiceCommand, string[]][]): VoiceCommand | undefined {
   const padded = ` ${text} `;
-  return table.find(([, phrases]) => phrases.some((phrase) => padded.includes(` ${phrase} `)))?.[0];
+  return table.find(([, phrases]) => phrases.some((phrase) => padded.includes(` ${normalize(phrase)} `)))?.[0];
 }
 
 /**
@@ -119,9 +155,9 @@ function commandIn(text: string, table: [VoiceCommand, string[]][]): VoiceComman
  * (`question`) también vale la respuesta sola («la serie», «sí»).
  */
 export function parseVoice(text: string, name: VoiceName, question?: VoiceQuestion, wakeConfidence = 1): VoiceCommand | 'unknown' | undefined {
-  const spoken = afterWakeWord(text, name);
+  const spoken = aroundWakeWord(text, name);
   if (spoken !== undefined) {
-    const command = commandIn(spoken, PHRASES);
+    const command = commandIn(spoken.after, SOCIAL) ?? commandIn(spoken.after, PHRASES) ?? (spoken.before ? commandIn(spoken.before, SOCIAL_BEFORE) : undefined);
     if (command) return command;
     return startsWithWakeWord(text, name) && wakeConfidence >= MIN_WAKE_CONFIDENCE ? 'unknown' : undefined;
   }
@@ -157,6 +193,11 @@ export const VOICE_COMMAND_HELP: { say: string; does: string }[] = [
   { say: 'continuar', does: 'Reanuda la sesión.' },
   { say: 'terminar', does: 'Te pregunta si terminar la serie, el ejercicio o la sesión; respondes sin decir el nombre.' },
   { say: 'terminar sesión', does: 'Termina el entrenamiento. Si quedan series, pide que digas «sí».' },
+  { say: '¿cómo voy?', does: 'Te dice cuántas series llevas, cuántas te faltan y el tiempo.' },
+  { say: '¿qué sigue?', does: 'Te dice qué serie o ejercicio viene y con qué carga.' },
+  { say: 'dame ánimo', does: 'Una frase para motivarte.' },
+  { say: 'cuéntame un chiste', does: 'Para relajarte entre series.' },
+  { say: 'hola', does: 'También «hola coach», «buenas» o «¿cómo estás?»: te saluda.' },
 ];
 
 export interface VoiceResult {
@@ -174,7 +215,8 @@ export function voiceGreeting(userName: string, name: VoiceName): string {
 }
 
 /** Qué hace cada orden con la sesión en su estado actual: lo mismo que los botones de la pantalla de entrenamiento. */
-export function voiceResult(session: Session, command: VoiceCommand, now: number, name: VoiceName): VoiceResult {
+export function voiceResult(session: Session, command: VoiceCommand, now: number, name: VoiceName, userName = ''): VoiceResult {
+  if (isSocial(command)) return { reply: socialReply(session, command, now, userName) };
   const say = (order: string) => `Di ${name} ${order}.`;
   const pausedReply = `La sesión está en pausa. ${say('continuar')}`;
   const exerciseDoneReply = `Este ejercicio ya está listo. ${say('siguiente ejercicio')}`;
@@ -245,6 +287,74 @@ export function voiceResult(session: Session, command: VoiceCommand, now: number
       return { action: { type: 'select-exercise', exerciseIndex: nextIndex }, reply: `Vamos con ${session.exercises[nextIndex].exercise.name}.` };
     }
   }
+}
+
+const GREETINGS = [
+  (user: string) => `¡Hola, ${user}! Aquí estoy para entrenar contigo.`,
+  (user: string) => `¡Hola, ${user}! Muy bien, con ganas de entrenar. ¿Seguimos?`,
+  (user: string) => `¡Buenas, ${user}! Vamos con todo hoy.`,
+];
+const THANKS = ['De nada. Lo estás haciendo muy bien.', '¡Para eso estoy! Sigue así.', 'A ti, por entrenar con ganas.'];
+const MOTIVATION = [
+  'Cada serie cuenta. Una más y estás más cerca.',
+  'El cansancio pasa, el progreso queda. ¡Vamos!',
+  'Lo difícil de hoy es lo fácil de mañana.',
+  'Respira, concéntrate y dale con buena técnica.',
+  'Ya llegaste hasta aquí. No aflojes ahora.',
+];
+const JOKES = [
+  '¿Sabes por qué las pesas son buenas amigas? Porque siempre te levantan el ánimo.',
+  'Mi ejercicio favorito es el levantamiento de tenedor. Pero hoy toca el de verdad.',
+  '¿Qué le dijo la mancuerna al banco? Contigo me siento apoyada.',
+  'Dicen que el músculo no se hace en un día. Por eso vinimos hoy también.',
+];
+
+function pick<T>(options: T[]): T {
+  return options[Math.floor(Math.random() * options.length)];
+}
+
+/** Respuesta a la conversación: saludos, cómo voy, qué sigue, ánimo y chistes. */
+function socialReply(session: Session, command: SocialCommand, now: number, userName: string): string {
+  const user = userName || 'campeón';
+  switch (command) {
+    case 'greet':
+      return pick(GREETINGS)(user);
+    case 'thanks':
+      return pick(THANKS);
+    case 'motivate':
+      return pick(MOTIVATION);
+    case 'joke':
+      return pick(JOKES);
+    case 'progress': {
+      const { done, total } = countSets(session);
+      const minutes = Math.floor(activeDuration(session, now) / 60_000);
+      if (done === total) return `Completaste las ${total} series en ${minutes} minutos. ¡Gran trabajo!`;
+      return `Llevas ${done} de ${total} series, en ${minutes} minutos. Te ${total - done === 1 ? 'queda 1 serie' : `quedan ${total - done} series`}.`;
+    }
+    case 'whats-next':
+      return whatsNext(session, now);
+  }
+}
+
+/** Lo que toca ahora: el descanso en curso, la serie en curso o la siguiente con su carga. */
+function whatsNext(session: Session, now: number): string {
+  const item = session.exercises[session.currentExerciseIndex];
+  const setIndex = nextPendingSetIndex(item);
+  if (session.completedExerciseIndex !== undefined || setIndex === -1) {
+    const upcoming = upcomingExercise(session);
+    return upcoming ? `Sigue ${upcoming.exercise.name}.` : 'Terminaste todas las series. Ya puedes terminar la sesión.';
+  }
+  const set = item.sets[setIndex];
+  const setText = `la serie ${setIndex + 1} de ${item.exercise.name}`;
+  if (session.rest) return `Estás descansando, te quedan ${Math.max(0, Math.ceil((session.rest.endsAt - now) / 1000))} segundos. Luego viene ${setText}.`;
+  if (session.startedSet || session.setTimer) return `Estás en ${setText}.`;
+  return `Ahora toca ${setText}: ${spokenTarget(item.exercise.measurement, item.exercise.pattern, set.weightKg, set.value)}.`;
+}
+
+/** La meta de una serie dicha en voz alta: «10 repeticiones con 20 kilos», «45 segundos», «10 minutos». */
+function spokenTarget(measurement: string, pattern: string, weightKg: number, value: number): string {
+  if (measurement === 'time') return pattern === 'cardio' ? `${Math.round(value / 60)} minutos` : `${value} segundos`;
+  return measurement === 'load' ? `${value} repeticiones con ${weightKg} kilos` : `${value} repeticiones`;
 }
 
 /** Respuesta al terminar una serie: el descanso que sigue o que el ejercicio quedó listo. */
