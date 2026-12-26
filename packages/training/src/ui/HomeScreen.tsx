@@ -38,6 +38,8 @@ interface HomeScreenProps {
   /** Vuelve a la sesión en curso directo en ese ejercicio. */
   onContinueAt: (exerciseIndex: number) => void;
   onFinish: () => void;
+  /** Vuelve a la última sesión de hoy si se terminó antes de tiempo; sin esto no se ofrece. */
+  onResumeFinished?: (session: Session) => void;
   onSelectPlace: (place: PlanPlace) => void;
   /** Molestia de hoy indicada desde la ficha de un ejercicio, antes de empezar. */
   onPain: (reports: PainReport[]) => void;
@@ -88,7 +90,7 @@ export function HomeScreen(props: HomeScreenProps) {
       {plan && (activeSession || day.kind === 'routine') ? (
         <TodayPlan {...props} plan={plan} />
       ) : day.kind === 'done' ? (
-        <DoneToday sessions={day.sessions} next={day.next} unit={unit} now={now} placeSwitch={placeSwitch} />
+        <DoneToday sessions={day.sessions} next={day.next} unit={unit} now={now} placeSwitch={placeSwitch} onResume={props.onResumeFinished} />
       ) : (
         <RestDay next={day.kind === 'rest' ? day.next : undefined} now={now} placeSwitch={placeSwitch} />
       )}
@@ -197,10 +199,15 @@ interface DoneTodayProps {
   unit: WeightUnit;
   now: number;
   placeSwitch: ReactNode;
+  onResume?: (session: Session) => void;
 }
 
 /** Día cumplido: todas las rutinas de hoy hechas, su resumen y cuándo toca volver. */
-function DoneToday({ sessions, next, unit, now, placeSwitch }: DoneTodayProps) {
+function DoneToday({ sessions, next, unit, now, placeSwitch, onResume }: DoneTodayProps) {
+  // Solo la última de hoy se puede retomar, y solo si le faltaron series.
+  const last = sessions.at(-1);
+  const lastSets = last && countSets(last);
+  const resumable = onResume && lastSets && lastSets.done < lastSets.total ? last : undefined;
   const duration = sessions.reduce((total, session) => total + activeDuration(session, session.finishedAt ?? now), 0);
   const sets = sessions.map(countSets).reduce((total, count) => ({ done: total.done + count.done, total: total.total + count.total }), { done: 0, total: 0 });
   const volume = sessions.reduce((total, session) => total + sessionVolumeKg(session), 0);
@@ -228,6 +235,11 @@ function DoneToday({ sessions, next, unit, now, placeSwitch }: DoneTodayProps) {
         </span>
       </div>
       {next && <NextVisit upcoming={next} now={now} />}
+      {resumable && onResume && (
+        <div className="hero-actions">
+          <ActionButton variant="ghost" icon="play" label={`Retomar ${resumable.name}`} onClick={() => onResume(resumable)} />
+        </div>
+      )}
     </section>
   );
 }
@@ -295,6 +307,7 @@ function RoutinePicker({ setup, plan, onSelect }: RoutinePickerProps) {
 function TodayPlan(props: HomeScreenProps & { plan: Plan }) {
   const { plan, day, setup, activeSession, unit, onStart, onContinue, onContinueAt, onFinish, onSelectPlace, onSelectRoutine, onPain } = props;
   const [info, setInfo] = useState<PlannedExercise>();
+  const [confirmingFinish, setConfirmingFinish] = useState(false);
   const label = day.kind === 'routine' && day.total !== undefined && day.total > 1 ? `Hoy · Rutina ${day.index} de ${day.total}` : 'Hoy';
   const loads = activeSession ? sessionLoads(activeSession) : plan.exercises;
   const progress = activeSession && countSets(activeSession);
@@ -377,7 +390,15 @@ function TodayPlan(props: HomeScreenProps & { plan: Plan }) {
 
       <div className="hero-actions">
         <ActionButton icon="play" label={activeSession ? 'Continuar entrenamiento' : 'Empezar entrenamiento'} onClick={activeSession ? onContinue : onStart} />
-        {activeSession && <ActionButton variant="ghost" icon="stop" label="Terminar sesión" onClick={onFinish} />}
+        {/* Con series pendientes se confirma antes: terminar no se deshace una vez cerrado el resumen. */}
+        {activeSession && (
+          <ActionButton
+            variant="ghost"
+            icon="stop"
+            label="Terminar sesión"
+            onClick={() => (progress && progress.done < progress.total ? setConfirmingFinish(true) : onFinish())}
+          />
+        )}
       </div>
 
       {info && (
@@ -390,6 +411,26 @@ function TodayPlan(props: HomeScreenProps & { plan: Plan }) {
             setInfo(undefined);
           }}
         />
+      )}
+      {confirmingFinish && progress && (
+        <Sheet
+          title="¿Terminar la sesión?"
+          subtitle={`Llevas ${progress.done} de ${progress.total} series. Lo que no hiciste queda sin hacer.`}
+          onClose={() => setConfirmingFinish(false)}
+        >
+          <div className="sheet-actions">
+            <ActionButton icon="play" label="Seguir entrenando" onClick={onContinue} />
+            <ActionButton
+              variant="ghost"
+              icon="stop"
+              label="Terminar igual"
+              onClick={() => {
+                setConfirmingFinish(false);
+                onFinish();
+              }}
+            />
+          </div>
+        </Sheet>
       )}
     </>
   );

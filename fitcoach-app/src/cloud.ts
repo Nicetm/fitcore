@@ -142,6 +142,11 @@ export async function writeCloudSessions(uid: string, sessions: Session[]): Prom
   }
 }
 
+/** Saca una sesión del respaldo. */
+export async function deleteCloudSession(uid: string, id: string): Promise<void> {
+  await FirebaseFirestore.deleteDocument({ reference: `${sessionsReference(uid)}/${id}` });
+}
+
 /** Borra todo lo respaldado y la cuenta misma. Firebase puede pedir haber entrado hace poco (`requires-recent-login`). */
 export async function deleteCloudAccount(uid: string): Promise<void> {
   const { snapshots } = await FirebaseFirestore.getCollection({ reference: sessionsReference(uid) });

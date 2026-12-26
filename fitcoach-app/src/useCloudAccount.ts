@@ -4,6 +4,7 @@ import {
   cloudAvailable,
   currentCloudUser,
   deleteCloudAccount,
+  deleteCloudSession,
   readCloud,
   signOutOfCloud,
   writeCloudData,
@@ -146,6 +147,15 @@ export function useCloudAccount({ training, local, applyLocal }: CloudAccountInp
     if (user) await sync(user).catch(fail);
   };
 
+  /**
+   * Saca una sesión del respaldo (se retomó y se volverá a subir al terminarla). Si no, al juntar con la cuenta
+   * volvería a aparecer como terminada.
+   */
+  const forgetSession = async (id: string) => {
+    if (!user) return;
+    await deleteCloudSession(user.uid, id);
+    uploaded.current.delete(id);
+  };
   /** Borra lo respaldado y la cuenta. */
   const deleteAccount = async () => {
     if (!user) return;
@@ -153,7 +163,7 @@ export function useCloudAccount({ training, local, applyLocal }: CloudAccountInp
     forget();
   };
 
-  return { required: cloudAvailable, checked, user, status, enter, signOut, deleteAccount, refresh };
+  return { required: cloudAvailable, checked, user, status, enter, signOut, deleteAccount, refresh, forgetSession };
 }
 
 export type CloudAccount = ReturnType<typeof useCloudAccount>;

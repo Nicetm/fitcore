@@ -11,6 +11,7 @@ import { sortChecks, type BodyCheck } from './domain/bodyChecks';
 import { GLASS_ML, waterGoalMl } from './domain/health';
 import { buildSetup } from './domain/plan';
 import { DEFAULT_REMINDERS, plannedReminders, type ReminderSettings } from './domain/reminders';
+import type { Session } from '@fitcore/training/domain/types';
 import type { Profile, WaterLog } from './domain/types';
 import { SETUP_STEPS, type GuideStep, type SetupStep } from './domain/guide';
 import { DEFAULT_VOICE_NAME, type VoiceName } from './domain/voice';
@@ -64,6 +65,7 @@ export function App() {
   /** Control por voz encendido en la sesión; parte apagado cada vez. */
   const [voiceOn, setVoiceOn] = useState(false);
   const [voiceError, setVoiceError] = useState<string>();
+  const [resumeError, setResumeError] = useState<string>();
   const [voiceName, setVoiceName] = useState<VoiceName>(storage.loadVoiceName);
   /** Ajustes abiertos desde Perfil. */
   const [inSettings, setInSettings] = useState(false);
@@ -238,6 +240,15 @@ export function App() {
     setOpenedReminder(undefined);
   }, [openedReminder]);
 
+  /** Retoma la sesión de hoy terminada antes de tiempo: primero sale del respaldo, para que no vuelva como terminada. */
+  const resumeFinished = (session: Session) => {
+    account
+      .forgetSession(session.id)
+      .then(() => training.reopenFinished(session))
+      .then(() => setResumeError(undefined))
+      .catch(() => setResumeError('No se pudo retomar la sesión. Revisa tu conexión e intenta de nuevo.'));
+  };
+
   /** Deja el teléfono sin perfil, agua ni entrenamientos, como recién instalado. */
   const clearPhone = async () => {
     await training.clearData();
@@ -333,7 +344,15 @@ export function App() {
         ) : tab === 'stats' ? (
           <StatsScreen training={training} profile={profile} today={today} waterMl={water[today] ?? 0} checks={checks} onSaveCheck={saveCheck} />
         ) : setup && training.day ? (
-<TrainingHome training={training} setup={setup} showWeekStats={false} canChooseRoutine showWeekDetail userName={profile.name} />
+<TrainingHome
+            training={training}
+            setup={setup}
+            showWeekStats={false}
+            canChooseRoutine
+            showWeekDetail
+            userName={profile.name}
+            onResumeFinished={resumeFinished}
+          />
         ) : (
           <NoRoutinesScreen onEdit={() => setEditing('plan')} />
         )}
@@ -364,9 +383,9 @@ export function App() {
 
   return (
     <HumanCoachContext value={false}>
-      {(training.storageError ?? reminderError) ? (
+      {(training.storageError ?? reminderError ?? resumeError) ? (
         <p className="alert" role="alert">
-          {training.storageError ?? reminderError}
+          {training.storageError ?? reminderError ?? resumeError}
         </p>
       ) : (
         voiceError && (

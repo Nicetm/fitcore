@@ -17,6 +17,7 @@ import {
   saveHistory,
   savePreferences,
   saveWeightUnit,
+  unarchiveSession,
 } from '../storage/db';
 import { useNow } from './useNow';
 
@@ -185,6 +186,15 @@ export function useTraining(setup: TrainingSetup | undefined, onFinished?: (sess
       .catch(reportStorageError);
   };
 
+  /** Vuelve a una sesión ya guardada en el historial, como si se hubiera reabierto desde su resumen. */
+  const reopenFinished = async (finished: Session) => {
+    const reopened = sessionReducer(finished, { type: 'reopen', now: Date.now() });
+    await unarchiveSession(reopened);
+    setHistory((current) => current.filter((session) => session.id !== finished.id));
+    setSession(reopened);
+    setInWorkout(true);
+  };
+
   return {
     loaded,
     preferences,
@@ -213,6 +223,7 @@ export function useTraining(setup: TrainingSetup | undefined, onFinished?: (sess
     startSession,
     finishSession,
     closeSummary,
+    reopenFinished,
     clearData,
     restoreData,
   };

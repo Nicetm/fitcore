@@ -86,10 +86,12 @@ interface TrainingHomeProps {
   showWeekDetail?: boolean;
   /** Nombre para el saludo del inicio. */
   userName?: string;
+  /** Retoma la última sesión de hoy terminada antes de tiempo (la app que lo ofrece se encarga de su respaldo). */
+  onResumeFinished?: (session: Session) => void;
 }
 
 /** Inicio con lo que toca hoy y la consulta del día antes de empezar; `null` mientras no se sepa qué toca. */
-export function TrainingHome({ training, setup, offline = false, showWeekStats, canChooseRoutine = false, showWeekDetail, userName }: TrainingHomeProps) {
+export function TrainingHome({ training, setup, offline = false, showWeekStats, canChooseRoutine = false, showWeekDetail, userName, onResumeFinished }: TrainingHomeProps) {
   const { day, preferences, session, changePreferences, startSession } = training;
   if (!day) return null;
   return (
@@ -119,6 +121,7 @@ export function TrainingHome({ training, setup, offline = false, showWeekStats, 
         onSelectRoutine={canChooseRoutine ? training.chooseRoutine : undefined}
         showWeekDetail={showWeekDetail}
         userName={userName}
+        onResumeFinished={onResumeFinished}
       />
       {training.checkingDay && (
         <DayCheckSheet

@@ -77,6 +77,14 @@ export async function saveHistory(sessions: Session[]): Promise<void> {
   });
 }
 
+/** Lo contrario de `archiveSession`: saca la sesión del historial y la vuelve a dejar como la activa. */
+export async function unarchiveSession(session: Session): Promise<void> {
+  await runTransaction([STATE_STORE, HISTORY_STORE], 'readwrite', (tx) => {
+    tx.objectStore(HISTORY_STORE).delete(session.id);
+    return tx.objectStore(STATE_STORE).put(session, ACTIVE_SESSION_KEY);
+  });
+}
+
 /** Mueve la sesión finalizada al historial y libera la sesión activa en una sola transacción. */
 export async function archiveSession(session: Session): Promise<void> {
   await runTransaction([STATE_STORE, HISTORY_STORE], 'readwrite', (tx) => {
