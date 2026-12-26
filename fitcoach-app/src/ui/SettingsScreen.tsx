@@ -71,6 +71,15 @@ export function SettingsScreen(props: SettingsScreenProps) {
         <h1 className="title">Ajustes</h1>
       </header>
 
+      {account.user && (
+        <Field title="Cuenta">
+          <InfoRow icon="user">
+            <span className="item-text">{account.user.email ?? account.user.name ?? 'Tu cuenta'}</span>
+            <span className="muted small">{BACKUP_TEXT[account.status]}</span>
+          </InfoRow>
+        </Field>
+      )}
+
       <Field title="Unidad de peso">
         <UnitToggle unit={unit} onChange={onUnitChange} />
       </Field>
@@ -112,27 +121,31 @@ export function SettingsScreen(props: SettingsScreenProps) {
       </Field>
 
       <Field title="Legal">
-        <ActionButton icon="arrow-right" label="Términos y condiciones" variant="ghost" onClick={() => setReading('terms')} />
-        <ActionButton icon="arrow-right" label="Política de privacidad" variant="ghost" onClick={() => setReading('privacy')} />
+        <ul className="row-list">
+          <li>
+            <InfoRow icon="help" action={{ label: 'Ver', onClick: () => setReading('terms') }}>
+              <span className="item-text">Términos y condiciones</span>
+            </InfoRow>
+          </li>
+          <li>
+            <InfoRow icon="lock" action={{ label: 'Ver', onClick: () => setReading('privacy') }}>
+              <span className="item-text">Política de privacidad</span>
+            </InfoRow>
+          </li>
+        </ul>
       </Field>
 
-      {account.user && (
-        <Field title="Cuenta">
-          <InfoRow icon="user">
-            <span className="item-text">{account.user.email ?? account.user.name ?? 'Tu cuenta'}</span>
-            <span className="muted small">{BACKUP_TEXT[account.status]}</span>
-          </InfoRow>
-          <ActionButton icon="logout" label="Cerrar sesión" variant="ghost" onClick={() => void act(onSignOut)} />
-        </Field>
-      )}
-
-      <ActionButton
-        icon="stop"
-        label={account.user ? 'Eliminar mi cuenta' : 'Borrar mis datos'}
-        variant="ghost"
-        onClick={() => setConfirmingDelete(true)}
-      />
-      {error && !confirmingDelete && <p className="banner">{error}</p>}
+      {/* Las acciones de la cuenta van al final, juntas y separadas del resto. */}
+      <div className="settings-account-actions">
+        {account.user && <ActionButton icon="logout" label="Cerrar sesión" variant="ghost" onClick={() => void act(onSignOut)} />}
+        <ActionButton
+          icon="stop"
+          label={account.user ? 'Eliminar mi cuenta' : 'Borrar mis datos'}
+          variant="ghost"
+          onClick={() => setConfirmingDelete(true)}
+        />
+        {error && !confirmingDelete && <p className="banner">{error}</p>}
+      </div>
 
       {reading === 'terms' && <LegalSheet title="Términos y condiciones" sections={TERMS} onClose={() => setReading(undefined)} />}
       {reading === 'privacy' && <LegalSheet title="Política de privacidad" sections={PRIVACY} onClose={() => setReading(undefined)} />}
