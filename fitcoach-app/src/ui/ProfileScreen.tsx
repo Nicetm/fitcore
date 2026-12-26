@@ -7,17 +7,21 @@ import { ageOn, restingKcal, waterGoalMl } from '../domain/health';
 import { CARDIO_MACHINE_LABELS, CARDIO_ORDER_LABELS, EXPERIENCE_LABELS, TRAINING_LABELS } from '../domain/labels';
 import type { Profile } from '../domain/types';
 import type { ProfileSection } from './Onboarding';
+import { ProfileAvatar } from './ProfileAvatar';
 import { Field, InfoRow } from './SettingsRows';
 
 interface ProfileScreenProps {
   profile: Profile;
   today: string;
+  avatar: string | null;
+  accountPhoto: string | null;
+  onAvatarChange: (avatar: string | null) => void;
   onEdit: (section: ProfileSection) => void;
   onOpenSettings: () => void;
 }
 
 /** Lo que el usuario le contó a su coach, para revisarlo y cambiarlo; con eso la app arma el plan. */
-export function ProfileScreen({ profile, today, onEdit, onOpenSettings }: ProfileScreenProps) {
+export function ProfileScreen({ profile, today, avatar, accountPhoto, onAvatarChange, onEdit, onOpenSettings }: ProfileScreenProps) {
   // El equipo de casa es para las pesas.
   const trainsAtHome = profile.training !== 'cardio' && profile.practices.some((practice) => practice.place === 'casa');
 
@@ -29,6 +33,11 @@ export function ProfileScreen({ profile, today, onEdit, onOpenSettings }: Profil
           <Icon name="settings" size="md" />
         </button>
       </header>
+
+      <div className="profile-identity">
+        <ProfileAvatar name={profile.name} avatar={avatar} accountPhoto={accountPhoto} onChange={onAvatarChange} />
+        <strong className="item-text">{profile.name}</strong>
+      </div>
 
       <Field title="Tus datos">
         <InfoRow icon="user" action={{ label: 'Editar', onClick: () => onEdit('datos') }}>

@@ -18,6 +18,7 @@ const KEYS = {
   guide: 'fitcoach.guide',
   voiceName: 'fitcoach.voiceName',
   legal: 'fitcoach.legal',
+  avatar: 'fitcoach.avatar',
 } as const;
 
 function read<T>(key: string, fallback: T): T {
@@ -41,6 +42,8 @@ export const storage = {
   saveReminders: (settings: ReminderSettings) => write(KEYS.reminders, settings),
   loadChecks: () => read<BodyCheck[]>(KEYS.checks, []),
   saveChecks: (checks: BodyCheck[]) => write(KEYS.checks, checks),
+  loadAvatar: () => read<string | null>(KEYS.avatar, null),
+  saveAvatar: (avatar: string | null) => write(KEYS.avatar, avatar),
   loadLegal: () => read<LegalAcceptance | null>(KEYS.legal, null),
   saveLegal: (acceptance: LegalAcceptance) => write(KEYS.legal, acceptance),
   loadVoiceName: () => read<VoiceName>(KEYS.voiceName, DEFAULT_VOICE_NAME),

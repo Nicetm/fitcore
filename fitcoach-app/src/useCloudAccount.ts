@@ -24,6 +24,8 @@ export interface LocalData {
   reminders: ReminderSettings;
   checks: BodyCheck[];
   legal: LegalAcceptance | null;
+  /** Foto de perfil elegida en la app. */
+  avatar: string | null;
 }
 
 interface CloudAccountInput {
@@ -72,10 +74,12 @@ export function useCloudAccount({ training, local, applyLocal }: CloudAccountInp
     const water = mergeWater(local.water, cloud.data?.water ?? {});
     const checks = mergeChecks(local.checks, cloud.data?.checks ?? []);
     const legal = newestAcceptance(local.legal, cloud.data?.legal);
+    // La foto del teléfono manda; si este no tiene, se trae la del respaldo.
+    const avatar = local.avatar ?? cloud.data?.avatar ?? null;
     applyLocal(
       fromCloud && cloud.data
-        ? { profile: cloud.data.profile, water, reminders: cloud.data.reminders, checks, legal }
-        : { ...local, water, checks, legal },
+        ? { profile: cloud.data.profile, water, reminders: cloud.data.reminders, checks, legal, avatar }
+        : { ...local, water, checks, legal, avatar },
     );
     const inCloud = new Set(cloud.sessions.map((session) => session.id));
     await writeCloudSessions(signedIn.uid, history.filter((session) => !inCloud.has(session.id)));
@@ -109,13 +113,14 @@ export function useCloudAccount({ training, local, applyLocal }: CloudAccountInp
       reminders: local.reminders,
       checks: local.checks,
       ...(local.legal && { legal: local.legal }),
+      ...(local.avatar && { avatar: local.avatar }),
       preferences,
       unit,
       updatedAt: Date.now(),
     };
     setStatus('syncing');
     writeCloudData(user.uid, data).then(() => setStatus('saved'), fail);
-  }, [user, synced, local.profile, local.water, local.reminders, local.checks, local.legal, preferences, unit]);
+  }, [user, synced, local.profile, local.water, local.reminders, local.checks, local.legal, local.avatar, preferences, unit]);
 
   /** Cada sesión terminada se sube a la cuenta. */
   useEffect(() => {

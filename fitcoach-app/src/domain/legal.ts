@@ -2,7 +2,7 @@
  * Términos y condiciones y política de privacidad de FitCoach. Al cambiar algún texto de fondo hay que subir
  * `LEGAL_VERSION`: la app vuelve a pedir la aceptación. Pendiente de revisión por un abogado antes de publicar.
  */
-export const LEGAL_VERSION = '2026-12-25';
+export const LEGAL_VERSION = '2026-12-25.2';
 
 export const COMPANY_NAME = 'Softkey SpA';
 export const CONTACT_EMAIL = 'info@softkey.cl';
@@ -95,6 +95,7 @@ export const PRIVACY: LegalSection[] = [
       'Datos de salud: peso, altura, medidas, zonas a cuidar, molestias que indiques y agua que tomas.',
       'Entrenamiento: rutinas, series, cargas, tiempos y valoraciones.',
       'Preferencias: avisos, unidad de peso y nombre del coach.',
+      'Foto de perfil: la de tu cuenta de Google o la que elijas en la app, que se ve solo en tu perfil.',
     ],
   },
   {

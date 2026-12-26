@@ -68,6 +68,8 @@ export function App() {
   const [voiceOn, setVoiceOn] = useState(false);
   const [voiceError, setVoiceError] = useState<string>();
   const [resumeError, setResumeError] = useState<string>();
+  /** Foto de perfil elegida en la app; sin ella se usa la de la cuenta de Google, si hay. */
+  const [avatar, setAvatar] = useState<string | null>(storage.loadAvatar);
   /** Términos y privacidad aceptados (versión y fecha). */
   const [legal, setLegal] = useState<LegalAcceptance | null>(storage.loadLegal);
   const [voiceName, setVoiceName] = useState<VoiceName>(storage.loadVoiceName);
@@ -91,6 +93,10 @@ export function App() {
       setVoiceError(message);
     },
   });
+  const changeAvatar = (next: string | null) => {
+    storage.saveAvatar(next);
+    setAvatar(next);
+  };
   const acceptLegal = (acceptance: LegalAcceptance) => {
     storage.saveLegal(acceptance);
     setLegal(acceptance);
@@ -159,9 +165,10 @@ export function App() {
 
   const account = useCloudAccount({
     training,
-    local: { profile, water, reminders: reminderSettings, checks, legal },
+    local: { profile, water, reminders: reminderSettings, checks, legal, avatar },
     applyLocal: (data) => {
       if (data.legal) acceptLegal(data.legal);
+      changeAvatar(data.avatar);
       if (data.profile) storage.saveProfile(data.profile);
       storage.saveWater(data.water);
       storage.saveReminders(data.reminders);
@@ -268,6 +275,7 @@ export function App() {
     setReminderSettings(DEFAULT_REMINDERS);
     setVoiceName(DEFAULT_VOICE_NAME);
     setLegal(null);
+    setAvatar(null);
     setTab('home');
   };
 
@@ -351,7 +359,15 @@ export function App() {
             onBack={() => setInSettings(false)}
           />
         ) : tab === 'profile' ? (
-          <ProfileScreen profile={profile} today={today} onEdit={setEditing} onOpenSettings={() => setInSettings(true)} />
+          <ProfileScreen
+            profile={profile}
+            today={today}
+            avatar={avatar}
+            accountPhoto={account.user?.photoUrl ?? null}
+            onAvatarChange={changeAvatar}
+            onEdit={setEditing}
+            onOpenSettings={() => setInSettings(true)}
+          />
         ) : tab === 'stats' ? (
           <StatsScreen training={training} profile={profile} today={today} waterMl={water[today] ?? 0} checks={checks} onSaveCheck={saveCheck} />
         ) : setup && training.day ? (

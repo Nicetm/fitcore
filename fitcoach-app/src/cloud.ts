@@ -18,6 +18,8 @@ export interface CloudUser {
   uid: string;
   email: string | null;
   name: string | null;
+  /** Foto de la cuenta (la de Google); se usa mientras el usuario no elija otra. */
+  photoUrl: string | null;
 }
 
 /** Respaldo tal como puede venir de versiones anteriores de la app. */
@@ -32,6 +34,8 @@ export interface CloudData {
   checks?: BodyCheck[];
   /** Aceptación de términos y privacidad; falta en los respaldos anteriores a ella. */
   legal?: LegalAcceptance;
+  /** Foto de perfil elegida en la app (URL de datos JPEG); falta si no eligió una. */
+  avatar?: string;
   preferences: Preferences;
   unit: WeightUnit;
   updatedAt: number;
@@ -50,9 +54,9 @@ function plain<T>(value: T): T {
   return JSON.parse(JSON.stringify(value)) as T;
 }
 
-function toCloudUser(user: { uid: string; email: string | null; displayName: string | null } | null): CloudUser {
+function toCloudUser(user: { uid: string; email: string | null; displayName: string | null; photoUrl: string | null } | null): CloudUser {
   if (!user) throw new CloudError('No se pudo entrar. Intenta de nuevo.');
-  return { uid: user.uid, email: user.email, name: user.displayName };
+  return { uid: user.uid, email: user.email, name: user.displayName, photoUrl: user.photoUrl };
 }
 
 function errorCode(error: unknown): string | undefined {
