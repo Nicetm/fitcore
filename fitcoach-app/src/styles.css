@@ -110,10 +110,10 @@ body {
 }
 
 /* ---------- Botones naranjos ---------- */
-/* En FitCoach el texto e ícono de los botones naranjos van en blanco (en FitCore siguen en negro). */
+/* En FitCoach el texto e ícono de los botones naranjos van en el gris de los controles (en FitCore, en negro). */
 .button-primary,
 .mini-button.mini-primary {
-  color: var(--text);
+  color: var(--surface-3);
 }
 /* ---------- Foto de perfil ---------- */
 .profile-identity {
