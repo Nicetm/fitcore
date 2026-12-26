@@ -20,6 +20,8 @@ interface ProfileAvatarProps {
 export function ProfileAvatar({ name, avatar, accountPhoto, onChange }: ProfileAvatarProps) {
   const [choosing, setChoosing] = useState(false);
   const [error, setError] = useState<string>();
+  /** Foto que no se pudo cargar (sin conexión, o la de Google si falla): se muestra la inicial. */
+  const [failed, setFailed] = useState<string>();
   const set = (next: string | null) => {
     onChange(next);
     setChoosing(false);
@@ -37,7 +39,11 @@ export function ProfileAvatar({ name, avatar, accountPhoto, onChange }: ProfileA
   return (
     <>
       <button type="button" className="profile-avatar" aria-label="Cambiar foto de perfil" onClick={() => setChoosing(true)}>
-        {avatar ? <img src={avatar} alt="" /> : <span className="profile-avatar-initial">{name.charAt(0).toUpperCase()}</span>}
+        {/* Google rechaza las fotos de cuenta pedidas con la página de origen (error 429): se piden sin ella. Si
+            igual no carga, queda la inicial. */}
+        {avatar && failed !== avatar ? (
+          <img src={avatar} alt="" referrerPolicy="no-referrer" onError={() => setFailed(avatar)} />
+        ) : <span className="profile-avatar-initial">{name.charAt(0).toUpperCase()}</span>}
         <span className="profile-avatar-badge" aria-hidden="true">
           <Icon name="plus" />
         </span>

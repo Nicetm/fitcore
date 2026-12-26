@@ -109,6 +109,12 @@ body {
   min-width: 0;
 }
 
+/* ---------- Botones naranjos ---------- */
+/* En FitCoach el texto e ícono de los botones naranjos van en blanco (en FitCore siguen en negro). */
+.button-primary,
+.mini-button.mini-primary {
+  color: var(--text);
+}
 /* ---------- Foto de perfil ---------- */
 .profile-identity {
   display: flex;
@@ -130,8 +136,10 @@ body {
   border-radius: 50%;
   object-fit: cover;
 }
+/* La inicial llena el círculo como lo haría una foto: un poco menos de la mitad de su alto. */
 .profile-avatar-initial {
-  font-size: var(--text-lg);
+  font-size: 2.75rem;
+  line-height: 1;
   font-weight: var(--weight-bold);
 }
 .profile-avatar-badge {
