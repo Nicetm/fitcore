@@ -2,19 +2,34 @@ import { registerPlugin, type PluginListenerHandle } from '@capacitor/core';
 import type { SessionAction } from '@fitcore/training/domain/session';
 import type { Session } from '@fitcore/training/domain/types';
 import { useEffect, useRef } from 'react';
-import { FOLLOW_UP_SECONDS, parseVoice, voiceGreeting, voicePhrases, voiceResult, type VoiceName, type VoiceQuestion } from './domain/voice';
+import {
+  FOLLOW_UP_SECONDS,
+  notUnderstoodReply,
+  parseVoice,
+  voiceGreeting,
+  voicePhrases,
+  voiceResult,
+  type VoiceName,
+  type VoiceQuestion,
+} from './domain/voice';
 import { speak, stopSpeaking } from './voiceOutput';
 
 /**
  * Reconocimiento de voz nativo (`VoiceCommandsPlugin`, con Vosk): escucha sin cortes ni pitidos y solo entiende
  * `phrases`; cada frase reconocida llega con el evento `result`.
  */
+/** Frase reconocida y la confianza (0 a 1) de su primera palabra. */
+interface VoiceResultEvent {
+  text: string;
+  firstConfidence: number;
+}
+
 interface VoiceCommandsPlugin {
   start(options: { phrases: string[] }): Promise<void>;
   stop(): Promise<void>;
   knowsWord(options: { word: string }): Promise<{ known: boolean }>;
   setPaused(options: { paused: boolean }): Promise<void>;
-  addListener(event: 'result', listener: (result: { text: string }) => void): Promise<PluginListenerHandle>;
+  addListener(event: 'result', listener: (result: VoiceResultEvent) => void): Promise<PluginListenerHandle>;
   addListener(event: 'error', listener: (error: { message: string }) => void): Promise<PluginListenerHandle>;
 }
 
@@ -66,13 +81,17 @@ export function useVoiceControl({ enabled, name, voice, userName, session, dispa
     };
     /** Pregunta del coach que espera respuesta, y hasta cuándo. */
     let question: { asks: VoiceQuestion; until: number } | undefined;
-    const handle = ({ text }: { text: string }) => {
+    const handle = ({ text, firstConfidence }: VoiceResultEvent) => {
       const now = Date.now();
       const pending = question && now < question.until ? question.asks : undefined;
-      const command = parseVoice(text, name, pending);
+      const command = parseVoice(text, name, pending, firstConfidence);
       const current = sessionRef.current;
       if (command === undefined || !current) return;
       question = undefined;
+      if (command === 'unknown') {
+        void reply(notUnderstoodReply(name));
+        return;
+      }
       const { action, reply: answer, asks } = voiceResult(current, command, now, name);
       if (action) dispatch(action);
       void reply(answer).then(() => {

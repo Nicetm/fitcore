@@ -13,6 +13,7 @@ import type { VoiceName } from '../domain/voice';
 import type { BackupStatus, CloudAccount } from '../useCloudAccount';
 import { Field, InfoRow, ToggleRow } from './SettingsRows';
 import { CoachVoiceField } from './CoachVoiceField';
+import { VoiceCommandsSheet } from './VoiceCommandsSheet';
 import { VoiceNameField } from './VoiceNameField';
 import { LegalSheet } from './LegalSheet';
 import { PRIVACY, TERMS } from '../domain/legal';
@@ -53,6 +54,7 @@ export function SettingsScreen(props: SettingsScreenProps) {
   const [working, setWorking] = useState(false);
   const [error, setError] = useState<string>();
   const [reading, setReading] = useState<'terms' | 'privacy'>();
+  const [showingCommands, setShowingCommands] = useState(false);
   useBack(onBack);
 
   const act = async (action: () => Promise<void>) => {
@@ -122,6 +124,9 @@ export function SettingsScreen(props: SettingsScreenProps) {
 
       <Field title="Control por voz">
         <VoiceNameField name={voiceName} onChange={onVoiceNameChange} />
+        <button type="button" className="link-button" onClick={() => setShowingCommands(true)}>
+          Ver las órdenes de voz
+        </button>
         <CoachVoiceField voice={coachVoice} onChange={onCoachVoiceChange} />
       </Field>
 
@@ -152,6 +157,7 @@ export function SettingsScreen(props: SettingsScreenProps) {
         {error && !confirmingDelete && <p className="banner">{error}</p>}
       </div>
 
+      {showingCommands && <VoiceCommandsSheet name={voiceName} onClose={() => setShowingCommands(false)} />}
       {reading === 'terms' && <LegalSheet title="Términos y condiciones" sections={TERMS} onClose={() => setReading(undefined)} />}
       {reading === 'privacy' && <LegalSheet title="Política de privacidad" sections={PRIVACY} onClose={() => setReading(undefined)} />}
 

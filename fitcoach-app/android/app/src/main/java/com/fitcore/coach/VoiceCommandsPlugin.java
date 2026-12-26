@@ -12,6 +12,7 @@ import com.getcapacitor.annotation.Permission;
 import com.getcapacitor.annotation.PermissionCallback;
 import com.sun.jna.Function;
 import java.io.IOException;
+import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 import org.vosk.Model;
@@ -112,6 +113,8 @@ public class VoiceCommandsPlugin extends Plugin implements RecognitionListener {
             // Lo que no sea una de las frases se reconoce como «[unk]» y se descarta.
             phrases.put("[unk]");
             Recognizer recognizer = new Recognizer(model, SAMPLE_RATE, phrases.toString());
+            // Con la confianza de cada palabra la app distingue un nombre dicho de verdad de uno forzado por la gramática.
+            recognizer.setWords(true);
             speechService = new SpeechService(recognizer, SAMPLE_RATE);
             speechService.startListening(this);
             call.resolve();
@@ -139,10 +142,15 @@ public class VoiceCommandsPlugin extends Plugin implements RecognitionListener {
     @Override
     public void onResult(String hypothesis) {
         try {
-            String text = new JSONObject(hypothesis).optString("text", "");
+            JSONObject parsed = new JSONObject(hypothesis);
+            String text = parsed.optString("text", "");
             if (text.isEmpty() || text.equals("[unk]")) return;
             JSObject result = new JSObject();
             result.put("text", text);
+            // Confianza (0 a 1) de la primera palabra, la que debería ser el nombre del coach.
+            JSONArray words = parsed.optJSONArray("result");
+            JSONObject first = words == null ? null : words.optJSONObject(0);
+            result.put("firstConfidence", first == null ? 0 : first.optDouble("conf", 0));
             notifyListeners("result", result);
         } catch (JSONException ignored) {
             // Vosk siempre entrega JSON; un resultado ilegible no es una frase.

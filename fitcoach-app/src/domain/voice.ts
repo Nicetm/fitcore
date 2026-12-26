@@ -78,7 +78,9 @@ const ANSWER_PHRASES = Object.values(ANSWERS).flatMap((table) =>
 
 /** Todo lo que el reconocimiento de voz puede entender: cada orden con el nombre y las respuestas. */
 export function voicePhrases(name: VoiceName): string[] {
-  return [...wakeWords(name).flatMap((wake) => PHRASES.flatMap(([, phrases]) => phrases.map((phrase) => `${wake} ${phrase}`))), ...ANSWER_PHRASES];
+  const wakes = wakeWords(name);
+  // El nombre solo también se reconoce: así, si después viene algo que no es una orden, el coach avisa que no entendió.
+  return [...wakes, ...wakes.flatMap((wake) => PHRASES.flatMap(([, phrases]) => phrases.map((phrase) => `${wake} ${phrase}`))), ...ANSWER_PHRASES];
 }
 
 /** Palabras de las órdenes y respuestas: un nombre igual a una de ellas confundiría las órdenes. */
@@ -112,14 +114,50 @@ function commandIn(text: string, table: [VoiceCommand, string[]][]): VoiceComman
 }
 
 /**
- * Orden reconocida en lo que se escuchó; `undefined` si no es una orden (se ignora). Normalmente tiene que empezar con
- * el nombre; justo después de una pregunta del coach (`question`), también vale la respuesta sola («la serie», «sí»).
+ * Orden reconocida en lo que se escuchó. Normalmente tiene que empezar con el nombre: sin él se ignora (`undefined`),
+ * y con él pero sin una orden conocida es `unknown`, para que el coach avise. Justo después de una pregunta del coach
+ * (`question`) también vale la respuesta sola («la serie», «sí»).
  */
-export function parseVoice(text: string, name: VoiceName, question?: VoiceQuestion): VoiceCommand | undefined {
+export function parseVoice(text: string, name: VoiceName, question?: VoiceQuestion, wakeConfidence = 1): VoiceCommand | 'unknown' | undefined {
   const spoken = afterWakeWord(text, name);
-  if (spoken !== undefined) return commandIn(spoken, PHRASES);
+  if (spoken !== undefined) {
+    const command = commandIn(spoken, PHRASES);
+    if (command) return command;
+    return startsWithWakeWord(text, name) && wakeConfidence >= MIN_WAKE_CONFIDENCE ? 'unknown' : undefined;
+  }
   return question ? commandIn(normalize(text), ANSWERS[question]) : undefined;
 }
+
+/**
+ * Confianza mínima en el nombre para responder «no te entendí». Como el reconocimiento solo conoce las órdenes, a
+ * veces convierte una conversación en el nombre suelto («la coach»): eso se ignora. En las pruebas, el nombre dicho
+ * de verdad seguido de otra cosa llegó con 0,84; las órdenes completas, con 1.
+ */
+const MIN_WAKE_CONFIDENCE = 0.75;
+
+function startsWithWakeWord(text: string, name: VoiceName): boolean {
+  const first = normalize(text).split(' ')[0];
+  return wakeWords(name).map(normalize).includes(first);
+}
+
+/** Respuesta cuando se dijo el nombre pero no una orden conocida. */
+export function notUnderstoodReply(name: VoiceName): string {
+  return `No te entendí. Puedes decir, por ejemplo, ${name} terminar serie o ${name} pausa. Todas las órdenes están en Ajustes.`;
+}
+
+/** Órdenes principales para mostrarlas en la app: lo que se dice después del nombre y lo que hace. */
+export const VOICE_COMMAND_HELP: { say: string; does: string }[] = [
+  { say: 'comenzar', does: 'Empieza la serie que toca.' },
+  { say: 'terminar serie', does: 'Marca la serie y parte el descanso. También: «listo», «terminé».' },
+  { say: 'siguiente serie', does: 'Corta el descanso y parte la serie siguiente.' },
+  { say: 'saltar descanso', does: 'Corta el descanso.' },
+  { say: 'completa todas las series', does: 'Marca todas las series que faltan del ejercicio.' },
+  { say: 'siguiente ejercicio', does: 'Pasa al siguiente ejercicio pendiente.' },
+  { say: 'pausa', does: 'Pausa la sesión.' },
+  { say: 'continuar', does: 'Reanuda la sesión.' },
+  { say: 'terminar', does: 'Te pregunta si terminar la serie, el ejercicio o la sesión; respondes sin decir el nombre.' },
+  { say: 'terminar sesión', does: 'Termina el entrenamiento. Si quedan series, pide que digas «sí».' },
+];
 
 export interface VoiceResult {
   action?: SessionAction;
