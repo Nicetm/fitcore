@@ -928,12 +928,16 @@ span.stepper-input {
   margin-bottom: var(--space-1);
 }
 
+/* Fondo gris suave y translúcido: sobre la foto de fondo, una línea sola no se distingue. */
 .set-line {
   display: flex;
   align-items: center;
   gap: var(--space-3);
   min-height: 48px;
-  border-bottom: 1px solid var(--line);
+  margin-top: var(--space-2);
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--radius-md);
+  background: rgb(255 255 255 / 8%);
   color: var(--muted);
   text-align: left;
 }
@@ -975,7 +979,7 @@ span.stepper-input {
   justify-content: center;
   width: 24px;
   height: 24px;
-  border: 1.5px solid var(--surface-3);
+  border: 1.5px solid var(--muted);
   border-radius: 50%;
 }
 
