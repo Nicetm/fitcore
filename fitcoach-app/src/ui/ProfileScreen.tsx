@@ -3,6 +3,7 @@ import { formatLongDate } from '@fitcore/shared/membership';
 import { describeWeekdays, GOAL_LABELS, PLACE_LABELS } from '@fitcore/shared/plan';
 import { ActionButton } from '@fitcore/training/ui/ActionButton';
 import { ageOn, restingKcal, waterGoalMl } from '../domain/health';
+import { TRAINING_LABELS } from '../domain/labels';
 import { CARDIO_MACHINE_LABELS, CARDIO_ORDER_LABELS, EXPERIENCE_LABELS, TRAINING_LABELS } from '../domain/labels';
 import type { Profile } from '../domain/types';
 import type { ProfileSection } from './Onboarding';
@@ -52,9 +53,14 @@ export function ProfileScreen({ profile, today, avatar, accountPhoto, onAvatarCh
       </header>
       {signOutError && <p className="banner">{signOutError}</p>}
 
-      <div className="profile-identity">
+      <div className="card profile-identity">
+        <span className="row-main row-stack">
+          <strong className="profile-name">{profile.name}</strong>
+          <span className="muted small">
+            {GOAL_LABELS[profile.goal]} · {TRAINING_LABELS[profile.training].toLowerCase()}
+          </span>
+        </span>
         <ProfileAvatar name={profile.name} avatar={avatar} accountPhoto={accountPhoto} onChange={onAvatarChange} />
-        <strong className="item-text">{profile.name}</strong>
       </div>
 
       <Field title="Tus datos">
