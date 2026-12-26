@@ -15,6 +15,8 @@ import type { Session } from '@fitcore/training/domain/types';
 import type { Profile, WaterLog } from './domain/types';
 import { SETUP_STEPS, type GuideStep, type SetupStep } from './domain/guide';
 import { DEFAULT_VOICE_NAME, type VoiceName } from './domain/voice';
+import { isCurrent, LEGAL_VERSION, type LegalAcceptance } from './domain/legal';
+import { LegalScreen } from './ui/LegalScreen';
 import {
   onReminderOpened,
   replaceReminders,
@@ -66,6 +68,8 @@ export function App() {
   const [voiceOn, setVoiceOn] = useState(false);
   const [voiceError, setVoiceError] = useState<string>();
   const [resumeError, setResumeError] = useState<string>();
+  /** Términos y privacidad aceptados (versión y fecha). */
+  const [legal, setLegal] = useState<LegalAcceptance | null>(storage.loadLegal);
   const [voiceName, setVoiceName] = useState<VoiceName>(storage.loadVoiceName);
   /** Ajustes abiertos desde Perfil. */
   const [inSettings, setInSettings] = useState(false);
@@ -87,6 +91,10 @@ export function App() {
       setVoiceError(message);
     },
   });
+  const acceptLegal = (acceptance: LegalAcceptance) => {
+    storage.saveLegal(acceptance);
+    setLegal(acceptance);
+  };
   const changeVoiceName = (name: VoiceName) => {
     storage.saveVoiceName(name);
     setVoiceName(name);
@@ -151,8 +159,9 @@ export function App() {
 
   const account = useCloudAccount({
     training,
-    local: { profile, water, reminders: reminderSettings, checks },
+    local: { profile, water, reminders: reminderSettings, checks, legal },
     applyLocal: (data) => {
+      if (data.legal) acceptLegal(data.legal);
       if (data.profile) storage.saveProfile(data.profile);
       storage.saveWater(data.water);
       storage.saveReminders(data.reminders);
@@ -258,6 +267,7 @@ export function App() {
     setChecks([]);
     setReminderSettings(DEFAULT_REMINDERS);
     setVoiceName(DEFAULT_VOICE_NAME);
+    setLegal(null);
     setTab('home');
   };
 
@@ -275,6 +285,7 @@ export function App() {
   const renderScreen = () => {
     if (!minimumShown || !training.loaded || !account.checked) return <LoadingScreen name="FitCoach" />;
     if (account.required && !account.user) return <AuthScreen account={account} />;
+    if (!isCurrent(legal)) return <LegalScreen onAccept={() => acceptLegal({ version: LEGAL_VERSION, acceptedAt: Date.now() })} />;
     // Sin perfil y con la guía ya hecha (p. ej. una cuenta sin datos guardados), se piden los datos directamente.
     const section = editing ?? (!profile && !inSetup ? 'datos' : undefined);
     if (section) {

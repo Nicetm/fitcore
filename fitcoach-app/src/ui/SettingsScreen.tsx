@@ -13,6 +13,8 @@ import type { VoiceName } from '../domain/voice';
 import type { BackupStatus, CloudAccount } from '../useCloudAccount';
 import { Field, InfoRow, ToggleRow } from './SettingsRows';
 import { VoiceNameField } from './VoiceNameField';
+import { LegalSheet } from './LegalSheet';
+import { PRIVACY, TERMS } from '../domain/legal';
 
 interface SettingsScreenProps {
   profile: Profile;
@@ -46,6 +48,7 @@ export function SettingsScreen(props: SettingsScreenProps) {
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [working, setWorking] = useState(false);
   const [error, setError] = useState<string>();
+  const [reading, setReading] = useState<'terms' | 'privacy'>();
   useBack(onBack);
 
   const act = async (action: () => Promise<void>) => {
@@ -108,6 +111,11 @@ export function SettingsScreen(props: SettingsScreenProps) {
         <VoiceNameField name={voiceName} onChange={onVoiceNameChange} />
       </Field>
 
+      <Field title="Legal">
+        <ActionButton icon="arrow-right" label="Términos y condiciones" variant="ghost" onClick={() => setReading('terms')} />
+        <ActionButton icon="arrow-right" label="Política de privacidad" variant="ghost" onClick={() => setReading('privacy')} />
+      </Field>
+
       {account.user && (
         <Field title="Cuenta">
           <InfoRow icon="user">
@@ -125,6 +133,9 @@ export function SettingsScreen(props: SettingsScreenProps) {
         onClick={() => setConfirmingDelete(true)}
       />
       {error && !confirmingDelete && <p className="banner">{error}</p>}
+
+      {reading === 'terms' && <LegalSheet title="Términos y condiciones" sections={TERMS} onClose={() => setReading(undefined)} />}
+      {reading === 'privacy' && <LegalSheet title="Política de privacidad" sections={PRIVACY} onClose={() => setReading(undefined)} />}
 
       {confirmingDelete && (
         <Sheet

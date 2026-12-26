@@ -4,6 +4,7 @@ import { Capacitor } from '@capacitor/core';
 import type { Preferences, Session, WeightUnit } from '@fitcore/training/domain/types';
 import type { BodyCheck } from './domain/bodyChecks';
 import type { ReminderSettings } from './domain/reminders';
+import type { LegalAcceptance } from './domain/legal';
 import { migrateProfile, type StoredProfile } from './domain/profile';
 import type { Profile, WaterLog } from './domain/types';
 
@@ -29,6 +30,8 @@ export interface CloudData {
   reminders: ReminderSettings;
   /** Falta en los respaldos anteriores a los controles. */
   checks?: BodyCheck[];
+  /** Aceptación de términos y privacidad; falta en los respaldos anteriores a ella. */
+  legal?: LegalAcceptance;
   preferences: Preferences;
   unit: WeightUnit;
   updatedAt: number;

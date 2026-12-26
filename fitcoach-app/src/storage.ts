@@ -1,5 +1,6 @@
 import type { BodyCheck } from './domain/bodyChecks';
 import type { GuideStep } from './domain/guide';
+import type { LegalAcceptance } from './domain/legal';
 import { DEFAULT_VOICE_NAME, type VoiceName } from './domain/voice';
 import { DEFAULT_REMINDERS, type ReminderSettings } from './domain/reminders';
 import { migrateProfile, type StoredProfile } from './domain/profile';
@@ -16,6 +17,7 @@ const KEYS = {
   checks: 'fitcoach.checks',
   guide: 'fitcoach.guide',
   voiceName: 'fitcoach.voiceName',
+  legal: 'fitcoach.legal',
 } as const;
 
 function read<T>(key: string, fallback: T): T {
@@ -39,6 +41,8 @@ export const storage = {
   saveReminders: (settings: ReminderSettings) => write(KEYS.reminders, settings),
   loadChecks: () => read<BodyCheck[]>(KEYS.checks, []),
   saveChecks: (checks: BodyCheck[]) => write(KEYS.checks, checks),
+  loadLegal: () => read<LegalAcceptance | null>(KEYS.legal, null),
+  saveLegal: (acceptance: LegalAcceptance) => write(KEYS.legal, acceptance),
   loadVoiceName: () => read<VoiceName>(KEYS.voiceName, DEFAULT_VOICE_NAME),
   saveVoiceName: (name: VoiceName) => write(KEYS.voiceName, name),
   loadGuide: () => read<GuideStep[]>(KEYS.guide, []),

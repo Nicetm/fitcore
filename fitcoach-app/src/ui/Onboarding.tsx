@@ -5,7 +5,10 @@ import { useBack } from '@fitcore/training/ui/useBack';
 import { useState } from 'react';
 import { Heading } from './Heading';
 import { NumberField } from './NumberField';
+import { todayInChile } from '@fitcore/shared/membership';
 import { HEIGHT_EXAMPLES_CM, WEIGHT_EXAMPLES_KG } from '../domain/bodyChecks';
+import { ageOn } from '../domain/health';
+import { MIN_AGE } from '../domain/legal';
 import { CARDIO_MACHINE_LABELS, CARDIO_ORDER_LABELS, EXPERIENCE_LABELS, TRAINING_LABELS } from '../domain/labels';
 import type { CardioMachine, CardioOrder, Equipment, Experience, Goal, Place, Practice, Profile, Sex, TrainingKind, Weekday, Zone } from '../domain/types';
 
@@ -16,7 +19,7 @@ const SEXES: { value: Sex; label: string }[] = [
   { value: 'hombre', label: 'Hombre' },
 ];
 
-type Step = 'datos' | 'objetivo' | 'entrenamiento' | 'experiencia' | 'cardio' | 'lugares' | 'dias' | 'equipo' | 'zonas' | 'aviso';
+type Step = 'datos' | 'objetivo' | 'entrenamiento' | 'experiencia' | 'cardio' | 'lugares' | 'dias' | 'equipo' | 'zonas';
 
 const TRAINING_DETAILS: Record<TrainingKind, string> = {
   pesas: 'Ejercicios de fuerza por series',
@@ -103,7 +106,7 @@ const SECTION_STEPS: Record<ProfileSection, Step[]> = {
 
 /**
  * Lo que la app necesita para armar el plan, una parte a la vez (desde la guía de primer uso o desde Perfil), partiendo
- * de lo guardado en `initial`; el aviso de salud ya aceptado no se repite.
+ * de lo guardado en `initial`. El aviso de salud es parte de los términos, que se aceptan antes de llegar aquí.
  */
 interface OnboardingProps {
   initial?: Profile;
@@ -113,11 +116,12 @@ interface OnboardingProps {
 }
 
 export function Onboarding({ initial, section, onDone, onCancel }: OnboardingProps) {
-  // Sin perfil todavía, los datos terminan con el aviso de salud, que se acepta una sola vez.
-  const sectionSteps: Step[] = initial ? SECTION_STEPS[section] : [...SECTION_STEPS[section], 'aviso'];
+  const sectionSteps = SECTION_STEPS[section];
   const [step, setStep] = useState<Step>(sectionSteps[0]);
   const [draft, setDraft] = useState(() => toDraft(initial));
   const set = (change: Partial<Draft>) => setDraft((current) => ({ ...current, ...change }));
+  const age = draft.birthDate === '' ? undefined : ageOn(draft.birthDate, todayInChile(new Date()));
+  const oldEnough = age !== undefined && age >= MIN_AGE;
   const trainsAtHome = draft.practices.some((practice) => practice.place === 'casa');
   const liftsWeights = draft.training !== 'cardio';
   // El equipo de casa es para las pesas; el cardio se pregunta solo si lo hace.
@@ -132,7 +136,7 @@ export function Onboarding({ initial, section, onDone, onCancel }: OnboardingPro
   const weight = Number(draft.weight.replace(',', '.'));
   const height = Number(draft.height);
   const canContinue: Record<Step, boolean> = {
-    datos: draft.name.trim() !== '' && draft.sex !== '' && draft.birthDate !== '' && weight >= 30 && weight <= 300 && height >= 100 && height <= 250,
+    datos: draft.name.trim() !== '' && draft.sex !== '' && oldEnough && weight >= 30 && weight <= 300 && height >= 100 && height <= 250,
     objetivo: true,
     entrenamiento: true,
     experiencia: true,
@@ -141,7 +145,6 @@ export function Onboarding({ initial, section, onDone, onCancel }: OnboardingPro
     dias: draft.practices.every((practice) => practice.days.length > 0),
     equipo: true,
     zonas: true,
-    aviso: true,
   };
 
   const togglePlace = (place: Place) =>
@@ -222,6 +225,7 @@ export function Onboarding({ initial, section, onDone, onCancel }: OnboardingPro
             <span className="eyebrow">Fecha de nacimiento</span>
             <input className="text-field" type="date" value={draft.birthDate} onChange={(event) => set({ birthDate: event.target.value })} />
           </label>
+          {age !== undefined && !oldEnough && <p className="banner">FitCoach es para personas de {MIN_AGE} años o más.</p>}
           <div className="grid-2">
             {/* Ejemplos del sexo elegido; antes de elegirlo, los de un hombre. */}
             <NumberField
@@ -398,15 +402,6 @@ export function Onboarding({ initial, section, onDone, onCancel }: OnboardingPro
         </>
       )}
 
-      {step === 'aviso' && (
-        <>
-          <Heading title="Antes de empezar" />
-          <p className="banner">
-            Las calorías, metas y cargas que te muestro son estimaciones para orientarte, no consejo médico. Si sientes dolor o tienes una
-            condición de salud, consulta a un profesional.
-          </p>
-        </>
-      )}
 
       <div className="hero-actions onboarding-actions">
         <ActionButton

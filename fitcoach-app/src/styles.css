@@ -139,6 +139,59 @@ body {
   background: var(--accent);
   color: var(--surface);
 }
+/* ---------- Términos y privacidad ---------- */
+.legal-checks {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.legal-check {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+}
+.legal-check p {
+  margin: 0;
+  line-height: 1.5;
+}
+.legal-box {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  flex-shrink: 0;
+  border: 2px solid var(--line);
+  border-radius: var(--radius-sm);
+}
+.legal-box.is-on {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--surface);
+}
+.legal-link {
+  display: inline;
+  padding: 0;
+  color: var(--accent);
+  font: inherit;
+  font-weight: var(--weight-bold);
+  text-decoration: underline;
+}
+.legal-text {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  max-height: 60dvh;
+  overflow-y: auto;
+}
+.legal-text p {
+  margin: var(--space-1) 0 0;
+  line-height: 1.5;
+}
 /* ---------- Guía de primer uso ---------- */
 .welcome-text {
   display: flex;

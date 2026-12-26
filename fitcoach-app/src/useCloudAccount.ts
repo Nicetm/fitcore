@@ -13,6 +13,7 @@ import {
   type CloudUser,
 } from './cloud';
 import { mergeChecks, type BodyCheck } from './domain/bodyChecks';
+import { newestAcceptance, type LegalAcceptance } from './domain/legal';
 import type { ReminderSettings } from './domain/reminders';
 import type { Profile, WaterLog } from './domain/types';
 
@@ -22,6 +23,7 @@ export interface LocalData {
   water: WaterLog;
   reminders: ReminderSettings;
   checks: BodyCheck[];
+  legal: LegalAcceptance | null;
 }
 
 interface CloudAccountInput {
@@ -69,8 +71,11 @@ export function useCloudAccount({ training, local, applyLocal }: CloudAccountInp
     });
     const water = mergeWater(local.water, cloud.data?.water ?? {});
     const checks = mergeChecks(local.checks, cloud.data?.checks ?? []);
+    const legal = newestAcceptance(local.legal, cloud.data?.legal);
     applyLocal(
-      fromCloud && cloud.data ? { profile: cloud.data.profile, water, reminders: cloud.data.reminders, checks } : { ...local, water, checks },
+      fromCloud && cloud.data
+        ? { profile: cloud.data.profile, water, reminders: cloud.data.reminders, checks, legal }
+        : { ...local, water, checks, legal },
     );
     const inCloud = new Set(cloud.sessions.map((session) => session.id));
     await writeCloudSessions(signedIn.uid, history.filter((session) => !inCloud.has(session.id)));
@@ -103,13 +108,14 @@ export function useCloudAccount({ training, local, applyLocal }: CloudAccountInp
       water: local.water,
       reminders: local.reminders,
       checks: local.checks,
+      ...(local.legal && { legal: local.legal }),
       preferences,
       unit,
       updatedAt: Date.now(),
     };
     setStatus('syncing');
     writeCloudData(user.uid, data).then(() => setStatus('saved'), fail);
-  }, [user, synced, local.profile, local.water, local.reminders, local.checks, preferences, unit]);
+  }, [user, synced, local.profile, local.water, local.reminders, local.checks, local.legal, preferences, unit]);
 
   /** Cada sesión terminada se sube a la cuenta. */
   useEffect(() => {
