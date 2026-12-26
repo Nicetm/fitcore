@@ -363,7 +363,7 @@ const CURATED: Exercise[] = [
   bodyweight({ id: 'front-plank', media: 'abs/weighted-front-plank', name: 'Plancha frontal', muscle: 'Core', works: ['Abdomen', 'Oblicuos', 'Hombros'], pattern: 'core-front', requires: [], stresses: ['shoulder', 'ribs'], target: [20, 60], restSeconds: 45 }, 'time'),
   bodyweight({ id: 'dead-bug', media: 'abs/dead-bug', name: 'Bicho muerto', muscle: 'Core', works: ['Abdomen', 'Oblicuos'], pattern: 'core-front', requires: [], stresses: ['ribs'], target: [8, 16], restSeconds: 45 }),
   loaded(
-    { id: 'pallof-press', name: 'Press Pallof en polea', muscle: 'Core', works: ['Oblicuos', 'Abdomen'], pattern: 'core-side', requires: ['cable'], stresses: [], target: [10, 15], restSeconds: 45 },
+    { id: 'pallof-press', media: 'abs/band-horizontal-pallof-press', name: 'Press Pallof en polea', muscle: 'Core', works: ['Oblicuos', 'Abdomen'], pattern: 'core-side', requires: ['cable'], stresses: [], target: [10, 15], restSeconds: 45 },
     { stepKg: 2.5, minWeightKg: 2.5, start: [5, 10], maxWeightKg: 40 },
   ),
   bodyweight({ id: 'side-plank', media: 'abs/bodyweight-incline-side-plank', name: 'Plancha lateral', muscle: 'Core', works: ['Oblicuos', 'Abdomen', 'Glúteo medio'], pattern: 'core-side', requires: [], stresses: ['shoulder', 'ribs'], target: [15, 45], restSeconds: 45 }, 'time'),
