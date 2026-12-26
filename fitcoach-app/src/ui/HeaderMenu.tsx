@@ -13,7 +13,7 @@ export function HeaderMenu({ title, options }: { title: string; options: MenuOpt
   return (
     <>
       <button type="button" className="icon-button header-menu-button" aria-label={title} onClick={() => setOpen(true)}>
-        <Icon name="more" size="lg" />
+        <Icon name="more" size="md" />
       </button>
       {open && (
         <Sheet title={title} onClose={() => setOpen(false)}>
