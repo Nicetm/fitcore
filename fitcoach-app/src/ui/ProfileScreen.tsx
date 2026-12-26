@@ -3,7 +3,6 @@ import { formatLongDate } from '@fitcore/shared/membership';
 import { describeWeekdays, GOAL_LABELS, PLACE_LABELS } from '@fitcore/shared/plan';
 import { ActionButton } from '@fitcore/training/ui/ActionButton';
 import { ageOn, restingKcal, waterGoalMl } from '../domain/health';
-import { TRAINING_LABELS } from '../domain/labels';
 import { CARDIO_MACHINE_LABELS, CARDIO_ORDER_LABELS, EXPERIENCE_LABELS, TRAINING_LABELS } from '../domain/labels';
 import type { Profile } from '../domain/types';
 import type { ProfileSection } from './Onboarding';
