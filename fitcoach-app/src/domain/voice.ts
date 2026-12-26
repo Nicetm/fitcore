@@ -42,7 +42,7 @@ export type VoiceCommand =
  */
 const PHRASES: [VoiceCommand, string[]][] = [
   ['finish-session', ['terminar sesion', 'terminar la sesion', 'terminar entrenamiento', 'terminar el entrenamiento']],
-  ['finish-exercise', ['terminar ejercicio', 'terminar el ejercicio']],
+  ['finish-exercise', ['terminar ejercicio', 'terminar el ejercicio', 'completar todas', 'completa todas', 'completar todas las series', 'completa todas las series']],
   ['skip-rest', ['saltar descanso', 'salta el descanso', 'saltar el descanso', 'sin descanso']],
   ['next-set', ['siguiente serie', 'otra serie']],
   ['next', ['siguiente ejercicio', 'otro ejercicio']],
@@ -127,6 +127,12 @@ export interface VoiceResult {
   reply: string;
   /** El coach hizo una pregunta: la respuesta puede venir sin el nombre. */
   asks?: VoiceQuestion;
+}
+
+/** Lo que dice el coach al encender el micrófono, con palabras que valen para cualquier voz (masculina o femenina). */
+export function voiceGreeting(userName: string, name: VoiceName): string {
+  const who = name === DEFAULT_VOICE_NAME ? 'tu coach' : `${name}, tu coach`;
+  return `Hola ${userName}, soy ${who}. Te escucho: di ${name} y lo que necesitas.`;
 }
 
 /** Qué hace cada orden con la sesión en su estado actual: lo mismo que los botones de la pantalla de entrenamiento. */

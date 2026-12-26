@@ -12,6 +12,7 @@ import type { Profile } from '../domain/types';
 import type { VoiceName } from '../domain/voice';
 import type { BackupStatus, CloudAccount } from '../useCloudAccount';
 import { Field, InfoRow, ToggleRow } from './SettingsRows';
+import { CoachVoiceField } from './CoachVoiceField';
 import { VoiceNameField } from './VoiceNameField';
 import { LegalSheet } from './LegalSheet';
 import { PRIVACY, TERMS } from '../domain/legal';
@@ -27,6 +28,8 @@ interface SettingsScreenProps {
   /** Nombre con que se llama al coach en el control por voz. */
   voiceName: VoiceName;
   onVoiceNameChange: (name: VoiceName) => void;
+  coachVoice: string | null;
+  onCoachVoiceChange: (uri: string) => void;
   account: CloudAccount;
   /** Sale de la cuenta y deja el teléfono sin datos; lo respaldado se mantiene. */
   onSignOut: () => Promise<void>;
@@ -43,7 +46,8 @@ const BACKUP_TEXT: Record<BackupStatus, string> = {
 
 /** Cómo funciona la app (unidad, avisos, voz y cuenta), aparte de los datos y el plan de Perfil. */
 export function SettingsScreen(props: SettingsScreenProps) {
-  const { profile, preferences, unit, onPreferencesChange, onUnitChange, reminders, onRemindersChange, voiceName, onVoiceNameChange } = props;
+  const { profile, preferences, unit, onPreferencesChange, onUnitChange, reminders, onRemindersChange, voiceName, onVoiceNameChange, coachVoice, onCoachVoiceChange } =
+    props;
   const { account, onSignOut, onDelete, onBack } = props;
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [working, setWorking] = useState(false);
@@ -118,6 +122,7 @@ export function SettingsScreen(props: SettingsScreenProps) {
 
       <Field title="Control por voz">
         <VoiceNameField name={voiceName} onChange={onVoiceNameChange} />
+        <CoachVoiceField voice={coachVoice} onChange={onCoachVoiceChange} />
       </Field>
 
       <Field title="Legal">

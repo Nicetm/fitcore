@@ -73,6 +73,8 @@ export function App() {
   /** Términos y privacidad aceptados (versión y fecha). */
   const [legal, setLegal] = useState<LegalAcceptance | null>(storage.loadLegal);
   const [voiceName, setVoiceName] = useState<VoiceName>(storage.loadVoiceName);
+  /** Voz con que habla el coach; sin elegir, la del teléfono. */
+  const [coachVoice, setCoachVoice] = useState<string | null>(storage.loadCoachVoice);
   /** Ajustes abiertos desde Perfil. */
   const [inSettings, setInSettings] = useState(false);
   const [checks, setChecks] = useState<BodyCheck[]>(storage.loadChecks);
@@ -86,6 +88,8 @@ export function App() {
   useVoiceControl({
     enabled: voiceOn && workoutRunning,
     name: voiceName,
+    voice: coachVoice,
+    userName: profile?.name ?? '',
     session: training.session,
     dispatch: training.dispatch,
     onError: (message) => {
@@ -100,6 +104,10 @@ export function App() {
   const acceptLegal = (acceptance: LegalAcceptance) => {
     storage.saveLegal(acceptance);
     setLegal(acceptance);
+  };
+  const changeCoachVoice = (uri: string) => {
+    storage.saveCoachVoice(uri);
+    setCoachVoice(uri);
   };
   const changeVoiceName = (name: VoiceName) => {
     storage.saveVoiceName(name);
@@ -274,6 +282,7 @@ export function App() {
     setChecks([]);
     setReminderSettings(DEFAULT_REMINDERS);
     setVoiceName(DEFAULT_VOICE_NAME);
+    setCoachVoice(null);
     setLegal(null);
     setAvatar(null);
     setTab('home');
@@ -353,6 +362,8 @@ export function App() {
             onRemindersChange={changeReminderSettings}
             voiceName={voiceName}
             onVoiceNameChange={changeVoiceName}
+            coachVoice={coachVoice}
+            onCoachVoiceChange={changeCoachVoice}
             account={account}
             onSignOut={signOut}
             onDelete={account.user ? deleteAccount : clearPhone}

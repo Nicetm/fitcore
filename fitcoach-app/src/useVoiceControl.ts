@@ -1,9 +1,9 @@
 import { registerPlugin, type PluginListenerHandle } from '@capacitor/core';
-import { TextToSpeech } from '@capacitor-community/text-to-speech';
 import type { SessionAction } from '@fitcore/training/domain/session';
 import type { Session } from '@fitcore/training/domain/types';
 import { useEffect, useRef } from 'react';
-import { FOLLOW_UP_SECONDS, parseVoice, voicePhrases, voiceResult, type VoiceName, type VoiceQuestion } from './domain/voice';
+import { FOLLOW_UP_SECONDS, parseVoice, voiceGreeting, voicePhrases, voiceResult, type VoiceName, type VoiceQuestion } from './domain/voice';
+import { speak, stopSpeaking } from './voiceOutput';
 
 /**
  * Reconocimiento de voz nativo (`VoiceCommandsPlugin`, con Vosk): escucha sin cortes ni pitidos y solo entiende
@@ -20,8 +20,6 @@ interface VoiceCommandsPlugin {
 
 const VoiceCommands = registerPlugin<VoiceCommandsPlugin>('VoiceCommands');
 
-const LANGUAGE = 'es-CL';
-
 /** Motivos de rechazo de `start`, en palabras del usuario. */
 const START_ERRORS: Record<string, string> = {
   'microphone-denied': 'Para el control por voz, permite el uso del micrófono.',
@@ -37,13 +35,17 @@ export async function voiceKnowsWord(word: string): Promise<boolean> {
 interface VoiceControlOptions {
   enabled: boolean;
   name: VoiceName;
+  /** Voz con que habla el coach (`CoachVoice.uri`); sin elegir, la del teléfono. */
+  voice: string | null;
+  /** Nombre del usuario, para el saludo. */
+  userName: string;
   session: Session | undefined;
   dispatch: (action: SessionAction) => void;
   onError: (message: string) => void;
 }
 
 /** Mientras `enabled`, ejecuta las órdenes que empiezan con `name` («coach» u otro) y responde en voz alta. */
-export function useVoiceControl({ enabled, name, session, dispatch, onError }: VoiceControlOptions): void {
+export function useVoiceControl({ enabled, name, voice, userName, session, dispatch, onError }: VoiceControlOptions): void {
   /** La sesión al momento de cada orden, no la de cuando empezó la escucha. */
   const sessionRef = useRef(session);
   sessionRef.current = session;
@@ -57,7 +59,7 @@ export function useVoiceControl({ enabled, name, session, dispatch, onError }: V
     const reply = async (text: string) => {
       await VoiceCommands.setPaused({ paused: true });
       try {
-        await TextToSpeech.speak({ text, lang: LANGUAGE });
+        await speak(text, voice);
       } finally {
         if (active) await VoiceCommands.setPaused({ paused: false });
       }
@@ -82,15 +84,22 @@ export function useVoiceControl({ enabled, name, session, dispatch, onError }: V
       VoiceCommands.addListener('result', handle),
       VoiceCommands.addListener('error', () => onErrorRef.current('El micrófono dejó de funcionar. Vuelve a encender el control por voz.')),
     ];
-    VoiceCommands.start({ phrases: voicePhrases(name) }).catch((error: unknown) => {
-      const code = error instanceof Error ? error.message : String(error);
-      if (active) onErrorRef.current(START_ERRORS[code] ?? 'No se pudo encender el control por voz.');
-    });
+    VoiceCommands.start({ phrases: voicePhrases(name) }).then(
+      () => {
+        // Al encender, el coach saluda: así se sabe que ya está escuchando.
+        if (active) void reply(voiceGreeting(userName, name));
+      },
+      (error: unknown) => {
+        const code = error instanceof Error ? error.message : String(error);
+        if (active) onErrorRef.current(START_ERRORS[code] ?? 'No se pudo encender el control por voz.');
+      },
+    );
     return () => {
       active = false;
       void VoiceCommands.stop();
-      void TextToSpeech.stop();
+      void stopSpeaking();
       listeners.forEach((listener) => void listener.then((handle) => handle.remove()));
     };
-  }, [enabled, name, dispatch]);
+    // El saludo usa el nombre del usuario al encender: si cambia después, no hace falta reiniciar la escucha.
+  }, [enabled, name, voice, dispatch]);
 }

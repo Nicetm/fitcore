@@ -17,6 +17,7 @@ const KEYS = {
   checks: 'fitcoach.checks',
   guide: 'fitcoach.guide',
   voiceName: 'fitcoach.voiceName',
+  coachVoice: 'fitcoach.coachVoice',
   legal: 'fitcoach.legal',
   avatar: 'fitcoach.avatar',
 } as const;
@@ -46,6 +47,8 @@ export const storage = {
   saveAvatar: (avatar: string | null) => write(KEYS.avatar, avatar),
   loadLegal: () => read<LegalAcceptance | null>(KEYS.legal, null),
   saveLegal: (acceptance: LegalAcceptance) => write(KEYS.legal, acceptance),
+  loadCoachVoice: () => read<string | null>(KEYS.coachVoice, null),
+  saveCoachVoice: (uri: string) => write(KEYS.coachVoice, uri),
   loadVoiceName: () => read<VoiceName>(KEYS.voiceName, DEFAULT_VOICE_NAME),
   saveVoiceName: (name: VoiceName) => write(KEYS.voiceName, name),
   loadGuide: () => read<GuideStep[]>(KEYS.guide, []),
