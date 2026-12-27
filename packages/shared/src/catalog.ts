@@ -222,7 +222,7 @@ const CURATED: Exercise[] = [
     { id: 'lat-pulldown', media: 'lats/cable-pulldown', name: 'Polea al pecho', muscle: 'Espalda', works: ['Dorsal ancho', 'Bíceps', 'Espalda media'], pattern: 'vertical-pull', requires: ['cable'], stresses: ['shoulder', 'elbow'], target: [10, 12], restSeconds: 90 },
     { stepKg: 5, minWeightKg: 5, start: [20, 40], maxWeightKg: 70 },
   ),
-  bodyweight({ id: 'pull-up', media: 'lats/pull-up', name: 'Dominadas', muscle: 'Espalda', works: ['Dorsal ancho', 'Bíceps', 'Espalda media', 'Antebrazo'], pattern: 'vertical-pull', requires: ['pullup-bar'], stresses: ['shoulder', 'elbow', 'wrist'], target: [4, 10], restSeconds: 120, advanced: true }),
+  bodyweight({ id: 'pull-up', media: 'lats/pull-up', name: 'Dominadas', muscle: 'Espalda', works: ['Dorsal ancho', 'Bíceps', 'Espalda media', 'Antebrazo'], pattern: 'vertical-pull', requires: ['pullup-bar'], stresses: ['shoulder', 'elbow', 'wrist'], target: [4, 10], restSeconds: 120 }),
   bodyweight({ id: 'band-assisted-pull-up', media: 'lats/band-assisted-pull-up', name: 'Dominadas asistidas con banda', muscle: 'Espalda', works: ['Dorsal ancho', 'Bíceps', 'Espalda media'], pattern: 'vertical-pull', requires: ['pullup-bar', 'bands'], stresses: ['shoulder', 'elbow'], target: [5, 10], restSeconds: 90 }),
   bodyweight({ id: 'band-pulldown', media: 'lats/band-close-grip-pulldown', name: 'Tirón al pecho con banda', muscle: 'Espalda', works: ['Dorsal ancho', 'Bíceps'], pattern: 'vertical-pull', requires: ['bands'], stresses: ['shoulder'], target: [12, 20], restSeconds: 60 }),
 
@@ -359,7 +359,14 @@ const CURATED: Exercise[] = [
   bodyweight({ id: 'band-triceps-extension', name: 'Extensión de tríceps con banda', muscle: 'Brazos', works: ['Tríceps'], pattern: 'elbow-extension', requires: ['bands'], stresses: ['elbow'], target: [12, 20], restSeconds: 60 }),
   bodyweight({ id: 'bench-dip', media: 'triceps/bench-dip-knees-bent', name: 'Fondos en banco', muscle: 'Brazos', works: ['Tríceps', 'Pectoral', 'Hombro frontal'], pattern: 'elbow-extension', requires: ['bench'], stresses: ['shoulder', 'elbow', 'wrist'], target: [8, 15], restSeconds: 60 }),
 
-  // Core
+  // Core: primero los abdominales clásicos, luego las planchas.
+  loaded(
+    { id: 'cable-kneeling-crunch', media: 'abs/cable-kneeling-crunch', name: 'Abdominales en polea de rodillas', muscle: 'Core', works: ['Abdomen', 'Oblicuos'], pattern: 'core-front', requires: ['cable'], stresses: ['lumbar'], target: [10, 15], restSeconds: 45 },
+    { stepKg: 2.5, minWeightKg: 5, start: [15, 25], maxWeightKg: 60 },
+  ),
+  bodyweight({ id: 'crunch-floor', media: 'abs/crunch-floor', name: 'Abdominales en el suelo', muscle: 'Core', works: ['Abdomen'], pattern: 'core-front', requires: [], stresses: ['neck'], target: [12, 20], restSeconds: 45 }),
+  bodyweight({ id: 'reverse-crunch', media: 'abs/reverse-crunch', name: 'Abdominales inversos', muscle: 'Core', works: ['Abdomen', 'Flexores de cadera'], pattern: 'core-front', requires: [], stresses: ['lumbar'], target: [10, 15], restSeconds: 45 }),
+  bodyweight({ id: 'hanging-leg-raise', media: 'abs/hanging-leg-raise', name: 'Elevación de piernas colgado', muscle: 'Core', works: ['Abdomen', 'Flexores de cadera', 'Antebrazo'], pattern: 'core-front', requires: ['pullup-bar'], stresses: ['shoulder', 'wrist'], target: [6, 12], restSeconds: 60 }),
   bodyweight({ id: 'front-plank', media: 'abs/weighted-front-plank', name: 'Plancha frontal', muscle: 'Core', works: ['Abdomen', 'Oblicuos', 'Hombros'], pattern: 'core-front', requires: [], stresses: ['shoulder', 'ribs'], target: [20, 60], restSeconds: 45 }, 'time'),
   bodyweight({ id: 'dead-bug', media: 'abs/dead-bug', name: 'Bicho muerto', muscle: 'Core', works: ['Abdomen', 'Oblicuos'], pattern: 'core-front', requires: [], stresses: ['ribs'], target: [8, 16], restSeconds: 45 }),
   loaded(

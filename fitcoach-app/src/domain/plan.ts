@@ -1,42 +1,30 @@
 import { ALL_EQUIPMENT, CATALOG, getExercise, type Equipment, type Exercise, type Level, type Pattern, type Zone } from '@fitcore/shared/catalog';
 import type { PlanExercise, PlanRoutine, TrainingPlan, TrainingSetup } from '@fitcore/training/domain/types';
-import type { CardioMachine, Experience, Goal, Place, Practice, Profile } from './types';
+import { DAY_FOCUS_LABELS } from './labels';
+import type { CardioMachine, DayFocus, Experience, Goal, Place, Practice, Profile, TrainingDay } from './types';
 
-/** Un ejercicio se elige entre los patrones de movimiento de su casilla, en ese orden. */
-type Slot = Pattern[];
+/**
+ * Casilla de la rutina: un ejercicio de esos patrones de movimiento, en ese orden, o uno de esos ejercicios en
+ * particular (los clásicos con el propio peso, que van además del ejercicio con carga del mismo patrón).
+ */
+type Slot = Pattern[] | { exerciseIds: string[] };
 
-interface DayTemplate {
-  name: string;
-  slots: Slot[];
-}
-
-const FULL_BODY: DayTemplate = {
-  name: 'Cuerpo completo',
-  slots: [['squat', 'lunge'], ['horizontal-push'], ['hinge'], ['horizontal-pull', 'vertical-pull'], ['vertical-push', 'shoulder-raise'], ['core-front', 'core-side']],
+/** Rutina de pesas de cada foco del día (el cardio va aparte). */
+const WEIGHT_SLOTS: Record<Exclude<DayFocus, 'cardio'>, Slot[]> = {
+  completo: [['squat', 'lunge'], ['horizontal-push'], ['hinge'], ['horizontal-pull', 'vertical-pull'], ['vertical-push', 'shoulder-raise'], ['core-front', 'core-side']],
+  superior: [
+    ['horizontal-push'],
+    ['horizontal-pull'],
+    ['vertical-push'],
+    ['vertical-pull'],
+    { exerciseIds: ['push-up', 'incline-push-up'] },
+    { exerciseIds: ['pull-up', 'band-assisted-pull-up'] },
+    ['elbow-flexion'],
+    ['elbow-extension'],
+    ['core-front'],
+  ],
+  inferior: [['squat'], ['hinge'], ['lunge'], ['knee-extension'], ['knee-flexion'], ['hip-isolation'], ['calf-raise'], ['core-front']],
 };
-const UPPER: DayTemplate = {
-  name: 'Torso',
-  slots: [['horizontal-push'], ['horizontal-pull'], ['vertical-push'], ['vertical-pull'], ['elbow-flexion'], ['elbow-extension']],
-};
-const LOWER: DayTemplate = {
-  name: 'Pierna',
-  slots: [['squat'], ['hinge'], ['lunge', 'knee-extension'], ['knee-flexion', 'hip-isolation'], ['calf-raise'], ['core-front', 'core-side']],
-};
-const PUSH: DayTemplate = {
-  name: 'Empuje',
-  slots: [['horizontal-push'], ['vertical-push'], ['horizontal-push'], ['shoulder-raise'], ['elbow-extension']],
-};
-const PULL: DayTemplate = {
-  name: 'Tirón',
-  slots: [['vertical-pull'], ['horizontal-pull'], ['horizontal-pull'], ['elbow-flexion'], ['core-front', 'core-side']],
-};
-
-/** Con pocos días se entrena todo el cuerpo cada vez; con más, se reparte para dar descanso a cada zona. */
-function splitFor(daysPerWeek: number): DayTemplate[] {
-  if (daysPerWeek <= 3) return [FULL_BODY];
-  if (daysPerWeek === 4) return [UPPER, LOWER];
-  return [PUSH, PULL, LOWER];
-}
 
 const SETS_BY_GOAL: Record<Goal, number> = { fuerza: 4, ganar_musculo: 3, recomposicion: 3, bajar_grasa: 3, salud: 2 };
 
@@ -80,12 +68,12 @@ const CARDIO_EXERCISE: Record<CardioMachine, string> = { bici: 'spin-bike', trot
 const CARDIO_ONLY_MINUTES: Record<Goal, number> = { bajar_grasa: 45, recomposicion: 40, salud: 30, ganar_musculo: 30, fuerza: 30 };
 const CARDIO_WITH_WEIGHTS_MINUTES: Record<Goal, number> = { bajar_grasa: 20, recomposicion: 15, salud: 15, ganar_musculo: 10, fuerza: 10 };
 
-/** El cardio de la rutina, con los minutos de su objetivo como punto de partida. */
-function cardioExercise(profile: Profile): Exercise | undefined {
+/** El cardio de la rutina (solo, en un día de cardio, o junto a las pesas), con los minutos de su objetivo como punto de partida. */
+function cardioExercise(profile: Profile, alone: boolean): Exercise | undefined {
   const exercise = getExercise(CARDIO_EXERCISE[profile.cardioMachine]);
   // Como con las pesas, nada que exija una zona a cuidar.
   if (!exercise || exercise.stresses.some((zone) => profile.careZones.includes(zone))) return undefined;
-  const minutes = (profile.training === 'cardio' ? CARDIO_ONLY_MINUTES : CARDIO_WITH_WEIGHTS_MINUTES)[profile.goal];
+  const minutes = (alone ? CARDIO_ONLY_MINUTES : CARDIO_WITH_WEIGHTS_MINUTES)[profile.goal];
   return { ...exercise, target: { min: minutes * 60, max: minutes * 60 } };
 }
 
@@ -126,6 +114,9 @@ function tier(exercise: Exercise): number {
  * variante (A, B…). Si hay menos opciones que variantes, se repite antes que bajar a uno sin carga.
  */
 function pickFor(slot: Slot, pool: Exercise[], variant: number, used: Set<string>): Exercise | undefined {
+  if (!Array.isArray(slot)) {
+    return slot.exerciseIds.flatMap((id) => pool.filter((exercise) => exercise.id === id && !used.has(id)))[0];
+  }
   const candidates = slot.flatMap((pattern) => pool.filter((exercise) => exercise.pattern === pattern && !used.has(exercise.id)));
   if (candidates.length === 0) return undefined;
   const best = Math.min(...candidates.map(tier));
@@ -133,35 +124,43 @@ function pickFor(slot: Slot, pool: Exercise[], variant: number, used: Set<string
   return preferred[variant % preferred.length];
 }
 
+/** Qué se trabaja el día: solo cardio si eso entrena; si no, lo que eligió para ese día. */
+function focusOf(trainingDay: TrainingDay, profile: Profile): DayFocus {
+  return profile.training === 'cardio' ? 'cardio' : trainingDay.focus;
+}
+
 /**
- * Plan de un lugar: una rutina por cada día que eligió, repartida según cuántos días entrena. Cuando una
- * plantilla se repite en la semana, cada vez usa otros ejercicios del mismo patrón.
+ * Plan de un lugar: una rutina por cada día que eligió, con lo que quiere trabajar ese día. Cuando un foco se repite
+ * en la semana («Superior A», «Superior B»), cada vez usa otros ejercicios del mismo patrón.
  */
 function planFor(practice: Practice, profile: Profile): TrainingPlan {
-  const split = splitFor(practice.days.length);
   const pool = availableExercises(practice.place === 'gimnasio' ? ALL_EQUIPMENT : profile.homeEquipment, profile.careZones, profile.experience);
   const sets = setsFor(profile);
-  const repeats = practice.days.length > split.length;
+  const focuses = practice.days.map((trainingDay) => focusOf(trainingDay, profile));
+  const cardioAlone = cardioExercise(profile, true);
+  // Junto a las pesas, solo si hace las dos cosas.
+  const cardioWithWeights = profile.training === 'ambos' ? cardioExercise(profile, false) : undefined;
 
-  const cardio = profile.training === 'pesas' ? undefined : cardioExercise(profile);
-
-  const routines: PlanRoutine[] = practice.days.map((day, dayIndex) => {
+  const routines: PlanRoutine[] = practice.days.map(({ day }, dayIndex) => {
     const id = PLACE_ID_BASE[practice.place] + dayIndex * ROUTINE_ID_STEP;
+    const focus = focuses[dayIndex];
+    const cardio = focus === 'cardio' ? cardioAlone : cardioWithWeights;
     const cardioItem: PlanExercise[] = cardio ? [{ id: id + CARDIO_SLOT, exercise: cardio, sets: 1, loadKg: null, prescribedAt: 0 }] : [];
-    if (profile.training === 'cardio') return { id, name: 'Cardio', days: [day], exercises: cardioItem };
+    const variant = focuses.slice(0, dayIndex).filter((previous) => previous === focus).length;
+    const repeats = focuses.filter((other) => other === focus).length > 1;
+    const name = repeats ? `${DAY_FOCUS_LABELS[focus]} ${VARIANT_LETTERS[variant]}` : DAY_FOCUS_LABELS[focus];
+    if (focus === 'cardio') return { id, name, days: [day], exercises: cardioItem };
 
-    const template = split[dayIndex % split.length];
-    const variant = Math.floor(dayIndex / split.length);
     const used = new Set<string>();
     const weights: PlanExercise[] = [];
-    template.slots.forEach((slot, slotIndex) => {
+    WEIGHT_SLOTS[focus].forEach((slot, slotIndex) => {
       const exercise = pickFor(slot, pool, variant, used);
       if (!exercise) return;
       used.add(exercise.id);
       weights.push({ id: id + slotIndex + 1, exercise, sets, loadKg: startingLoadKg(exercise, profile), prescribedAt: 0 });
     });
     const exercises = profile.cardioOrder === 'antes' ? [...cardioItem, ...weights] : [...weights, ...cardioItem];
-    return { id, name: repeats ? `${template.name} ${VARIANT_LETTERS[variant]}` : template.name, days: [day], exercises };
+    return { id, name, days: [day], exercises };
   });
 
   return { place: practice.place, routines: routines.filter((routine) => routine.exercises.length > 0) };

@@ -1,6 +1,7 @@
-import type { CardioMachine, CardioOrder, Experience, TrainingKind } from './types';
+import type { CardioMachine, CardioOrder, DayFocus, Experience, TrainingKind } from './types';
 
 export const TRAINING_LABELS: Record<TrainingKind, string> = { pesas: 'Pesas', cardio: 'Cardio', ambos: 'Cardio y pesas' };
+export const DAY_FOCUS_LABELS: Record<DayFocus, string> = { completo: 'Cuerpo completo', superior: 'Superior', inferior: 'Inferior', cardio: 'Cardio' };
 
 export const EXPERIENCE_LABELS: Record<Experience, string> = {
   nuevo: 'Recién empiezo',

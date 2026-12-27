@@ -8,10 +8,16 @@ export type Place = PlanPlace;
 
 export type Sex = 'hombre' | 'mujer';
 
-/** Un lugar donde el usuario entrena y los días de la semana en que le toca. */
+/** Qué se trabaja un día: todo el cuerpo, la parte de arriba, la de abajo o solo cardio. */
+export type DayFocus = 'completo' | 'superior' | 'inferior' | 'cardio';
+export interface TrainingDay {
+  day: Weekday;
+  focus: DayFocus;
+}
+/** Un lugar donde el usuario entrena, los días de la semana en que le toca y qué trabaja cada uno. */
 export interface Practice {
   place: Place;
-  days: Weekday[];
+  days: TrainingDay[];
 }
 
 /** Qué hace en cada sesión: solo pesas, solo cardio o las dos cosas. */

@@ -1,5 +1,5 @@
 import { EQUIPMENT_LABELS, HOME_EQUIPMENT, ZONE_LABELS, ZONES } from '@fitcore/shared/catalog';
-import { GOAL_LABELS, PLACE_LABELS, WEEKDAY_SHORT, WEEKDAYS } from '@fitcore/shared/plan';
+import { GOAL_LABELS, PLACE_LABELS, WEEKDAY_LABELS, WEEKDAY_SHORT, WEEKDAYS } from '@fitcore/shared/plan';
 import { ActionButton } from '@fitcore/training/ui/ActionButton';
 import { useBack } from '@fitcore/training/ui/useBack';
 import { useState } from 'react';
@@ -9,8 +9,23 @@ import { todayInChile } from '@fitcore/shared/membership';
 import { HEIGHT_EXAMPLES_CM, WEIGHT_EXAMPLES_KG } from '../domain/bodyChecks';
 import { ageOn } from '../domain/health';
 import { MIN_AGE } from '../domain/legal';
-import { CARDIO_MACHINE_LABELS, CARDIO_ORDER_LABELS, EXPERIENCE_LABELS, TRAINING_LABELS } from '../domain/labels';
-import type { CardioMachine, CardioOrder, Equipment, Experience, Goal, Place, Practice, Profile, Sex, TrainingKind, Weekday, Zone } from '../domain/types';
+import { CARDIO_MACHINE_LABELS, CARDIO_ORDER_LABELS, DAY_FOCUS_LABELS, EXPERIENCE_LABELS, TRAINING_LABELS } from '../domain/labels';
+import type {
+  CardioMachine,
+  CardioOrder,
+  DayFocus,
+  Equipment,
+  Experience,
+  Goal,
+  Place,
+  Practice,
+  Profile,
+  Sex,
+  TrainingDay,
+  TrainingKind,
+  Weekday,
+  Zone,
+} from '../domain/types';
 
 const GOALS = Object.keys(GOAL_LABELS) as Goal[];
 const PLACES: Place[] = ['gimnasio', 'casa'];
@@ -41,6 +56,7 @@ const EXPERIENCE_DETAILS: Record<Experience, string> = {
 const EXPERIENCES = Object.keys(EXPERIENCE_LABELS) as Experience[];
 const CARDIO_MACHINES = Object.keys(CARDIO_MACHINE_LABELS) as CardioMachine[];
 const CARDIO_ORDERS = Object.keys(CARDIO_ORDER_LABELS) as CardioOrder[];
+const DAY_FOCUSES = Object.keys(DAY_FOCUS_LABELS) as DayFocus[];
 
 interface Draft {
   name: string;
@@ -101,7 +117,8 @@ export type ProfileSection = 'datos' | 'plan';
 
 const SECTION_STEPS: Record<ProfileSection, Step[]> = {
   datos: ['datos'],
-  plan: ['objetivo', 'entrenamiento', 'experiencia', 'cardio', 'lugares', 'dias', 'equipo', 'zonas'],
+  // El cardio va después de los días: también se pregunta si algún día es de cardio.
+  plan: ['objetivo', 'entrenamiento', 'experiencia', 'lugares', 'dias', 'cardio', 'equipo', 'zonas'],
 };
 
 /**
@@ -124,12 +141,13 @@ export function Onboarding({ initial, section, onDone, onCancel }: OnboardingPro
   const oldEnough = age !== undefined && age >= MIN_AGE;
   const trainsAtHome = draft.practices.some((practice) => practice.place === 'casa');
   const liftsWeights = draft.training !== 'cardio';
-  // El equipo de casa es para las pesas; el cardio se pregunta solo si lo hace.
+  const hasCardioDay = draft.practices.some((practice) => practice.days.some(({ focus }) => focus === 'cardio'));
+  // El equipo de casa es para las pesas; el cardio se pregunta solo si lo hace (junto a las pesas o en un día de cardio).
   const steps = sectionSteps.filter(
     (current) =>
       (current !== 'equipo' || (trainsAtHome && liftsWeights)) &&
       (current !== 'experiencia' || liftsWeights) &&
-      (current !== 'cardio' || draft.training !== 'pesas'),
+      (current !== 'cardio' || draft.training !== 'pesas' || hasCardioDay),
   );
   const index = steps.indexOf(step);
 
@@ -154,12 +172,19 @@ export function Onboarding({ initial, section, onDone, onCancel }: OnboardingPro
         : [...draft.practices, { place, days: [] }],
     });
 
+  const updateDays = (place: Place, update: (days: TrainingDay[]) => TrainingDay[]) =>
+    set({ practices: draft.practices.map((practice) => (practice.place === place ? { ...practice, days: update(practice.days) } : practice)) });
+
+  /** Cada día nuevo parte en cuerpo completo. */
   const toggleDay = (place: Place, day: Weekday) =>
-    set({
-      practices: draft.practices.map((practice) =>
-        practice.place === place ? { ...practice, days: toggle(practice.days, day).sort((a, b) => a - b) } : practice,
-      ),
-    });
+    updateDays(place, (days) =>
+      days.some((trainingDay) => trainingDay.day === day)
+        ? days.filter((trainingDay) => trainingDay.day !== day)
+        : [...days, { day, focus: 'completo' as const }].sort((a, b) => a.day - b.day),
+    );
+
+  const setFocus = (place: Place, day: Weekday, focus: DayFocus) =>
+    updateDays(place, (days) => days.map((trainingDay) => (trainingDay.day === day ? { ...trainingDay, focus } : trainingDay)));
 
   const finish = () =>
     onDone({
@@ -342,23 +367,42 @@ export function Onboarding({ initial, section, onDone, onCancel }: OnboardingPro
 
       {step === 'dias' && (
         <>
-          <Heading title="¿Qué días?">Cada día que marques tendrá su rutina.</Heading>
+          <Heading title="¿Qué días?">
+            {liftsWeights ? 'Marca los días y elige qué trabajas en cada uno.' : 'Cada día que marques tendrá su rutina.'}
+          </Heading>
           {draft.practices.map((practice) => (
             <section key={practice.place} className="card field">
               <span className="item-text">{PLACE_LABELS[practice.place]}</span>
               <div className="pills">
-                {WEEKDAYS.map((day) => (
-                  <button
-                    key={day}
-                    type="button"
-                    className={practice.days.includes(day) ? 'pill is-on' : 'pill'}
-                    aria-pressed={practice.days.includes(day)}
-                    onClick={() => toggleDay(practice.place, day)}
-                  >
-                    {WEEKDAY_SHORT[day]}
-                  </button>
-                ))}
+                {WEEKDAYS.map((day) => {
+                  const on = practice.days.some((trainingDay) => trainingDay.day === day);
+                  return (
+                    <button key={day} type="button" className={on ? 'pill is-on' : 'pill'} aria-pressed={on} onClick={() => toggleDay(practice.place, day)}>
+                      {WEEKDAY_SHORT[day]}
+                    </button>
+                  );
+                })}
               </div>
+              {/* Quien hace solo cardio lo hace todos los días: no hay nada que elegir por día. */}
+              {liftsWeights &&
+                practice.days.map(({ day, focus }) => (
+                  <div key={day} className="field">
+                    <span className="eyebrow">{WEEKDAY_LABELS[day]}</span>
+                    <div className="pills">
+                      {DAY_FOCUSES.map((option) => (
+                        <button
+                          key={option}
+                          type="button"
+                          className={focus === option ? 'pill is-on' : 'pill'}
+                          aria-pressed={focus === option}
+                          onClick={() => setFocus(practice.place, day, option)}
+                        >
+                          {DAY_FOCUS_LABELS[option]}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                ))}
             </section>
           ))}
         </>
