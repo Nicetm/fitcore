@@ -14,6 +14,14 @@ export function useMeals() {
       storage.saveMeals(next);
       return next;
     });
+  /** Agrega el alimento a los guardados; si ya estaba (mismo id), no lo repite. */
+  const saveFood = (food: Food) =>
+    setFoods((current) => {
+      if (current.some(({ id }) => id === food.id)) return current;
+      const next = [...current, food];
+      storage.saveFoods(next);
+      return next;
+    });
   const changeDay = (day: string, update: (entries: FoodEntry[]) => FoodEntry[]) =>
     changeMeals((current) => ({ ...current, [day]: update(current[day] ?? []) }));
 
@@ -28,13 +36,11 @@ export function useMeals() {
     /** Guarda un alimento creado por la persona y lo devuelve con su id, para anotarlo de inmediato. */
     createFood: (food: Omit<Food, 'id'>): Food => {
       const created = { ...food, id: `propio-${createId()}` };
-      setFoods((current) => {
-        const next = [...current, created];
-        storage.saveFoods(next);
-        return next;
-      });
+      saveFood(created);
       return created;
     },
+    /** Guarda un producto traído de Open Food Facts, para encontrarlo después sin internet. */
+    saveFood,
     /** Reemplaza todo (al traer el respaldo de la cuenta o al vaciar el teléfono). */
     replace: (nextMeals: MealLog, nextFoods: Food[]) => {
       storage.saveMeals(nextMeals);

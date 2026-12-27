@@ -139,6 +139,9 @@ alimentos chilenos en la lista.
   guardado. El balance es lo consumido menos lo gastado (reposo + entrenamiento del día). Se puede volver a días
   anteriores. La lista trae 140 alimentos de USDA FoodData Central (SR Legacy, dominio público), generada con
   `fitcoach-app/scripts/build-foods.mjs`; aún no trae preparaciones chilenas (marraqueta, porotos con riendas, etc.).
+  Los productos envasados (barras de proteína, yogures de marca, etc.) se buscan, a pedido y con internet, en Open Food
+  Facts (productos vendidos en Chile, licencia ODbL; solo se envía el texto buscado). El elegido queda guardado para
+  encontrarlo después sin internet. Esa búsqueda acepta pocas consultas por minuto: si se pasa, la app pide esperar.
 
 - **Calorías que gasta**: la suma de lo que gasta su cuerpo en reposo (fórmula Mifflin-St Jeor, con peso, altura, edad
   y sexo) más lo que gastó en sus actividades del día.

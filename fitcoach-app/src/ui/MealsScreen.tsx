@@ -124,6 +124,8 @@ export function MealsScreen({ meals, profile, today, now, history, activeSession
           foods={foods}
           frequent={frequentFoods(meals.meals, foods, FREQUENT_SHOWN)}
           onAdd={(food, amount) => {
+            // Un producto traído de Open Food Facts queda guardado para encontrarlo después sin internet.
+            if (!FOOD_CATALOG.includes(food)) meals.saveFood(food);
             meals.add(day, editing.meal, food, amount);
             setEditing(undefined);
           }}

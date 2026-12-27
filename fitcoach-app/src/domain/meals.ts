@@ -28,7 +28,8 @@ export interface Food {
   unit: FoodUnit;
   /**
    * Gramos de cada ml en los líquidos de la lista, para usar sus valores por 100 g. Falta en los sólidos y en los
-   * líquidos creados por la persona, que anota los valores por 100 ml de la etiqueta: ahí 1 ml cuenta como 1 g.
+   * líquidos creados por la persona o traídos de Open Food Facts, que tienen los valores por 100 ml de la etiqueta: ahí
+   * 1 ml cuenta como 1 g.
    */
   gramsPerMl?: number;
   /** Cantidad por defecto, en `unit`. */

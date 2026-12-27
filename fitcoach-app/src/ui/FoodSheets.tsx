@@ -13,6 +13,7 @@ import {
   type FoodUnit,
   type Meal,
 } from '../domain/meals';
+import { FoodSearchError, searchProducts } from '../openFoodFacts';
 import { NumberField } from './NumberField';
 
 /** Resultados que se muestran al buscar: con más conviene escribir algo más preciso. */
@@ -26,6 +27,9 @@ const MAX_PROTEIN_PER_100 = 100;
 function per100(food: Pick<Food, 'unit' | 'gramsPerMl'>): string {
   return food.unit === 'ml' && food.gramsPerMl === undefined ? '100 ml' : '100 g';
 }
+
+/** Búsqueda en Open Food Facts de un texto: en curso, con productos o con el error para mostrar. */
+type OnlineSearch = { query: string } & ({ status: 'loading' } | { status: 'done'; products: Food[] } | { status: 'error'; message: string });
 
 interface AddFoodSheetProps {
   meal: Meal;
@@ -43,6 +47,7 @@ export function AddFoodSheet({ meal, foods, frequent, onAdd, onCreate, onClose }
   const [query, setQuery] = useState('');
   const [chosen, setChosen] = useState<Food>();
   const [creating, setCreating] = useState(false);
+  const [online, setOnline] = useState<OnlineSearch>();
   const eyebrow = MEAL_LABELS[meal];
 
   if (chosen) {
@@ -50,8 +55,19 @@ export function AddFoodSheet({ meal, foods, frequent, onAdd, onCreate, onClose }
   }
   if (creating) return <CreateFoodSheet name={query.trim()} eyebrow={eyebrow} onSave={onCreate} onClose={onClose} />;
 
-  const searching = query.trim() !== '';
+  const text = query.trim();
+  const searching = text !== '';
   const shown = searching ? searchFoods(foods, query).slice(0, MAX_RESULTS) : frequent;
+  const known = new Set(shown.map(({ id }) => id));
+  const searchOnline = () => {
+    setOnline({ query: text, status: 'loading' });
+    searchProducts(text).then(
+      (products) => setOnline({ query: text, status: 'done', products: products.filter(({ id }) => !known.has(id)) }),
+      (error: unknown) => setOnline({ query: text, status: 'error', message: error instanceof FoodSearchError ? error.message : 'No se pudo buscar. Intenta de nuevo.' }),
+    );
+  };
+  // Los resultados de internet son de lo que se buscó: al cambiar el texto se vuelve a ofrecer la búsqueda.
+  const current = online?.query === text ? online : undefined;
   return (
     <Sheet eyebrow={eyebrow} title="Agregar alimento" onClose={onClose}>
       <input
@@ -64,24 +80,57 @@ export function AddFoodSheet({ meal, foods, frequent, onAdd, onCreate, onClose }
         onChange={(event) => setQuery(event.target.value)}
       />
       {!searching && frequent.length > 0 && <p className="eyebrow sheet-label">Los que más usas</p>}
-      {searching && shown.length === 0 && <p className="muted small spaced">No está en la lista. Puedes crearlo con los datos de su etiqueta.</p>}
+      {searching && shown.length === 0 && <p className="muted small spaced">No está en la lista. Búscalo en Open Food Facts o créalo con los datos de su etiqueta.</p>}
       <div className="menu-list food-results">
         {shown.map((food) => (
-          <button key={food.id} type="button" className="menu-item" onClick={() => setChosen(food)}>
-            <strong>{food.name}</strong>
-            <span className="muted small">
-              {food.portion} ({food.amount} {food.unit}) · {Math.round(nutritionOf(food, food.amount).kcal)} kcal
-            </span>
-          </button>
+          <FoodOption key={food.id} food={food} onChoose={() => setChosen(food)} />
         ))}
-        {searching && (
-          <button type="button" className="menu-item" onClick={() => setCreating(true)}>
-            <strong>Crear «{query.trim()}»</strong>
-            <span className="muted small">Con las calorías y la proteína de su etiqueta</span>
+        {searching && (!current || current.status === 'error') && (
+          <button type="button" className="menu-item" onClick={searchOnline}>
+            <strong>
+              {current ? 'Volver a buscar' : 'Buscar'} «{text}» en productos envasados
+            </strong>
+            <span className="muted small">Marcas vendidas en Chile, en Open Food Facts (necesita internet)</span>
           </button>
         )}
       </div>
+      {current?.status === 'loading' && <p className="muted small spaced">Buscando en Open Food Facts…</p>}
+      {current?.status === 'error' && <p className="banner">{current.message}</p>}
+      {current?.status === 'done' && (
+        <>
+          <p className="eyebrow sheet-label">Productos envasados</p>
+          {current.products.length === 0 ? (
+            <p className="muted small">No hay productos con «{text}» y sus calorías en Open Food Facts.</p>
+          ) : (
+            <div className="menu-list">
+              {current.products.map((food) => (
+                <FoodOption key={food.id} food={food} onChoose={() => setChosen(food)} />
+              ))}
+            </div>
+          )}
+          <p className="muted small spaced">Datos de Open Food Facts (openfoodfacts.org), con licencia ODbL. Revisa que coincidan con la etiqueta.</p>
+        </>
+      )}
+      {searching && (
+        <div className="menu-list food-results">
+          <button type="button" className="menu-item" onClick={() => setCreating(true)}>
+            <strong>Crear «{text}»</strong>
+            <span className="muted small">Con las calorías y la proteína de su etiqueta</span>
+          </button>
+        </div>
+      )}
     </Sheet>
+  );
+}
+
+function FoodOption({ food, onChoose }: { food: Food; onChoose: () => void }) {
+  return (
+    <button type="button" className="menu-item" onClick={onChoose}>
+      <strong>{food.name}</strong>
+      <span className="muted small">
+        {food.portion} ({food.amount} {food.unit}) · {Math.round(nutritionOf(food, food.amount).kcal)} kcal
+      </span>
+    </button>
   );
 }
 

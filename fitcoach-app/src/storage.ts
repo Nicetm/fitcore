@@ -71,7 +71,7 @@ export const storage = {
   saveGuide: (done: GuideStep[]) => write(KEYS.guide, done),
   loadMeals: () => read<MealLog>(KEYS.meals, {}),
   saveMeals: (meals: MealLog) => write(KEYS.meals, meals),
-  /** Alimentos creados por la persona (los de la lista vienen con la app). */
+  /** Alimentos creados por la persona o traídos de Open Food Facts (los de la lista vienen con la app). */
   loadFoods: () => read<Food[]>(KEYS.foods, []),
   saveFoods: (foods: Food[]) => write(KEYS.foods, foods),
   /** Cuenta dueña de los datos del teléfono (`uid`); sigue guardada al cerrar sesión, para reconocerla al volver. */
