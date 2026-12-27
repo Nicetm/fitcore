@@ -435,8 +435,12 @@ body {
 .measure-row:last-child {
   border-bottom: none;
 }
-.measure-row dd {
-  text-align: right;
+/* Las dos medidas de un lado y otro, una bajo la otra. */
+.measure-sides {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--space-1);
   white-space: nowrap;
 }
 .measure-value {

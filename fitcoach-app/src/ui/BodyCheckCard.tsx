@@ -36,22 +36,24 @@ const MEASURE_ROWS: { label: string; measures: BodyMeasure[] }[] = [
   { label: 'Espalda', measures: ['backCm'] },
   { label: 'Cintura', measures: ['waistCm'] },
   { label: 'Cadera', measures: ['hipCm'] },
-  { label: 'Bíceps (izq. · der.)', measures: ['armLeftCm', 'armRightCm'] },
-  { label: 'Antebrazo (izq. · der.)', measures: ['forearmLeftCm', 'forearmRightCm'] },
-  { label: 'Muslo (izq. · der.)', measures: ['thighLeftCm', 'thighRightCm'] },
-  { label: 'Gemelo (izq. · der.)', measures: ['calfLeftCm', 'calfRightCm'] },
+  { label: 'Bíceps', measures: ['armLeftCm', 'armRightCm'] },
+  { label: 'Antebrazo', measures: ['forearmLeftCm', 'forearmRightCm'] },
+  { label: 'Muslo', measures: ['thighLeftCm', 'thighRightCm'] },
+  { label: 'Gemelo', measures: ['calfLeftCm', 'calfRightCm'] },
 ];
+/** En las filas con dos medidas, de qué lado es cada una. */
+const SIDES = ['izq.', 'der.'];
 
-/** El valor y, si cambió desde el control anterior, una flecha con cuánto subió o bajó. */
-function Measured({ current, previous }: { current: number; previous: number | undefined }) {
+/** El valor con su unidad y, si cambió desde el control anterior, una flecha con cuánto subió o bajó: «27,5 cm ↓ 1 cm». */
+function Measured({ current, previous, unit }: { current: number; previous: number | undefined; unit: string }) {
   const difference = previous === undefined ? 0 : current - previous;
   return (
     <span className="measure-value">
-      {number(current)}
+      {number(current)} {unit}
       {difference !== 0 && (
         <span className="measure-change">
           <TrendMark trend={difference > 0 ? 'up' : 'down'} />
-          {number(Math.abs(difference))}
+          {number(Math.abs(difference))} {unit}
         </span>
       )}
     </span>
@@ -67,17 +69,16 @@ function MeasureTable({ last, previous }: { last: BodyCheck; previous: BodyCheck
       {rows.map(({ label, measures }) => (
         <div key={label} className="measure-row">
           <dt className="muted small">{label}</dt>
-          <dd className="small">
+          <dd className="small measure-sides">
             {measures.map((measure, index) => {
               const value = last[measure];
               return (
-                <span key={measure}>
-                  {index > 0 && ' · '}
-                  {value === undefined ? '—' : <Measured current={value} previous={previous?.[measure]} />}
+                <span key={measure} className="measure-value">
+                  {measures.length > 1 && <span className="muted">{SIDES[index]}</span>}
+                  {value === undefined ? '—' : <Measured current={value} previous={previous?.[measure]} unit="cm" />}
                 </span>
               );
-            })}{' '}
-            cm
+            })}
           </dd>
         </div>
       ))}
@@ -116,7 +117,7 @@ export function BodyCheckCard({ checks, now, weightKg, sex, onSave }: BodyCheckC
       {last ? (
         <div className="row-stack">
           <span className="item-text">
-            <Measured current={last.weightKg} previous={previous?.weightKg} /> kg
+            <Measured current={last.weightKg} previous={previous?.weightKg} unit="kg" />
           </span>
           <MeasureTable last={last} previous={previous} />
           <span className="muted small">Último control: {formatLongDate(last.at).toLowerCase()}</span>
