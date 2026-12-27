@@ -1,12 +1,8 @@
 import { Icon } from '@fitcore/brand/Icons';
-import type { Session } from '@fitcore/training/domain/types';
 import { ActionButton } from '@fitcore/training/ui/ActionButton';
 import { capitalize, formatLongDate } from '@fitcore/training/ui/format';
-import { Stat } from '@fitcore/training/ui/Stat';
 import { useState } from 'react';
-import { trainingKcalOn } from '../domain/calories';
 import { FOOD_CATALOG } from '../domain/foodCatalog';
-import { restingKcal } from '../domain/health';
 import {
   frequentFoods,
   MEAL_LABELS,
@@ -17,7 +13,6 @@ import {
   type FoodEntry,
   type Meal,
 } from '../domain/meals';
-import type { Profile } from '../domain/types';
 import type { Meals } from '../useMeals';
 import { AddFoodSheet, AmountSheet, SaveMealSheet } from './FoodSheets';
 import { MealEntryList } from './MealEntryList';
@@ -27,13 +22,8 @@ const FREQUENT_SHOWN = 8;
 
 interface MealsScreenProps {
   meals: Meals;
-  profile: Profile;
   /** «AAAA-MM-DD» de hoy en Chile. */
   today: string;
-  now: number;
-  history: Session[];
-  /** Sesión empezada y aún sin terminar, si hay. */
-  activeSession?: Session;
 }
 
 /** Qué se está editando: agregar a una comida, cambiar un alimento ya anotado o guardar una comida para repetirla. */
@@ -46,21 +36,12 @@ function dayLabel(day: string, today: string): string {
   return capitalize(formatLongDate(Date.parse(`${day}T12:00:00`)));
 }
 
-/**
- * Comidas del día y su balance: lo consumido frente a lo gastado (el cuerpo en reposo más lo entrenado ese día).
- * Se puede volver a días anteriores para completarlos.
- */
-export function MealsScreen({ meals, profile, today, now, history, activeSession }: MealsScreenProps) {
+/** Registro de las comidas del día. Se puede volver a días anteriores para completarlos; el balance está en Estadísticas. */
+export function MealsScreen({ meals, today }: MealsScreenProps) {
   const [day, setDay] = useState(today);
   const [editing, setEditing] = useState<Editing>();
   const entries = meals.meals[day] ?? [];
   const foods = [...FOOD_CATALOG, ...meals.foods];
-  const consumed = totalOf(entries);
-  const resting = restingKcal(profile, day);
-  // Un día anterior se mide a su mediodía: solo cuentan sus sesiones, ya terminadas.
-  const training = trainingKcalOn(history, activeSession, day === today ? now : Date.parse(`${day}T12:00:00`), profile.weightKg);
-  const spent = resting + training;
-  const balance = Math.round(consumed.kcal - spent);
 
   return (
     <div className="screen home">
@@ -74,29 +55,6 @@ export function MealsScreen({ meals, profile, today, now, history, activeSession
           <Icon name="chevron" size="md" />
         </button>
       </div>
-
-      <section className="exercise-section">
-        <h2 className="section-title">Balance del día</h2>
-        <p className="banner">
-          Lo que comes frente a lo que gastas: tu cuerpo en reposo ({resting.toLocaleString('es-CL')} kcal) más lo que entrenaste. Son estimaciones con
-          valores de la base del USDA, no consejo médico ni nutricional.
-        </p>
-        <div className="stats health-stats">
-          <Stat icon="meal" value={Math.round(consumed.kcal).toLocaleString('es-CL')} label="kcal consumidas" />
-          <Stat icon="flame" value={spent.toLocaleString('es-CL')} label="kcal gastadas" />
-        </div>
-        <div className="card meal-balance">
-          <span className="item-text">
-            Balance: {balance > 0 ? '+' : ''}
-            {balance.toLocaleString('es-CL')} kcal
-          </span>
-          <span className="muted small">
-            {balance > 0 ? 'Comiste más de lo que gastaste.' : balance < 0 ? 'Gastaste más de lo que comiste.' : 'Comiste lo mismo que gastaste.'} Gastadas:{' '}
-            {resting.toLocaleString('es-CL')} en reposo + {training.toLocaleString('es-CL')} entrenando. Proteína:{' '}
-            {consumed.protein.toLocaleString('es-CL', { maximumFractionDigits: 1 })} g.
-          </span>
-        </div>
-      </section>
 
       {MEALS.map((meal) => {
         const mealEntries = entries.filter((entry) => entry.meal === meal);

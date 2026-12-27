@@ -531,9 +531,9 @@ export function App() {
             onSignOut={account.user ? signOut : undefined}
           />
         ) : tab === 'stats' ? (
-          <StatsScreen training={training} profile={profile} today={today} waterMl={water[today] ?? 0} checks={checks} onSaveCheck={saveCheck} />
+          <StatsScreen training={training} profile={profile} today={today} waterMl={water[today] ?? 0} checks={checks} onSaveCheck={saveCheck} foodToday={meals.meals[today] ?? []} />
         ) : tab === 'meals' ? (
-          <MealsScreen meals={meals} profile={profile} today={today} now={training.now} history={training.history} activeSession={training.session} />
+          <MealsScreen meals={meals} today={today} />
         ) : setup && training.day ? (
 <TrainingHome
             training={training}

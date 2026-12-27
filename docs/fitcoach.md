@@ -133,11 +133,11 @@ seguidas marcó casi todo «Al fallo» o llegó con energía baja. El usuario pu
 Hecho: calorías que gasta, agua, comidas y balance del día. Pendiente: meta de calorías y proteína, dieta semanal y
 alimentos chilenos en la lista.
 
-- **Comidas y balance** (hecho, pestaña «Comidas»): por día y por comida (desayuno, almuerzo, once, cena, colaciones) se
-  busca el alimento escribiendo; viene con su porción típica en g o ml, que se ajusta con − y + o escribiendo. La app
-  calcula kcal y proteína (gramos × valor por 100 g). Si no está, se crea con los valores de la etiqueta y queda
-  guardado. El balance es lo consumido menos lo gastado (reposo + entrenamiento del día). Se puede volver a días
-  anteriores. La lista trae 140 alimentos de USDA FoodData Central (SR Legacy, dominio público), generada con
+- **Comidas y balance** (hecho): en la pestaña «Comidas» solo se registra, por día y por comida (desayuno, almuerzo,
+  once, cena, colaciones); se busca el alimento escribiendo y viene con su porción típica en g o ml, que se ajusta con
+  − y + o escribiendo. La app calcula kcal y proteína (gramos × valor por 100 g). Si no está, se crea con los valores
+  de la etiqueta y queda guardado. Se puede volver a días anteriores. El balance de hoy está en «Estadísticas» (Tu
+  salud hoy): lo consumido menos lo gastado (reposo + entrenamiento del día). La lista trae 140 alimentos de USDA FoodData Central (SR Legacy, dominio público), generada con
   `fitcoach-app/scripts/build-foods.mjs`; aún no trae preparaciones chilenas (marraqueta, porotos con riendas, etc.).
   Los productos envasados (barras de proteína, yogures de marca, etc.) se buscan, a pedido y con internet, en Open Food
   Facts (productos vendidos en Chile, licencia ODbL; solo se envía el texto buscado). El elegido queda guardado para

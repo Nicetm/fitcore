@@ -3,6 +3,7 @@ import type { Session } from '@fitcore/training/domain/types';
 import { Stat } from '@fitcore/training/ui/Stat';
 import { trainingKcalOn } from '../domain/calories';
 import { GLASS_ML, restingKcal, waterGoalMl } from '../domain/health';
+import { totalOf, type FoodEntry } from '../domain/meals';
 import { glassesLeft } from '../domain/reminders';
 import type { Profile } from '../domain/types';
 
@@ -15,12 +16,21 @@ interface HealthTodayProps {
   /** Sesión empezada y aún sin terminar, si hay. */
   activeSession?: Session;
   waterMl: number;
+  /** Lo anotado hoy en Comidas. */
+  foodEntries: FoodEntry[];
 }
 
-/** La salud del día: calorías (reposo y sesiones de hoy) y el avance de la meta de agua, que se suma desde los avisos. */
-export function HealthToday({ profile, today, now, history, activeSession, waterMl }: HealthTodayProps) {
+/**
+ * La salud del día: lo consumido frente a lo gastado (reposo y sesiones de hoy), con su balance,
+ * y el avance de la meta de agua, que se suma desde los avisos.
+ */
+export function HealthToday({ profile, today, now, history, activeSession, waterMl, foodEntries }: HealthTodayProps) {
   const trainingKcal = trainingKcalOn(history, activeSession, now, profile.weightKg);
   const resting = restingKcal(profile, today);
+  const spent = resting + trainingKcal;
+  const nutrition = totalOf(foodEntries);
+  const consumed = Math.round(nutrition.kcal);
+  const balance = consumed - spent;
   const waterGoal = waterGoalMl(profile);
   /** El registro llega hasta la meta: lo que tome de más no cuenta. */
   const drunk = Math.min(waterMl, waterGoal);
@@ -30,12 +40,23 @@ export function HealthToday({ profile, today, now, history, activeSession, water
     <section className="exercise-section">
       <h2 className="section-title">Tu salud hoy</h2>
       <p className="banner">
-        Las kcal del día suman lo que gasta tu cuerpo en reposo en 24 horas ({resting} kcal) y lo que entrenes hoy. Son estimaciones, no consejo
-        médico.
+        Lo que comes frente a lo que gastas: tu cuerpo en reposo en 24 horas ({resting.toLocaleString('es-CL')} kcal) más lo que entrenes hoy. Son
+        estimaciones con valores de la base del USDA, no consejo médico ni nutricional.
       </p>
       <div className="stats health-stats">
-        <Stat icon="flame" value={resting + trainingKcal} label="kcal estimadas del día" />
-        <Stat icon="dumbbell" value={trainingKcal} label="kcal entrenando" />
+        <Stat icon="meal" value={consumed.toLocaleString('es-CL')} label="kcal consumidas" />
+        <Stat icon="flame" value={spent.toLocaleString('es-CL')} label="kcal gastadas" />
+      </div>
+      <div className="card meal-balance">
+        <span className="item-text">
+          Balance: {balance > 0 ? '+' : ''}
+          {balance.toLocaleString('es-CL')} kcal
+        </span>
+        <span className="muted small">
+          {balance > 0 ? 'Comiste más de lo que gastaste.' : balance < 0 ? 'Gastaste más de lo que comiste.' : 'Comiste lo mismo que gastaste.'} Gastadas:{' '}
+          {resting.toLocaleString('es-CL')} en reposo + {trainingKcal.toLocaleString('es-CL')} entrenando. Proteína:{' '}
+          {nutrition.protein.toLocaleString('es-CL', { maximumFractionDigits: 1 })} g.
+        </span>
       </div>
       <div className="card health-water">
         <div className="health-water-head">
