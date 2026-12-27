@@ -31,9 +31,10 @@ export interface LocalData {
   avatar: string | null;
   /** Pasos de la guía de primer uso ya hechos. */
   guide: GuideStep[];
-  /** Control por voz: nombre del coach y voz elegida. */
+  /** Control por voz: nombre del coach, voz elegida y si se enciende al abrir la app. */
   voiceName: VoiceName;
   coachVoice: string | null;
+  voiceAutoStart: boolean;
 }
 
 interface CloudAccountInput {
@@ -99,6 +100,7 @@ export function useCloudAccount({ training, local, applyLocal }: CloudAccountInp
             guide,
             voiceName: cloud.data.voiceName ?? local.voiceName,
             coachVoice: cloud.data.coachVoice ?? local.coachVoice,
+            voiceAutoStart: cloud.data.voiceAutoStart ?? local.voiceAutoStart,
           }
         : { ...local, water, checks, legal, avatar, guide },
     );
@@ -138,13 +140,14 @@ export function useCloudAccount({ training, local, applyLocal }: CloudAccountInp
       guide: local.guide,
       voiceName: local.voiceName,
       ...(local.coachVoice && { coachVoice: local.coachVoice }),
+      voiceAutoStart: local.voiceAutoStart,
       preferences,
       unit,
       updatedAt: Date.now(),
     };
     setStatus('syncing');
     writeCloudData(user.uid, data).then(() => setStatus('saved'), fail);
-  }, [user, synced, local.profile, local.water, local.reminders, local.checks, local.legal, local.avatar, local.guide, local.voiceName, local.coachVoice, preferences, unit]);
+  }, [user, synced, local.profile, local.water, local.reminders, local.checks, local.legal, local.avatar, local.guide, local.voiceName, local.coachVoice, local.voiceAutoStart, preferences, unit]);
 
   /** Cada sesión terminada se sube a la cuenta. */
   useEffect(() => {

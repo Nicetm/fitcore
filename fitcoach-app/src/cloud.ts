@@ -45,6 +45,8 @@ export interface CloudData {
   /** Nombre del coach y voz elegida para el control por voz; faltan en los respaldos anteriores. */
   voiceName?: VoiceName;
   coachVoice?: string;
+  /** Encender el control por voz al abrir la app; falta en los respaldos anteriores. */
+  voiceAutoStart?: boolean;
   preferences: Preferences;
   unit: WeightUnit;
   updatedAt: number;

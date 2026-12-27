@@ -32,6 +32,8 @@ interface SettingsScreenProps {
   onVoiceNameChange: (name: VoiceName) => void;
   coachVoice: string | null;
   onCoachVoiceChange: (uri: string) => void;
+  voiceAutoStart: boolean;
+  onVoiceAutoStartChange: (on: boolean) => void;
   account: CloudAccount;
   /**
    * Con cuenta: la elimina con todo lo respaldado, tras volver a entrar (con Google o con la clave `password`).
@@ -51,7 +53,7 @@ const BACKUP_TEXT: Record<BackupStatus, string> = {
 export function SettingsScreen(props: SettingsScreenProps) {
   const { profile, preferences, unit, onPreferencesChange, onUnitChange, reminders, onRemindersChange, voiceName, onVoiceNameChange, coachVoice, onCoachVoiceChange } =
     props;
-  const { account, onDelete, onBack } = props;
+  const { voiceAutoStart, onVoiceAutoStartChange, account, onDelete, onBack } = props;
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [working, setWorking] = useState(false);
   const [error, setError] = useState<string>();
@@ -145,6 +147,15 @@ export function SettingsScreen(props: SettingsScreenProps) {
           <li className="card settings-card">
             <VoiceNameField name={voiceName} onChange={onVoiceNameChange} />
             <CoachVoiceField voice={coachVoice} onChange={onCoachVoiceChange} />
+          </li>
+          <li>
+            <ToggleRow
+              icon="mic"
+              title="Encender al abrir la app"
+              detail="El coach te escucha en cada sesión sin tocar el micrófono. Al salir de la app se apaga."
+              on={voiceAutoStart}
+              onToggle={() => onVoiceAutoStartChange(!voiceAutoStart)}
+            />
           </li>
           <li>
             <InfoRow icon="mic" action={{ label: 'Ver', onClick: () => setShowingCommands(true) }}>

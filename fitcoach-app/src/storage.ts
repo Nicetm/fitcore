@@ -18,6 +18,7 @@ const KEYS = {
   guide: 'fitcoach.guide',
   voiceName: 'fitcoach.voiceName',
   coachVoice: 'fitcoach.coachVoice',
+  voiceAutoStart: 'fitcoach.voiceAutoStart',
   legal: 'fitcoach.legal',
   avatar: 'fitcoach.avatar',
 } as const;
@@ -49,6 +50,9 @@ export const storage = {
   saveLegal: (acceptance: LegalAcceptance) => write(KEYS.legal, acceptance),
   loadCoachVoice: () => read<string | null>(KEYS.coachVoice, null),
   saveCoachVoice: (uri: string) => write(KEYS.coachVoice, uri),
+  /** Sin elegir, el control por voz parte apagado. */
+  loadVoiceAutoStart: () => read<boolean>(KEYS.voiceAutoStart, false),
+  saveVoiceAutoStart: (on: boolean) => write(KEYS.voiceAutoStart, on),
   loadVoiceName: () => read<VoiceName>(KEYS.voiceName, DEFAULT_VOICE_NAME),
   saveVoiceName: (name: VoiceName) => write(KEYS.voiceName, name),
   loadGuide: () => read<GuideStep[]>(KEYS.guide, []),

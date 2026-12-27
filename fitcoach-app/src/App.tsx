@@ -69,11 +69,13 @@ export function App() {
   const [guide, setGuide] = useState<GuideStep[]>(storage.loadGuide);
   /** La guía abrió el registro de medidas. */
   const [recordingCheck, setRecordingCheck] = useState(false);
-  /** Control por voz encendido en la sesión; parte apagado cada vez. */
-  const [voiceOn, setVoiceOn] = useState(false);
+  /** Encender el control por voz cada vez que se abre la app (Ajustes); si no, parte apagado. */
+  const [voiceAutoStart, setVoiceAutoStart] = useState<boolean>(storage.loadVoiceAutoStart);
+  /** Control por voz encendido; escucha solo durante la sesión. */
+  const [voiceOn, setVoiceOn] = useState(voiceAutoStart);
   const [voiceError, setVoiceError] = useState<string>();
   /** El coach saluda al prender el micrófono, una vez; no al retomar la escucha. */
-  const greetRef = useRef(false);
+  const greetRef = useRef(voiceAutoStart);
   const [resumeError, setResumeError] = useState<string>();
   /** Foto de perfil elegida en la app; sin ella se usa la de la cuenta de Google, si hay. */
   const [avatar, setAvatar] = useState<string | null>(storage.loadAvatar);
@@ -126,6 +128,21 @@ export function App() {
     greetRef.current = !voiceOn;
     setVoiceOn(!voiceOn);
   };
+  const changeVoiceAutoStart = (on: boolean) => {
+    storage.saveVoiceAutoStart(on);
+    setVoiceAutoStart(on);
+  };
+  // Al salir de la app el micrófono se suelta (el plugin nativo también lo hace); al volver, se enciende solo si así
+  // está en Ajustes. Es al dejar de verse la app, no al pausarse: el diálogo del permiso del micrófono la pausa.
+  useEffect(() => {
+    const onVisibility = () => {
+      const visible = document.visibilityState === 'visible';
+      greetRef.current = visible && voiceAutoStart;
+      setVoiceOn(visible && voiceAutoStart);
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => document.removeEventListener('visibilitychange', onVisibility);
+  }, [voiceAutoStart]);
   useEffect(installBackButton, []);
   useEffect(() => onReminderOpened(setOpenedReminder), []);
   // En Ajustes, «atrás» vuelve a Perfil (lo maneja la pantalla de Ajustes).
@@ -182,7 +199,7 @@ export function App() {
 
   const account = useCloudAccount({
     training,
-    local: { profile, water, reminders: reminderSettings, checks, legal, avatar, guide, voiceName, coachVoice },
+    local: { profile, water, reminders: reminderSettings, checks, legal, avatar, guide, voiceName, coachVoice, voiceAutoStart },
     applyLocal: (data) => {
       if (data.legal) acceptLegal(data.legal);
       changeAvatar(data.avatar);
@@ -190,6 +207,7 @@ export function App() {
       setGuide(data.guide);
       changeVoiceName(data.voiceName);
       if (data.coachVoice) changeCoachVoice(data.coachVoice);
+      changeVoiceAutoStart(data.voiceAutoStart);
       if (data.profile) storage.saveProfile(data.profile);
       storage.saveWater(data.water);
       storage.saveReminders(data.reminders);
@@ -311,6 +329,8 @@ export function App() {
     setReminderSettings(DEFAULT_REMINDERS);
     setVoiceName(DEFAULT_VOICE_NAME);
     setCoachVoice(null);
+    setVoiceAutoStart(false);
+    setVoiceOn(false);
     setLegal(null);
     setAvatar(null);
     // Si quedara en memoria, se respaldaría en la próxima cuenta y su configuración se daría por hecha.
@@ -401,6 +421,8 @@ export function App() {
             onVoiceNameChange={changeVoiceName}
             coachVoice={coachVoice}
             onCoachVoiceChange={changeCoachVoice}
+            voiceAutoStart={voiceAutoStart}
+            onVoiceAutoStartChange={changeVoiceAutoStart}
             account={account}
             onDelete={account.user ? deleteAccount : clearPhone}
             onBack={() => setInSettings(false)}

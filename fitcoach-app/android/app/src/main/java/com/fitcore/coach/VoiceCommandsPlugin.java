@@ -130,6 +130,15 @@ public class VoiceCommandsPlugin extends Plugin implements RecognitionListener {
         speechService = null;
     }
 
+    /**
+     * Al salir de la app se suelta el micrófono aunque la app web no alcance a apagar la escucha. Es al dejar de verse
+     * (no al pausarse), para no cortarla con el diálogo que pide el permiso del micrófono.
+     */
+    @Override
+    protected void handleOnStop() {
+        stopListening();
+    }
+
     @Override
     protected void handleOnDestroy() {
         stopListening();
