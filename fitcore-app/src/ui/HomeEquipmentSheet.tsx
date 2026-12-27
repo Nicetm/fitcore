@@ -40,6 +40,7 @@ export function HomeEquipmentSheet({ initial, onSaved, onClose }: HomeEquipmentS
       title="Equipo en casa"
       subtitle="Marca lo que tienes. Tu coach lo ve al armar tu plan de casa; sin nada marcado, solo con tu peso corporal."
       onClose={onClose}
+      action={<ActionButton icon="check" label={saving ? 'Guardando…' : 'Guardar'} width="grow" disabled={saving} onClick={() => void save()} />}
     >
       <div className="menu-list">
         {HOME_EQUIPMENT.map((item) => (
@@ -55,9 +56,6 @@ export function HomeEquipmentSheet({ initial, onSaved, onClose }: HomeEquipmentS
         ))}
       </div>
       {error && <p className="account-error">{error}</p>}
-      <div className="sheet-actions">
-        <ActionButton icon="check" label={saving ? 'Guardando…' : 'Guardar'} disabled={saving} onClick={() => void save()} />
-      </div>
     </Sheet>
   );
 }

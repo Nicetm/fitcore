@@ -17,7 +17,12 @@ export function DayCheckSheet({ onCancel, onStart }: DayCheckSheetProps) {
   const [stopAsking, setStopAsking] = useState(false);
 
   return (
-    <Sheet title="¿Cómo llegas hoy?" subtitle="Solo ajusta la sesión de hoy." onClose={onCancel}>
+    <Sheet
+      title="¿Cómo llegas hoy?"
+      subtitle="Solo ajusta la sesión de hoy."
+      onClose={onCancel}
+      action={<ActionButton icon="play" label="Empezar" width="grow" onClick={() => onStart({ energy, pains }, stopAsking)} />}
+    >
       <p className="section-title sheet-label">¿Cómo está tu energía?</p>
       <div className="pills">
         {ENERGY_OPTIONS.map(({ value, label }) => (
@@ -40,10 +45,6 @@ export function DayCheckSheet({ onCancel, onStart }: DayCheckSheetProps) {
         <span className="item-text row-main">No volver a preguntar</span>
         <span className="switch" aria-hidden="true" />
       </button>
-
-      <div className="sheet-actions">
-        <ActionButton icon="play" label="Empezar entrenamiento" onClick={() => onStart({ energy, pains }, stopAsking)} />
-      </div>
     </Sheet>
   );
 }

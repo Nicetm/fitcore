@@ -2,7 +2,6 @@ import { findLastPerformance } from '@fitcore/training/domain/history';
 import { compareTrend, lastPerformed } from '@fitcore/training/domain/progression';
 import { activeDuration, countSets, sessionVolumeKg } from '@fitcore/training/domain/session';
 import type { Session, SessionExercise, WeightUnit } from '@fitcore/training/domain/types';
-import { ActionButton } from '@fitcore/training/ui/ActionButton';
 import { useSessionKcal } from '@fitcore/training/ui/calories';
 import { formatClock, formatLongDate, formatNumber, formatPrescription, formatShortDate, formatVolume } from '@fitcore/training/ui/format';
 import { FEEDBACK_LABELS } from '@fitcore/training/ui/labels';
@@ -46,10 +45,6 @@ export function SessionReviewSheet({ session, history, checks, unit, onClose }: 
           <ExerciseChange key={item.slotId} item={item} previous={findLastPerformance(earlier, item.exercise.id)} unit={unit} />
         ))}
       </ul>
-
-      <div className="sheet-actions">
-        <ActionButton icon="check" label="Cerrar" variant="ghost" onClick={onClose} />
-      </div>
     </Sheet>
   );
 }

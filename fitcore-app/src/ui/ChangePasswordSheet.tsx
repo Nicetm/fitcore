@@ -1,5 +1,5 @@
 import { passwordProblem } from '@fitcore/shared/password';
-import { useState, type FormEvent } from 'react';
+import { useId, useState, type FormEvent } from 'react';
 import { AccountError, changePassword } from '../account/account';
 import { ActionButton } from '@fitcore/training/ui/ActionButton';
 import { Sheet } from '@fitcore/training/ui/Sheet';
@@ -10,6 +10,7 @@ export function ChangePasswordSheet({ onDone, onClose }: { onDone: () => void; o
   const [confirmation, setConfirmation] = useState('');
   const [error, setError] = useState<string>();
   const [saving, setSaving] = useState(false);
+  const formId = useId();
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
@@ -34,8 +35,12 @@ export function ChangePasswordSheet({ onDone, onClose }: { onDone: () => void; o
   };
 
   return (
-    <Sheet title="Cambiar clave" onClose={onClose}>
-      <form className="sheet-form" onSubmit={(event) => void submit(event)}>
+    <Sheet
+      title="Cambiar clave"
+      onClose={onClose}
+      action={<ActionButton type="submit" form={formId} icon="check" label={saving ? 'Guardando…' : 'Guardar clave'} width="grow" disabled={saving} />}
+    >
+      <form id={formId} className="sheet-form" onSubmit={(event) => void submit(event)}>
         <label className="account-field">
           <span className="eyebrow">Nueva clave</span>
           <input className="text-field" type="password" autoComplete="new-password" value={password} onChange={(event) => setPassword(event.target.value)} required />
@@ -45,9 +50,6 @@ export function ChangePasswordSheet({ onDone, onClose }: { onDone: () => void; o
           <input className="text-field" type="password" autoComplete="new-password" value={confirmation} onChange={(event) => setConfirmation(event.target.value)} required />
         </label>
         {error && <p className="account-error">{error}</p>}
-        <div className="sheet-actions">
-          <ActionButton type="submit" icon="check" label={saving ? 'Guardando…' : 'Guardar clave'} disabled={saving} />
-        </div>
       </form>
     </Sheet>
   );

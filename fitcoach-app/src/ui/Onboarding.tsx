@@ -472,11 +472,7 @@ export function Onboarding({ initial, section, onDone, onCancel }: OnboardingPro
 
 
       {explaining && (
-        <Sheet title={DAY_FOCUS_LABELS[explaining]} subtitle={DAY_FOCUS_DETAILS[explaining]} onClose={() => setExplaining(undefined)}>
-          <div className="sheet-actions">
-            <ActionButton icon="check" label="Entendido" onClick={() => setExplaining(undefined)} />
-          </div>
-        </Sheet>
+        <Sheet title={DAY_FOCUS_LABELS[explaining]} subtitle={DAY_FOCUS_DETAILS[explaining]} onClose={() => setExplaining(undefined)} />
       )}
 
       <div className="hero-actions onboarding-actions">

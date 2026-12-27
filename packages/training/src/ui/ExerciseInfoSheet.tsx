@@ -37,7 +37,12 @@ export function ExerciseInfoSheet({ planned, unit, onClose, onPain }: ExerciseIn
   if (exercise.stresses.length > 0) rows.push(['Exige a', exercise.stresses.map((zone) => ZONE_LABELS[zone]).join(', ')]);
 
   return (
-    <Sheet title={exercise.name} subtitle={exercise.muscle} onClose={onClose}>
+    <Sheet
+      title={exercise.name}
+      subtitle={exercise.muscle}
+      onClose={onClose}
+      action={<ActionButton icon="heart" label="Indicar molestia" width="grow" onClick={() => setReportingPain(true)} />}
+    >
       {mediaUrl && <img className="exercise-demo" src={mediaUrl} alt={`Cómo se hace ${exercise.name}`} />}
       <dl className="info-list">
         {rows.map(([label, value]) => (
@@ -52,9 +57,6 @@ export function ExerciseInfoSheet({ planned, unit, onClose, onPain }: ExerciseIn
           Reemplaza hoy a {replacedForPain.name}, que exige {ZONE_LABELS[replacedForPain.zone].toLowerCase()}.{coachSeesChange}
         </p>
       )}
-      <div className="sheet-actions">
-        <ActionButton icon="heart" label="Indicar una molestia" onClick={() => setReportingPain(true)} />
-      </div>
     </Sheet>
   );
 }

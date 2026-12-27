@@ -15,7 +15,14 @@ export function ContactTrainerSheet({ trainer, onClose }: ContactTrainerSheetPro
   const empty = message.trim() === '';
 
   return (
-    <Sheet title={`Escribir a ${trainer.name}`} subtitle="El mensaje se abre en WhatsApp para que lo envíes." onClose={onClose}>
+    <Sheet
+      title={`Escribir a ${trainer.name}`}
+      subtitle="El mensaje se abre en WhatsApp para que lo envíes."
+      onClose={onClose}
+      action={
+        <ActionButton icon="message" label="Enviar" width="grow" href={empty ? undefined : whatsappUrl(trainer.phone, message.trim())} disabled={empty} onClick={onClose} />
+      }
+    >
       <textarea
         className="text-field"
         value={message}
@@ -24,9 +31,6 @@ export function ContactTrainerSheet({ trainer, onClose }: ContactTrainerSheetPro
         aria-label="Mensaje"
         autoFocus
       />
-      <div className="sheet-actions">
-        <ActionButton icon="message" label="Enviar por WhatsApp" href={empty ? undefined : whatsappUrl(trainer.phone, message.trim())} disabled={empty} onClick={onClose} />
-      </div>
     </Sheet>
   );
 }

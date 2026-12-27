@@ -1,4 +1,3 @@
-import { ActionButton } from '@fitcore/training/ui/ActionButton';
 import { Sheet } from '@fitcore/training/ui/Sheet';
 import { VOICE_COMMAND_HELP, type VoiceName } from '../domain/voice';
 
@@ -16,9 +15,6 @@ export function VoiceCommandsSheet({ name, onClose }: { name: VoiceName; onClose
           </li>
         ))}
       </ul>
-      <div className="sheet-actions">
-        <ActionButton icon="check" label="Cerrar" variant="ghost" onClick={onClose} />
-      </div>
     </Sheet>
   );
 }

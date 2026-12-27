@@ -20,11 +20,8 @@ export function WaterCheckSheet({ waterMl, goalMl, pending, onDrank, onClose }: 
       title={WATER_QUESTION}
       subtitle={pending > 1 ? `${progress} Tienes ${pending} avisos sin responder.` : progress}
       onClose={onClose}
-    >
-      <div className="sheet-actions">
-        <ActionButton width="grow" icon="check" label={`Sí, +${GLASS_ML} ml`} onClick={onDrank} />
-        <ActionButton width="grow" variant="ghost" icon="clock" label="Todavía no" onClick={onClose} />
-      </div>
-    </Sheet>
+      closeLabel="Todavía no"
+      action={<ActionButton width="grow" icon="check" label={`Sí, +${GLASS_ML} ml`} onClick={onDrank} />}
+    />
   );
 }

@@ -39,14 +39,15 @@ export function RenewalNoticeSheet({ lastDay, onRenew, onClose }: { lastDay: str
   const when = daysLeft === 0 ? 'Hoy es el último día' : daysLeft === 1 ? 'Mañana es el último día' : `Quedan ${daysLeft} días`;
 
   return (
-    <Sheet title="Tu plan está por vencer" onClose={onClose}>
+    <Sheet
+      title="Tu plan está por vencer"
+      onClose={onClose}
+      closeLabel="Más tarde"
+      action={<ActionButton icon="refresh" label="Renovar" width="grow" onClick={onRenew} />}
+    >
       <p className="muted small">
         {when} de tu plan (vigente hasta el {formatLongDate(lastDay)}). Renuévalo para no perder el acceso a la app.
       </p>
-      <div className="sheet-actions">
-        <ActionButton icon="clock" label="Más tarde" variant="ghost" width="grow" onClick={onClose} />
-        <ActionButton icon="refresh" label="Renovar" width="grow" onClick={onRenew} />
-      </div>
     </Sheet>
   );
 }

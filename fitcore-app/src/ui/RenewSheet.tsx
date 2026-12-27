@@ -101,11 +101,12 @@ export function RenewSheet({ clientId, lastDay, onPaid, onClose }: RenewSheetPro
 
   if (step.kind === 'waiting-payment') {
     return (
-      <Sheet title="Completa el pago" subtitle="Se abrió la página de pago de Flow. Cuando termines, vuelve a la app." onClose={onClose}>
-        <div className="sheet-actions">
-          <ActionButton icon="refresh" label="Ya pagué, revisar" onClick={onPaid} />
-        </div>
-      </Sheet>
+      <Sheet
+        title="Completa el pago"
+        subtitle="Se abrió la página de pago de Flow. Cuando termines, vuelve a la app."
+        onClose={onClose}
+        action={<ActionButton icon="refresh" label="Ya pagué" width="grow" onClick={onPaid} />}
+      />
     );
   }
 
@@ -118,9 +119,6 @@ export function RenewSheet({ clientId, lastDay, onPaid, onClose }: RenewSheetPro
             : 'Paga en la recepción del gimnasio y ahí registran tu renovación.'}
           {companion && ' Tus horarios quedan reservados por 48 horas para que alcances a pagar.'}
         </p>
-        <div className="sheet-actions">
-          <ActionButton icon="check" label="Entendido" onClick={onClose} />
-        </div>
       </Sheet>
     );
   }
@@ -130,9 +128,23 @@ export function RenewSheet({ clientId, lastDay, onPaid, onClose }: RenewSheetPro
   const companionReady = !withCompanion || companion !== undefined;
   const total = (plan?.precio ?? 0) + (companion && options?.companion ? options.companion.price : 0);
   const trainer = options?.companion?.trainers.find((candidate) => candidate.id === trainerId);
+  const action =
+    plan && companionReady && method ? (
+      method === 'en_linea' ? (
+        <ActionButton icon="arrow-right" label={sending ? 'Abriendo…' : `Pagar ${money.format(total)}`} width="grow" disabled={sending} onClick={() => void payOnline(plan)} />
+      ) : (
+        <ActionButton
+          icon="check"
+          label={sending ? 'Enviando…' : method === 'transferencia' ? 'Ya transferí' : 'Avisar'}
+          width="grow"
+          disabled={sending}
+          onClick={() => void notify(plan, method)}
+        />
+      )
+    ) : undefined;
 
   return (
-    <Sheet title="Renovar plan" subtitle={subtitle} onClose={onClose}>
+    <Sheet title="Renovar plan" subtitle={subtitle} onClose={onClose} action={action}>
       {options?.request && (
         <p className="banner sheet-banner">
           Ya avisaste que renovarás el plan {options.request.planName}
@@ -227,25 +239,6 @@ export function RenewSheet({ clientId, lastDay, onPaid, onClose }: RenewSheetPro
       )}
 
       {error && <p className="account-error">{error}</p>}
-
-      {plan && companionReady && method && (
-        <div className="sheet-actions">
-          {method === 'en_linea' && (
-            <ActionButton
-              icon="arrow-right"
-              label={sending ? 'Abriendo…' : `Ir a pagar ${money.format(total)}`}
-              disabled={sending}
-              onClick={() => void payOnline(plan)}
-            />
-          )}
-          {method === 'transferencia' && (
-            <ActionButton icon="check" label={sending ? 'Enviando…' : 'Avisar que transferí'} disabled={sending} onClick={() => void notify(plan, 'transferencia')} />
-          )}
-          {method === 'en_gimnasio' && (
-            <ActionButton icon="check" label={sending ? 'Enviando…' : 'Avisar al gimnasio'} disabled={sending} onClick={() => void notify(plan, 'en_gimnasio')} />
-          )}
-        </div>
-      )}
     </Sheet>
   );
 }

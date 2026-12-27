@@ -100,6 +100,7 @@ const PATHS = {
   /** Agua: gota. */
   drop: <path d="M12 3.5c3 4 6.5 7.6 6.5 11a6.5 6.5 0 0 1-13 0c0-3.4 3.5-7 6.5-11z" />,
   plus: <path d="M12 4.5v15M4.5 12h15" />,
+  close: <path d="M6 6l12 12M18 6L6 18" />,
 } satisfies Record<string, ReactNode>;
 
 export type IconName = keyof typeof PATHS;

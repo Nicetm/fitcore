@@ -45,12 +45,9 @@ export function ExerciseMenu(props: ExerciseMenuProps) {
         title="¿Reiniciar la sesión?"
         subtitle={`Se borran las ${sessionDoneSets} series que llevas y el tiempo vuelve a cero.`}
         onClose={onClose}
-      >
-        <div className="sheet-actions">
-          <ActionButton icon="refresh" label="Reiniciar sesión" onClick={onRestartSession} />
-          <ActionButton variant="ghost" icon="back" label="Cancelar" onClick={onClose} />
-        </div>
-      </Sheet>
+        closeLabel="Cancelar"
+        action={<ActionButton icon="refresh" label="Reiniciar sesión" width="grow" onClick={onRestartSession} />}
+      />
     );
   }
 

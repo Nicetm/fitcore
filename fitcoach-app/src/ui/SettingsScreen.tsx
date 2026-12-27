@@ -192,6 +192,8 @@ export function SettingsScreen(props: SettingsScreenProps) {
               : 'Se borran tu perfil, tus entrenamientos y tu registro de agua de este teléfono. No se puede deshacer.'
           }
           onClose={() => setConfirmingDelete(false)}
+          closeLabel="Cancelar"
+          action={<ActionButton icon="check" label={working ? 'Eliminando…' : 'Eliminar todo'} width="grow" disabled={working} onClick={() => void remove()} />}
         >
           {asksPassword && (
             <label className="field">
@@ -206,9 +208,6 @@ export function SettingsScreen(props: SettingsScreenProps) {
             </label>
           )}
           {error && <p className="banner">{error}</p>}
-          <div className="sheet-actions">
-            <ActionButton icon="check" label={working ? 'Eliminando…' : 'Eliminar todo'} disabled={working} onClick={() => void remove()} />
-          </div>
         </Sheet>
       )}
     </div>

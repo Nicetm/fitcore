@@ -2,7 +2,7 @@ import { normalizeEmail } from '@fitcore/shared/email';
 import { todayInChile } from '@fitcore/shared/membership';
 import { formatPhoneInput, INVALID_PHONE_MESSAGE, normalizePhone, PHONE_INPUT_MAX_LENGTH } from '@fitcore/shared/phone';
 import { formatRut, formatRutInput, normalizeRut } from '@fitcore/shared/rut';
-import { useState, type FormEvent } from 'react';
+import { useId, useState, type FormEvent } from 'react';
 import { AccountError } from '../account/account';
 import { saveMyData, type MyData } from '../account/myData';
 import { ActionButton } from '@fitcore/training/ui/ActionButton';
@@ -24,6 +24,7 @@ export function MyDataSheet({ clientId, data, onSaved, onClose }: MyDataSheetPro
   const [phone, setPhone] = useState(formatPhoneInput(data.phone ?? ''));
   const [error, setError] = useState<string>();
   const [saving, setSaving] = useState(false);
+  const formId = useId();
   const today = todayInChile();
 
   const submit = async (event: FormEvent) => {
@@ -67,8 +68,12 @@ export function MyDataSheet({ clientId, data, onSaved, onClose }: MyDataSheetPro
   const rutChanged = normalizeRut(rut) !== null && normalizeRut(rut) !== data.rut;
 
   return (
-    <Sheet title="Editar mis datos" onClose={onClose}>
-      <form className="sheet-form" onSubmit={(event) => void submit(event)}>
+    <Sheet
+      title="Editar mis datos"
+      onClose={onClose}
+      action={<ActionButton type="submit" form={formId} icon="check" label={saving ? 'Guardando…' : 'Guardar'} width="grow" disabled={saving} />}
+    >
+      <form id={formId} className="sheet-form" onSubmit={(event) => void submit(event)}>
         <label className="account-field">
           <span className="eyebrow">Nombre completo</span>
           <input className="text-field" autoComplete="name" autoCapitalize="words" maxLength={80} value={name} onChange={(event) => setName(event.target.value)} required />
@@ -96,9 +101,6 @@ export function MyDataSheet({ clientId, data, onSaved, onClose }: MyDataSheetPro
           />
         </label>
         {error && <p className="account-error">{error}</p>}
-        <div className="sheet-actions">
-          <ActionButton type="submit" icon="check" label={saving ? 'Guardando…' : 'Guardar'} disabled={saving} />
-        </div>
       </form>
     </Sheet>
   );

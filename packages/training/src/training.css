@@ -1316,12 +1316,32 @@ span.stepper-input {
   background: var(--surface);
 }
 
+/* Barra superior fija: cubre el relleno superior de la hoja (de ahí los valores negativos), como `.sheet-actions` abajo. */
+.sheet-top {
+  position: sticky;
+  top: calc(-1 * var(--space-3));
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: calc(var(--control-md) + var(--space-3));
+  margin: calc(-1 * var(--space-3)) 0 0;
+  padding-top: var(--space-3);
+  background: var(--surface);
+}
+
 .grabber {
   width: 40px;
   height: 4px;
-  margin: 0 auto var(--space-4);
   border-radius: var(--radius-full);
   background: var(--surface-3);
+}
+
+.sheet-close {
+  position: absolute;
+  right: calc(-1 * var(--space-3));
+  bottom: 0;
+  color: var(--muted);
 }
 
 .sheet-title {

@@ -16,11 +16,14 @@ export function PainSheet({ exercise, subtitle, onClose, onPain }: PainSheetProp
   const [pains, setPains] = useState<PainReport[]>([]);
 
   return (
-    <Sheet eyebrow={exercise.name} title="¿Qué te molesta?" subtitle={subtitle} onClose={onClose}>
+    <Sheet
+      eyebrow={exercise.name}
+      title="¿Qué te molesta?"
+      subtitle={subtitle}
+      onClose={onClose}
+      action={<ActionButton icon="check" label="Ajustar rutina" width="grow" disabled={pains.length === 0} onClick={() => onPain(pains)} />}
+    >
       <PainPicker pains={pains} suggested={exercise.stresses} onChange={setPains} />
-      <div className="sheet-actions">
-        <ActionButton icon="check" label="Ajustar ejercicios" disabled={pains.length === 0} onClick={() => onPain(pains)} />
-      </div>
     </Sheet>
   );
 }

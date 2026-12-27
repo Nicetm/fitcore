@@ -1,4 +1,3 @@
-import { ActionButton } from '@fitcore/training/ui/ActionButton';
 import { Sheet } from '@fitcore/training/ui/Sheet';
 import type { LegalSection } from '../domain/legal';
 
@@ -17,9 +16,6 @@ export function LegalSheet({ title, sections, onClose }: { title: string; sectio
             ))}
           </section>
         ))}
-      </div>
-      <div className="sheet-actions">
-        <ActionButton icon="check" label="Cerrar" variant="ghost" onClick={onClose} />
       </div>
     </Sheet>
   );

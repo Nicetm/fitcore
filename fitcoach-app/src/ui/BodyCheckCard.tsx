@@ -150,7 +150,12 @@ export function BodyCheckSheet({ weightKg, sex, onSave, onClose }: BodyCheckShee
   };
 
   return (
-    <Sheet title="Registrar control" subtitle="El peso actualiza tu meta de agua y tus calorías. Las medidas son opcionales." onClose={onClose}>
+    <Sheet
+      title="Registrar control"
+      subtitle="El peso actualiza tu meta de agua y tus calorías. Las medidas son opcionales."
+      onClose={onClose}
+      action={<ActionButton icon="check" label="Guardar control" width="grow" onClick={save} />}
+    >
       <div className="sheet-form-fields">
         <NumberField label="Peso (kg)" value={weight} example={WEIGHT_EXAMPLES_KG[sex]} min={MIN_WEIGHT_KG} max={MAX_WEIGHT_KG} step={WEIGHT_STEP_KG} onChange={setWeight} />
         <div className="grid-2">
@@ -169,9 +174,6 @@ export function BodyCheckSheet({ weightKg, sex, onSave, onClose }: BodyCheckShee
         </div>
       </div>
       {error && <p className="banner">{error}</p>}
-      <div className="sheet-actions">
-        <ActionButton icon="check" label="Guardar control" onClick={save} />
-      </div>
     </Sheet>
   );
 }

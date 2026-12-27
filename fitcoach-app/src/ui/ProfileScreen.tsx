@@ -154,24 +154,20 @@ export function ProfileScreen({ profile, today, avatar, accountPhoto, onAvatarCh
           title={confirmingSignOut.unsaved ? 'Hay datos sin respaldar' : '¿Cerrar sesión?'}
           subtitle={confirmingSignOut.unsaved?.message ?? 'Tus datos quedan respaldados en tu cuenta y se borran de este teléfono.'}
           onClose={() => setConfirmingSignOut(undefined)}
-        >
-          <div className="sheet-actions">
-            {confirmingSignOut.unsaved ? (
-              <>
-                {confirmingSignOut.unsaved.canRetry ? (
-                  <ActionButton icon="refresh" label={signingOut ? 'Respaldando…' : 'Reintentar'} disabled={signingOut} onClick={() => void signOut(false)} />
-                ) : (
-                  <ActionButton icon="back" label="Cancelar" onClick={() => setConfirmingSignOut(undefined)} />
-                )}
-                <ActionButton variant="ghost" icon="logout" label="Cerrar sesión igual" disabled={signingOut} onClick={() => void signOut(true)} />
-              </>
+          closeLabel="Cancelar"
+          action={
+            confirmingSignOut.unsaved ? (
+              confirmingSignOut.unsaved.canRetry && (
+                <ActionButton icon="refresh" label={signingOut ? 'Respaldando…' : 'Reintentar'} width="grow" disabled={signingOut} onClick={() => void signOut(false)} />
+              )
             ) : (
-              <>
-                <ActionButton icon="logout" label={signingOut ? 'Respaldando…' : 'Cerrar sesión'} disabled={signingOut} onClick={() => void signOut(false)} />
-                <ActionButton variant="ghost" icon="back" label="Cancelar" disabled={signingOut} onClick={() => setConfirmingSignOut(undefined)} />
-              </>
-            )}
-          </div>
+              <ActionButton icon="logout" label={signingOut ? 'Respaldando…' : 'Cerrar sesión'} width="grow" disabled={signingOut} onClick={() => void signOut(false)} />
+            )
+          }
+        >
+          {confirmingSignOut.unsaved && (
+            <ActionButton variant="ghost" icon="logout" label="Cerrar sesión igual" disabled={signingOut} onClick={() => void signOut(true)} />
+          )}
         </Sheet>
       )}
     </div>

@@ -422,20 +422,19 @@ function TodayPlan(props: HomeScreenProps & { plan: Plan }) {
           title="¿Terminar la sesión?"
           subtitle={`Llevas ${progress.done} de ${progress.total} series. Lo que no hiciste queda sin hacer.`}
           onClose={() => setConfirmingFinish(false)}
-        >
-          <div className="sheet-actions">
-            <ActionButton icon="play" label="Seguir entrenando" onClick={onContinue} />
+          closeLabel="Cancelar"
+          action={
             <ActionButton
-              variant="ghost"
               icon="stop"
               label="Terminar igual"
+              width="grow"
               onClick={() => {
                 setConfirmingFinish(false);
                 onFinish();
               }}
             />
-          </div>
-        </Sheet>
+          }
+        />
       )}
     </>
   );
