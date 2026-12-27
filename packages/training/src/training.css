@@ -1339,10 +1339,19 @@ span.stepper-input {
   margin: var(--space-5) 0 var(--space-2);
 }
 
+/*
+ * Las acciones de la hoja quedan fijas abajo aunque el contenido se desplace: cubren el relleno inferior de la hoja
+ * (de ahí los valores negativos) con su mismo fondo, para que el contenido pase por debajo.
+ */
 .sheet-actions {
+  position: sticky;
+  bottom: calc(-1 * (env(safe-area-inset-bottom) + var(--space-5)));
+  z-index: 1;
   display: flex;
   gap: var(--space-3);
-  margin-top: var(--space-5);
+  margin: var(--space-2) 0 calc(-1 * (env(safe-area-inset-bottom) + var(--space-5)));
+  padding: var(--space-3) 0 calc(env(safe-area-inset-bottom) + var(--space-5));
+  background: var(--surface);
 }
 
 .sheet .toggle-row {
