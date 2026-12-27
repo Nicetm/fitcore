@@ -4,6 +4,7 @@ import { formatLongDate, parseDecimal } from '@fitcore/training/ui/format';
 import { Sheet } from '@fitcore/training/ui/Sheet';
 import { TrendMark } from '@fitcore/training/ui/TrendMark';
 import { useState } from 'react';
+import { HeaderMenu, type MenuOption } from './HeaderMenu';
 import { NumberField } from './NumberField';
 import {
   BODY_MEASURE_EXAMPLES,
@@ -105,6 +106,10 @@ export function BodyCheckCard({ checks, now, weightKg, sex, onSave }: BodyCheckC
   const due = nextCheckAt(checks, now);
   const isDue = due <= now;
   const nextText = isDue ? 'Te toca registrar tu control hoy.' : `Próximo control: ${formatLongDate(due).toLowerCase()}`;
+  const menuOptions: MenuOption[] = [
+    { label: 'Registrar control', onSelect: () => setEditing(true) },
+    ...(sorted.length > 1 ? [{ label: 'Ver todos tus controles', onSelect: () => setShowingAll(true) }] : []),
+  ];
 
   return (
     <div className="card health-water">
@@ -113,6 +118,7 @@ export function BodyCheckCard({ checks, now, weightKg, sex, onSave }: BodyCheckC
           <Icon name="calendar" />
           Tu peso y medidas
         </span>
+        <HeaderMenu title="Tu peso y medidas" options={menuOptions} />
       </div>
       {last ? (
         <div className="row-stack">
@@ -125,12 +131,6 @@ export function BodyCheckCard({ checks, now, weightKg, sex, onSave }: BodyCheckC
         </div>
       ) : (
         <p className="muted small">Anota tu peso y tus medidas cada 4 semanas para ver cómo cambias. {nextText}</p>
-      )}
-      <ActionButton variant={isDue ? 'primary' : 'ghost'} icon="plus" label="Registrar control" onClick={() => setEditing(true)} />
-      {sorted.length > 1 && (
-        <button type="button" className="link-button" onClick={() => setShowingAll(true)}>
-          Ver todos tus controles
-        </button>
       )}
       {editing && (
         <BodyCheckSheet
