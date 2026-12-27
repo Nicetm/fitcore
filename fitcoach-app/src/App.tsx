@@ -12,6 +12,7 @@ import { sortChecks, weightOn, type BodyCheck } from './domain/bodyChecks';
 import { GLASS_ML, waterGoalMl } from './domain/health';
 import { sessionKcal } from './domain/calories';
 import { buildDayInfo } from './domain/voiceDay';
+import { exportData } from './dataExport';
 import { buildSetup } from './domain/plan';
 import { DEFAULT_REMINDERS, plannedReminders, type ReminderSettings } from './domain/reminders';
 import type { Session } from '@fitcore/training/domain/types';
@@ -484,6 +485,25 @@ export function App() {
             voiceAutoStart={voiceAutoStart}
             onVoiceAutoStartChange={changeVoiceAutoStart}
             account={account}
+            onExport={() =>
+              exportData(
+                {
+                  email: account.user?.email ?? null,
+                  profile,
+                  water,
+                  checks,
+                  reminders: reminderSettings,
+                  legal,
+                  avatar,
+                  voiceName,
+                  coachVoice,
+                  preferences: training.preferences,
+                  unit: training.unit,
+                  sessions: [...training.history, ...(training.session ? [training.session] : [])],
+                },
+                today,
+              )
+            }
             onDelete={account.user ? deleteAccount : clearPhone}
             onBack={() => setInSettings(false)}
           />

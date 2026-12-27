@@ -35,6 +35,8 @@ interface SettingsScreenProps {
   voiceAutoStart: boolean;
   onVoiceAutoStartChange: (on: boolean) => void;
   account: CloudAccount;
+  /** Entrega en un archivo todo lo que la app guarda de la persona. */
+  onExport: () => Promise<void>;
   /**
    * Con cuenta: la elimina con todo lo respaldado, tras volver a entrar (con Google o con la clave `password`).
    * Sin cuenta (navegador): borra los datos del teléfono.
@@ -53,7 +55,7 @@ const BACKUP_TEXT: Record<BackupStatus, string> = {
 export function SettingsScreen(props: SettingsScreenProps) {
   const { profile, preferences, unit, onPreferencesChange, onUnitChange, reminders, onRemindersChange, voiceName, onVoiceNameChange, coachVoice, onCoachVoiceChange } =
     props;
-  const { voiceAutoStart, onVoiceAutoStartChange, account, onDelete, onBack } = props;
+  const { voiceAutoStart, onVoiceAutoStartChange, account, onExport, onDelete, onBack } = props;
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [working, setWorking] = useState(false);
   const [error, setError] = useState<string>();
@@ -62,6 +64,15 @@ export function SettingsScreen(props: SettingsScreenProps) {
   const [showingCommands, setShowingCommands] = useState(false);
   useBack(onBack);
 
+  const [exportError, setExportError] = useState<string>();
+  const exportAll = async () => {
+    setExportError(undefined);
+    try {
+      await onExport();
+    } catch {
+      setExportError('No se pudo crear el archivo con tus datos. Intenta de nuevo.');
+    }
+  };
   const deleteLabel = account.user ? 'Eliminar mi cuenta' : 'Borrar mis datos';
   const asksPassword = account.user !== null && !account.user.google;
   const remove = async () => {
@@ -87,10 +98,12 @@ export function SettingsScreen(props: SettingsScreenProps) {
           options={[
             { label: 'Términos y condiciones', onSelect: () => setReading('terms') },
             { label: 'Política de privacidad', onSelect: () => setReading('privacy') },
+            { label: 'Exportar mis datos', onSelect: () => void exportAll() },
             { label: deleteLabel, onSelect: () => setConfirmingDelete(true) },
           ]}
         />
       </header>
+      {exportError && <p className="banner">{exportError}</p>}
 
       {account.user && (
         <Field title="Cuenta">

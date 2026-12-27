@@ -186,8 +186,7 @@ Cada uno se activa y desactiva en Perfil.
 - **Hecho**: todo se guarda en el teléfono y se respalda en la cuenta (sección 1). Al cerrar sesión se sube lo que
   falte y se borra el teléfono; si algo no se pudo respaldar, la app avisa antes. «Eliminar mi cuenta» en Ajustes borra
   el teléfono y el respaldo. La copia automática de Android está desactivada: los datos de salud solo se respaldan en la
-  cuenta.
-- **Pendiente**: «Exportar mis datos» en un archivo.
+  cuenta. «Exportar mis datos» (menú de Ajustes) arma un archivo JSON con todo y lo comparte con la app que elijas.
 - **Pendiente** (decidido): pasos del sensor del teléfono, sin reloj. Suman a las calorías gastadas del día y sirven
   para el recordatorio de moverse. Pide el permiso de actividad física al activarlo.
 
@@ -201,7 +200,7 @@ Cada uno se activa y desactiva en Perfil.
 | 4. **Recordatorios** | Hechos entrenamiento, agua y control; faltan moverse y semana sin cumplir |
 | 5. **Mediciones y progreso** | Hecho (sección 5), sin gráficos |
 | 6. **El coach de la app**: «No llegué» repetido, molestia repetida, semana de descarga y voz | Hecho salvo la semana de descarga |
-| 7. **Respaldo y borrado de datos** | Hecho con la cuenta; falta exportar a un archivo |
+| 7. **Respaldo y borrado de datos** | Hecho |
 
 ## 11. Preguntas abiertas
 
