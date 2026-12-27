@@ -477,9 +477,15 @@ body {
 }
 .meal-head {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
+}
+/* Las kcal de la comida, agregar y el menú de tres puntos. */
+.meal-head-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
 }
 .meal-balance {
   display: flex;
@@ -504,10 +510,6 @@ body {
   box-shadow: 0 8px 24px rgb(0 0 0 / 0.4);
 }
 /* Con alimentos anotados, «Agregar» y «Guardar» (la comida) van uno al lado del otro. */
-.meal-actions {
-  display: flex;
-  gap: var(--space-3);
-}
 .food-search {
   width: 100%;
 }

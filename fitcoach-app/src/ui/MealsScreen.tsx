@@ -1,5 +1,4 @@
 import { Icon } from '@fitcore/brand/Icons';
-import { ActionButton } from '@fitcore/training/ui/ActionButton';
 import { capitalize, formatLongDate } from '@fitcore/training/ui/format';
 import { useState } from 'react';
 import { FOOD_CATALOG } from '../domain/foodCatalog';
@@ -15,6 +14,7 @@ import {
 } from '../domain/meals';
 import type { Meals } from '../useMeals';
 import { AddFoodSheet, AmountSheet, SaveMealSheet } from './FoodSheets';
+import { HeaderMenu } from './HeaderMenu';
 import { MealEntryList } from './MealEntryList';
 
 /** Alimentos que se ofrecen sin escribir al agregar. */
@@ -62,18 +62,21 @@ export function MealsScreen({ meals, today }: MealsScreenProps) {
           <section key={meal} className="exercise-section">
             <div className="meal-head">
               <h2 className="section-title">{MEAL_LABELS[meal]}</h2>
-              {mealEntries.length > 0 && <span className="muted small">{Math.round(totalOf(mealEntries).kcal).toLocaleString('es-CL')} kcal</span>}
+              <span className="meal-head-actions">
+                {mealEntries.length > 0 && <span className="muted small">{Math.round(totalOf(mealEntries).kcal).toLocaleString('es-CL')} kcal</span>}
+                <button type="button" className="icon-button" aria-label={`Agregar a ${MEAL_LABELS[meal].toLowerCase()}`} onClick={() => setEditing({ kind: 'add', meal })}>
+                  <Icon name="plus" size="md" />
+                </button>
+                {mealEntries.length > 0 && (
+                  <HeaderMenu
+                    title={MEAL_LABELS[meal]}
+                    options={[{ label: 'Guardar comida', onSelect: () => setEditing({ kind: 'save', meal, entries: mealEntries }) }]}
+                  />
+                )}
+              </span>
             </div>
             {mealEntries.length > 0 && (
               <MealEntryList entries={mealEntries} onChange={(entry) => setEditing({ kind: 'entry', entry })} onMove={(id, target) => meals.move(day, id, target)} />
-            )}
-            {mealEntries.length > 0 ? (
-              <div className="meal-actions">
-                <ActionButton variant="ghost" icon="plus" label="Agregar" width="grow" onClick={() => setEditing({ kind: 'add', meal })} />
-                <ActionButton icon="star" label="Guardar" width="grow" onClick={() => setEditing({ kind: 'save', meal, entries: mealEntries })} />
-              </div>
-            ) : (
-              <ActionButton variant="ghost" icon="plus" label="Agregar alimento" onClick={() => setEditing({ kind: 'add', meal })} />
             )}
           </section>
         );
