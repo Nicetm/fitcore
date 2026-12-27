@@ -1,6 +1,8 @@
 import { EQUIPMENT_LABELS, HOME_EQUIPMENT, ZONE_LABELS, ZONES } from '@fitcore/shared/catalog';
 import { GOAL_LABELS, PLACE_LABELS, WEEKDAY_LABELS, WEEKDAY_SHORT, WEEKDAYS } from '@fitcore/shared/plan';
 import { ActionButton } from '@fitcore/training/ui/ActionButton';
+import { capitalize } from '@fitcore/training/ui/format';
+import { Sheet } from '@fitcore/training/ui/Sheet';
 import { useBack } from '@fitcore/training/ui/useBack';
 import { useState } from 'react';
 import { Heading } from './Heading';
@@ -9,7 +11,7 @@ import { todayInChile } from '@fitcore/shared/membership';
 import { HEIGHT_EXAMPLES_CM, WEIGHT_EXAMPLES_KG } from '../domain/bodyChecks';
 import { ageOn } from '../domain/health';
 import { MIN_AGE } from '../domain/legal';
-import { CARDIO_MACHINE_LABELS, CARDIO_ORDER_LABELS, DAY_FOCUS_LABELS, EXPERIENCE_LABELS, TRAINING_LABELS } from '../domain/labels';
+import { CARDIO_MACHINE_LABELS, CARDIO_ORDER_LABELS, DAY_FOCUS_DETAILS, DAY_FOCUS_LABELS, DAY_FOCUSES, EXPERIENCE_LABELS, TRAINING_LABELS } from '../domain/labels';
 import type {
   CardioMachine,
   CardioOrder,
@@ -56,7 +58,6 @@ const EXPERIENCE_DETAILS: Record<Experience, string> = {
 const EXPERIENCES = Object.keys(EXPERIENCE_LABELS) as Experience[];
 const CARDIO_MACHINES = Object.keys(CARDIO_MACHINE_LABELS) as CardioMachine[];
 const CARDIO_ORDERS = Object.keys(CARDIO_ORDER_LABELS) as CardioOrder[];
-const DAY_FOCUSES = Object.keys(DAY_FOCUS_LABELS) as DayFocus[];
 
 interface Draft {
   name: string;
@@ -112,6 +113,19 @@ function toggle<T>(values: T[], value: T): T[] {
   return values.includes(value) ? values.filter((current) => current !== value) : [...values, value];
 }
 
+/**
+ * Cuerpo completo ya incluye todo: elegirlo deja solo ese, y elegir otra opción lo quita. Superior, inferior y cardio
+ * se combinan. Siempre queda al menos una: quitar la última no hace nada.
+ */
+function nextFocuses(current: DayFocus[], focus: DayFocus): DayFocus[] {
+  if (focus === 'completo') return ['completo'];
+  const next = toggle(
+    current.filter((option) => option !== 'completo'),
+    focus,
+  );
+  return next.length === 0 ? current : next;
+}
+
 /** Se llena una parte a la vez: los datos personales o el plan (objetivo, lugares, días, equipo y zonas). */
 export type ProfileSection = 'datos' | 'plan';
 
@@ -141,7 +155,8 @@ export function Onboarding({ initial, section, onDone, onCancel }: OnboardingPro
   const oldEnough = age !== undefined && age >= MIN_AGE;
   const trainsAtHome = draft.practices.some((practice) => practice.place === 'casa');
   const liftsWeights = draft.training !== 'cardio';
-  const hasCardioDay = draft.practices.some((practice) => practice.days.some(({ focus }) => focus === 'cardio'));
+  const hasCardioDay = draft.practices.some((practice) => practice.days.some(({ focuses }) => focuses.includes('cardio')));
+  const [explaining, setExplaining] = useState<DayFocus>();
   // El equipo de casa es para las pesas; el cardio se pregunta solo si lo hace (junto a las pesas o en un día de cardio).
   const steps = sectionSteps.filter(
     (current) =>
@@ -180,11 +195,13 @@ export function Onboarding({ initial, section, onDone, onCancel }: OnboardingPro
     updateDays(place, (days) =>
       days.some((trainingDay) => trainingDay.day === day)
         ? days.filter((trainingDay) => trainingDay.day !== day)
-        : [...days, { day, focus: 'completo' as const }].sort((a, b) => a.day - b.day),
+        : [...days, { day, focuses: ['completo' as const] }].sort((a, b) => a.day - b.day),
     );
 
-  const setFocus = (place: Place, day: Weekday, focus: DayFocus) =>
-    updateDays(place, (days) => days.map((trainingDay) => (trainingDay.day === day ? { ...trainingDay, focus } : trainingDay)));
+  const toggleFocus = (place: Place, day: Weekday, focus: DayFocus) =>
+    updateDays(place, (days) =>
+      days.map((trainingDay) => (trainingDay.day === day ? { ...trainingDay, focuses: nextFocuses(trainingDay.focuses, focus) } : trainingDay)),
+    );
 
   const finish = () =>
     onDone({
@@ -385,21 +402,28 @@ export function Onboarding({ initial, section, onDone, onCancel }: OnboardingPro
               </div>
               {/* Quien hace solo cardio lo hace todos los días: no hay nada que elegir por día. */}
               {liftsWeights &&
-                practice.days.map(({ day, focus }) => (
+                practice.days.map(({ day, focuses }) => (
                   <div key={day} className="field">
-                    <span className="eyebrow">{WEEKDAY_LABELS[day]}</span>
-                    <div className="pills">
-                      {DAY_FOCUSES.map((option) => (
-                        <button
-                          key={option}
-                          type="button"
-                          className={focus === option ? 'pill is-on' : 'pill'}
-                          aria-pressed={focus === option}
-                          onClick={() => setFocus(practice.place, day, option)}
-                        >
-                          {DAY_FOCUS_LABELS[option]}
-                        </button>
-                      ))}
+                    <span className="eyebrow">{capitalize(WEEKDAY_LABELS[day])}</span>
+                    <div className="grid-2">
+                      {DAY_FOCUSES.map((option) => {
+                        const on = focuses.includes(option);
+                        return (
+                          <div key={option} className={on ? 'focus-option is-on' : 'focus-option'}>
+                            <button type="button" className="focus-toggle" aria-pressed={on} onClick={() => toggleFocus(practice.place, day, option)}>
+                              {DAY_FOCUS_LABELS[option]}
+                            </button>
+                            <button
+                              type="button"
+                              className="text-button focus-info"
+                              aria-label={`Ver qué trabajas en ${DAY_FOCUS_LABELS[option]}`}
+                              onClick={() => setExplaining(option)}
+                            >
+                              Ver
+                            </button>
+                          </div>
+                        );
+                      })}
                     </div>
                   </div>
                 ))}
@@ -446,6 +470,14 @@ export function Onboarding({ initial, section, onDone, onCancel }: OnboardingPro
         </>
       )}
 
+
+      {explaining && (
+        <Sheet title={DAY_FOCUS_LABELS[explaining]} subtitle={DAY_FOCUS_DETAILS[explaining]} onClose={() => setExplaining(undefined)}>
+          <div className="sheet-actions">
+            <ActionButton icon="check" label="Entendido" onClick={() => setExplaining(undefined)} />
+          </div>
+        </Sheet>
+      )}
 
       <div className="hero-actions onboarding-actions">
         <ActionButton

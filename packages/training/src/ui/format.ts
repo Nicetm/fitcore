@@ -56,8 +56,8 @@ export function formatClock(milliseconds: number): string {
   return hours > 0 ? `${hours}:${minutes.toString().padStart(2, '0')}:${seconds}` : `${minutes}:${seconds}`;
 }
 
-/** Las fechas se muestran como rótulo al inicio de línea: «Miércoles, 9 de diciembre». */
-function capitalize(text: string): string {
+/** Rótulo al inicio de línea: «Miércoles, 9 de diciembre», «Lunes». */
+export function capitalize(text: string): string {
   return text.charAt(0).toLocaleUpperCase('es-CL') + text.slice(1);
 }
 

@@ -3,7 +3,9 @@ import { formatLongDate } from '@fitcore/shared/membership';
 import { describeWeekdays, GOAL_LABELS, PLACE_LABELS, WEEKDAY_LABELS } from '@fitcore/shared/plan';
 import { ActionButton } from '@fitcore/training/ui/ActionButton';
 import { ageOn, restingKcal, waterGoalMl } from '../domain/health';
-import { CARDIO_MACHINE_LABELS, CARDIO_ORDER_LABELS, DAY_FOCUS_LABELS, EXPERIENCE_LABELS, TRAINING_LABELS } from '../domain/labels';
+import { CARDIO_MACHINE_LABELS, CARDIO_ORDER_LABELS, EXPERIENCE_LABELS, TRAINING_LABELS } from '../domain/labels';
+import { focusesName } from '../domain/plan';
+import { capitalize } from '@fitcore/training/ui/format';
 import type { Profile } from '../domain/types';
 import type { ProfileSection } from './Onboarding';
 import { useState } from 'react';
@@ -110,7 +112,7 @@ export function ProfileScreen({ profile, today, avatar, accountPhoto, onAvatarCh
                 <span className="muted small">
                   {profile.training === 'cardio'
                     ? describeWeekdays(practice.days.map(({ day }) => day))
-                    : practice.days.map(({ day, focus }) => `${WEEKDAY_LABELS[day]}: ${DAY_FOCUS_LABELS[focus].toLowerCase()}`).join(' · ')}
+                    : practice.days.map(({ day, focuses }) => `${capitalize(WEEKDAY_LABELS[day])}: ${focusesName(focuses).toLowerCase()}`).join(' · ')}
                 </span>
               </InfoRow>
             </li>

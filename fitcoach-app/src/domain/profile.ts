@@ -1,8 +1,12 @@
 import type { DayFocus, Practice, Profile, TrainingDay, Weekday } from './types';
 /** Campos que se agregaron al perfil después: pueden faltar en lo guardado por versiones anteriores. */
 type AddedFields = 'training' | 'experience' | 'cardioMachine' | 'cardioOrder';
-/** Antes de elegir qué trabajar cada día, los días eran solo los números de la semana. */
-type StoredPractice = Omit<Practice, 'days'> & { days: Practice['days'] | Weekday[] };
+/**
+ * Días como se guardaron: solo el número de la semana (antes de elegir qué trabajar), con un solo foco (antes de
+ * poder combinarlos) o como ahora.
+ */
+type StoredDay = Weekday | { day: Weekday; focus: DayFocus } | TrainingDay;
+type StoredPractice = Omit<Practice, 'days'> & { days: StoredDay[] };
 export type StoredProfile = Omit<Profile, AddedFields | 'practices'> & Partial<Pick<Profile, AddedFields>> & { practices: StoredPractice[] };
 
 /**
@@ -15,15 +19,13 @@ function previousSplit(dayCount: number): DayFocus[] {
   return ['superior', 'superior', 'inferior'];
 }
 
-function hasFocus(days: StoredPractice['days']): days is TrainingDay[] {
-  return days.every((day) => typeof day === 'object');
-}
-
 function migratePractice(stored: StoredPractice): Practice {
-  const { days } = stored;
-  if (hasFocus(days)) return { ...stored, days };
-  const split = previousSplit(days.length);
-  return { ...stored, days: days.map((day, index) => ({ day, focus: split[index % split.length] })) };
+  const split = previousSplit(stored.days.length);
+  const days = stored.days.map((day, index): TrainingDay => {
+    if (typeof day === 'number') return { day, focuses: [split[index % split.length]] };
+    return 'focuses' in day ? day : { day: day.day, focuses: [day.focus] };
+  });
+  return { ...stored, days };
 }
 
 /**

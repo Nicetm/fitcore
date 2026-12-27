@@ -98,6 +98,38 @@ body {
   margin-top: auto;
 }
 
+/* Qué se trabaja un día: la opción se marca tocándola y «Ver» explica qué incluye. */
+.focus-option {
+  display: flex;
+  align-items: center;
+  min-height: var(--control-sm);
+  border-radius: var(--radius-sm);
+  background: var(--surface-3);
+}
+
+.focus-option.is-on {
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+
+.focus-toggle {
+  flex: 1;
+  min-width: 0;
+  align-self: stretch;
+  padding: 0 var(--space-3);
+  text-align: left;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+}
+
+.focus-option.is-on .focus-toggle {
+  color: var(--accent);
+}
+
+.focus-info {
+  align-self: stretch;
+  padding: 0 var(--space-3);
+}
+
 .grid-2 {
   display: grid;
   grid-template-columns: 1fr 1fr;

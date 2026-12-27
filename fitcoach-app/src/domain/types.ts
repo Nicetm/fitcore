@@ -8,11 +8,12 @@ export type Place = PlanPlace;
 
 export type Sex = 'hombre' | 'mujer';
 
-/** Qué se trabaja un día: todo el cuerpo, la parte de arriba, la de abajo o solo cardio. */
+/** Qué se trabaja un día: todo el cuerpo, la parte de arriba, la de abajo o cardio. */
 export type DayFocus = 'completo' | 'superior' | 'inferior' | 'cardio';
 export interface TrainingDay {
   day: Weekday;
-  focus: DayFocus;
+  /** Cuerpo completo va solo (ya incluye todo); superior, inferior y cardio se pueden combinar. Nunca vacío. */
+  focuses: DayFocus[];
 }
 /** Un lugar donde el usuario entrena, los días de la semana en que le toca y qué trabaja cada uno. */
 export interface Practice {
