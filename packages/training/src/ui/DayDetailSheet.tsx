@@ -3,6 +3,7 @@ import { isSameDay } from '../domain/history';
 import { routinesPlannedOn } from '../domain/schedule';
 import { activeDuration, countSets, sessionVolumeKg } from '../domain/session';
 import type { Session, SessionExercise, TrainingSetup, WeightUnit } from '../domain/types';
+import { ActionButton } from './ActionButton';
 import { formatClock, formatLongDate, formatPrescription, formatSetCount, formatVolume } from './format';
 import { Sheet } from './Sheet';
 import { useSessionKcal } from './calories';
@@ -29,6 +30,9 @@ export function DayDetailSheet({ day, now, history, setup, unit, onClose }: DayD
       ) : (
         <p className="muted small">{emptyDayText(day, now, plannedNames)}</p>
       )}
+      <div className="sheet-actions">
+        <ActionButton icon="check" label="Cerrar" variant="ghost" onClick={onClose} />
+      </div>
     </Sheet>
   );
 }
