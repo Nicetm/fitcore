@@ -357,9 +357,12 @@ export interface RestCue {
   text: string;
 }
 
-/** Avisos de la cuenta regresiva: solo si el descanso es más largo que ellos, para que no se pisen. */
-const RECOVER_SECONDS = 15;
-const PREPARE_SECONDS = 5;
+/**
+ * Avisos de la cuenta regresiva: prepararse con tiempo para alcanzar a tomar el peso y la posición, y los últimos
+ * segundos. Solo si el descanso es más largo que ellos, para que no se pisen.
+ */
+const PREPARE_SECONDS = 15;
+const LAST_SECONDS = 5;
 
 /**
  * Lo que dice el coach en el descanso para no tener que mirar el teléfono: cuánto descansa, cuánto le queda,
@@ -373,8 +376,8 @@ export function restCues(session: Session): RestCue[] {
   const start = setIndex === -1 ? 'Comienza ahora.' : `Comienza ahora la serie ${setIndex + 1}.`;
   return [
     { secondsLeft: total, text: `Descansa ${total} segundos.` },
-    ...(total > RECOVER_SECONDS + PREPARE_SECONDS ? [{ secondsLeft: RECOVER_SECONDS, text: `Te quedan ${RECOVER_SECONDS} segundos.` }] : []),
-    ...(total > PREPARE_SECONDS * 2 ? [{ secondsLeft: PREPARE_SECONDS, text: `Prepárate, te quedan ${PREPARE_SECONDS} segundos.` }] : []),
+    ...(total > PREPARE_SECONDS + LAST_SECONDS ? [{ secondsLeft: PREPARE_SECONDS, text: `Prepárate, te quedan ${PREPARE_SECONDS} segundos.` }] : []),
+    ...(total > LAST_SECONDS * 2 ? [{ secondsLeft: LAST_SECONDS, text: `${LAST_SECONDS} segundos.` }] : []),
     { secondsLeft: 0, text: start },
   ];
 }
