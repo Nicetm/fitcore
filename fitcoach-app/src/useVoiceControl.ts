@@ -1,11 +1,12 @@
 import { registerPlugin, type PluginListenerHandle } from '@capacitor/core';
-import type { SessionAction } from '@fitcore/training/domain/session';
+import { RATING_SECONDS, type SessionAction } from '@fitcore/training/domain/session';
 import type { Session } from '@fitcore/training/domain/types';
 import { useEffect, useRef } from 'react';
 import {
   FOLLOW_UP_SECONDS,
   notUnderstoodReply,
   parseVoice,
+  rateQuestion,
   restCues,
   voiceGreeting,
   type RestCue,
@@ -74,6 +75,10 @@ export function useVoiceControl({ enabled, name, voice, userName, greetRef, sess
   const replyRef = useRef<((text: string) => Promise<void>) | undefined>(undefined);
   /** Avisos del descanso ya dichos («inicio del descanso:segundos que quedaban»), para no repetirlos. */
   const spokenCues = useRef(new Set<string>());
+  /** Pregunta del coach que espera respuesta sin el nombre, y hasta cuándo. */
+  const questionRef = useRef<{ asks: VoiceQuestion; until: number } | undefined>(undefined);
+  /** Ejercicios cuya valoración ya preguntó («sesión:ejercicio»): volver a mirarlos no la repite. */
+  const askedRatings = useRef(new Set<string>());
 
   useEffect(() => {
     if (!enabled) return;
@@ -94,15 +99,14 @@ export function useVoiceControl({ enabled, name, voice, userName, greetRef, sess
       return speaking;
     };
     replyRef.current = reply;
-    /** Pregunta del coach que espera respuesta, y hasta cuándo. */
-    let question: { asks: VoiceQuestion; until: number } | undefined;
     const handle = ({ text, firstConfidence }: VoiceResultEvent) => {
       const now = Date.now();
+      const question = questionRef.current;
       const pending = question && now < question.until ? question.asks : undefined;
       const command = parseVoice(text, name, pending, firstConfidence);
       const current = sessionRef.current;
       if (command === undefined || !current) return;
-      question = undefined;
+      questionRef.current = undefined;
       if (command === 'unknown') {
         void reply(notUnderstoodReply(name));
         return;
@@ -111,7 +115,7 @@ export function useVoiceControl({ enabled, name, voice, userName, greetRef, sess
       if (action) dispatch(action);
       void reply(answer).then(() => {
         // El plazo para responder corre desde que termina la pregunta.
-        if (asks) question = { asks, until: Date.now() + FOLLOW_UP_SECONDS * 1000 };
+        if (asks) questionRef.current = { asks, until: Date.now() + FOLLOW_UP_SECONDS * 1000 };
       });
     };
     const listeners = [
@@ -166,6 +170,23 @@ export function useVoiceControl({ enabled, name, voice, userName, greetRef, sess
       if (Date.now() >= rest.endsAt - LATE_CUE_MS) sayOnce(last);
     };
   }, [enabled, rest?.startedAt, rest?.endsAt, paused]);
+
+  // Al terminar un ejercicio el coach pregunta cómo le fue. La cuenta para pasar al siguiente parte de nuevo cuando
+  // termina de preguntar, y la respuesta (sin el nombre) vale mientras dura.
+  const completedIndex = session?.completedExerciseIndex;
+  const sessionId = session?.id;
+  useEffect(() => {
+    const current = sessionRef.current;
+    if (!enabled || completedIndex === undefined || !current || current.pausedAt !== undefined) return;
+    const key = `${current.id}:${completedIndex}`;
+    if (askedRatings.current.has(key)) return;
+    askedRatings.current.add(key);
+    void replyRef.current?.(rateQuestion(current.exercises[completedIndex].exercise.name)).then(() => {
+      const now = Date.now();
+      dispatch({ type: 'restart-rating', now });
+      questionRef.current = { asks: 'rate', until: now + RATING_SECONDS * 1000 };
+    });
+  }, [enabled, sessionId, completedIndex]);
 }
 
 /** Margen para decir un aviso que llega un poco tarde (el descanso recién empezado, por ejemplo). */

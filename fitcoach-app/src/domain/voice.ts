@@ -1,5 +1,5 @@
 import { activeDuration, countSets, findNextExerciseIndex, nextPendingSetIndex, upcomingExercise, type SessionAction } from '@fitcore/training/domain/session';
-import type { Session } from '@fitcore/training/domain/types';
+import type { Feedback, Session } from '@fitcore/training/domain/types';
 
 /**
  * Nombre con que se llama al coach: cada orden empieza con él y sin él la app no hace nada, para no reaccionar a
@@ -34,7 +34,23 @@ export type VoiceCommand =
   | 'finish-session'
   /** «Sí» después de preguntar si termina con series pendientes. */
   | 'finish-session-confirmed'
+  | RateCommand
   | SocialCommand;
+
+/** Respuesta a «¿cómo te fue?» al terminar un ejercicio: una por valoración. */
+type RateCommand = `rate-${Feedback}`;
+const RATE_FEEDBACK: Record<RateCommand, Feedback> = {
+  'rate-very-easy': 'very-easy',
+  'rate-easy': 'easy',
+  'rate-moderate': 'moderate',
+  'rate-failure': 'failure',
+  'rate-missed': 'missed',
+};
+const FEEDBACK_SPOKEN: Record<Feedback, string> = { 'very-easy': 'muy fácil', easy: 'fácil', moderate: 'justo', failure: 'al fallo', missed: 'no llegué' };
+
+function isRate(command: VoiceCommand): command is RateCommand {
+  return command in RATE_FEEDBACK;
+}
 
 /** Conversación: no cambia la sesión, el coach solo responde. */
 type SocialCommand = 'greet' | 'thanks' | 'progress' | 'whats-next' | 'motivate' | 'joke';
@@ -80,7 +96,7 @@ const PHRASES: [VoiceCommand, string[]][] = [
 ];
 
 /** Preguntas del coach que se responden sin decir el nombre. */
-export type VoiceQuestion = 'finish-which' | 'finish-confirm';
+export type VoiceQuestion = 'finish-which' | 'finish-confirm' | 'rate';
 
 /** Respuestas a cada pregunta. */
 const ANSWERS: Record<VoiceQuestion, [VoiceCommand, string[]][]> = {
@@ -90,13 +106,26 @@ const ANSWERS: Record<VoiceQuestion, [VoiceCommand, string[]][]> = {
     ['finish-session', ['la sesion', 'sesion', 'el entrenamiento', 'entrenamiento']],
   ],
   'finish-confirm': [['finish-session-confirmed', ['si', 'confirmo']]],
+  // «Muy fácil» antes que «fácil», que está dentro.
+  rate: [
+    ['rate-very-easy', ['muy facil']],
+    ['rate-easy', ['facil']],
+    ['rate-moderate', ['justo']],
+    ['rate-failure', ['al fallo', 'fallo']],
+    ['rate-missed', ['no llegue']],
+  ],
 };
+
+/** Lo que pregunta el coach al terminar un ejercicio; la respuesta se espera mientras dura la cuenta de valoración. */
+export function rateQuestion(exerciseName: string): string {
+  return `¿Cómo te fue en ${exerciseName}? Muy fácil, fácil, justo, al fallo o no llegué.`;
+}
 
 /** Segundos para responder una pregunta del coach; después hay que volver a decir el nombre. */
 export const FOLLOW_UP_SECONDS = 10;
 
 /** Respuestas que el modelo de voz tiene con y sin tilde («sí» y «si»): se le dan las dos. */
-const ACCENTED_FORMS: Record<string, string> = { si: 'sí' };
+const ACCENTED_FORMS: Record<string, string> = { si: 'sí', 'muy facil': 'muy fácil', facil: 'fácil', 'no llegue': 'no llegué' };
 
 const ANSWER_PHRASES = Object.values(ANSWERS).flatMap((table) =>
   table.flatMap(([, phrases]) => phrases.flatMap((phrase) => (ACCENTED_FORMS[phrase] ? [phrase, ACCENTED_FORMS[phrase]] : [phrase]))),
@@ -218,6 +247,7 @@ export function voiceGreeting(userName: string, name: VoiceName): string {
 export function voiceResult(session: Session, command: VoiceCommand, now: number, name: VoiceName, userName = ''): VoiceResult {
   if (isSocial(command)) return { reply: socialReply(session, command, now, userName) };
   const say = (order: string) => `Di ${name} ${order}.`;
+  if (isRate(command)) return rateResult(session, RATE_FEEDBACK[command], say);
   const pausedReply = `La sesión está en pausa. ${say('continuar')}`;
   const exerciseDoneReply = `Este ejercicio ya está listo. ${say('siguiente ejercicio')}`;
   const exerciseIndex = session.currentExerciseIndex;
@@ -264,11 +294,11 @@ export function voiceResult(session: Session, command: VoiceCommand, now: number
       if (timer) {
         return {
           action: { type: 'toggle-set', exerciseIndex: timer.exerciseIndex, setIndex: timer.setIndex, now },
-          reply: setDoneReply(session, timer.exerciseIndex, timer.setIndex, say),
+          reply: setDoneReply(session, timer.exerciseIndex, timer.setIndex),
         };
       }
       if (exerciseDone) return { reply: exerciseDoneReply };
-      return { action: { type: 'toggle-set', exerciseIndex, setIndex, now }, reply: setDoneReply(session, exerciseIndex, setIndex, say) };
+      return { action: { type: 'toggle-set', exerciseIndex, setIndex, now }, reply: setDoneReply(session, exerciseIndex, setIndex) };
     }
     case 'skip-rest':
       if (paused) return { reply: pausedReply };
@@ -388,12 +418,26 @@ function spokenTarget(measurement: string, pattern: string, weightKg: number, va
   return measurement === 'load' ? `${value} repeticiones con ${weightKg} kilos` : `${value} repeticiones`;
 }
 
-/** Respuesta al terminar una serie: el descanso que sigue o que el ejercicio quedó listo. */
-function setDoneReply(session: Session, exerciseIndex: number, setIndex: number, say: (order: string) => string): string {
+/** Respuesta al terminar una serie: que la serie o el ejercicio quedó listo. */
+function setDoneReply(session: Session, exerciseIndex: number, setIndex: number): string {
   const item = session.exercises[exerciseIndex];
   const isLastSet = item.sets.every((set, index) => set.done || index === setIndex);
   // El descanso lo anuncia `restCues` al empezar.
   if (!isLastSet) return `Serie ${setIndex + 1} lista.`;
-  const hasNext = findNextExerciseIndex(session, exerciseIndex) !== undefined;
-  return hasNext ? `Terminaste ${item.exercise.name}.` : `Terminaste ${item.exercise.name} y todas tus series. ${say('terminar sesión')}`;
+  // Lo que sigue lo dice la respuesta a «¿cómo te fue?», que el coach pregunta a continuación.
+  return `Terminaste ${item.exercise.name}.`;
+}
+
+/**
+ * Valoración respondida por voz: se guarda y se pasa al siguiente ejercicio. «No llegué» pide corregir en pantalla lo
+ * que hizo en cada serie, así que ahí se queda.
+ */
+function rateResult(session: Session, feedback: Feedback, say: (order: string) => string): VoiceResult {
+  const exerciseIndex = session.completedExerciseIndex;
+  if (exerciseIndex === undefined) return { reply: 'No hay un ejercicio terminado para valorar.' };
+  const action: SessionAction = { type: 'rate-exercise', exerciseIndex, feedback, advance: true };
+  const saved = `Anotado: ${FEEDBACK_SPOKEN[feedback]}.`;
+  if (feedback === 'missed') return { action, reply: `${saved} Corrige en la pantalla las repeticiones que hiciste y toca Siguiente.` };
+  const upcoming = upcomingExercise(session);
+  return { action, reply: upcoming ? `${saved} Sigue ${upcoming.exercise.name}.` : `${saved} Terminaste todas tus series. ${say('terminar sesión')}` };
 }

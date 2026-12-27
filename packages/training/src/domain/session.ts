@@ -4,7 +4,7 @@ import type { Exercise, Feedback, Session, SessionExercise, WorkSet } from './ty
 export const MIN_SET_VALUE = 1;
 export const PREPARE_SECONDS = 10;
 /** Tiempo para cambiar la valoración propuesta antes de pasar solo al siguiente ejercicio. */
-const RATING_SECONDS = 15;
+export const RATING_SECONDS = 30;
 /** Cómo se muestra y se ajusta el valor de una serie (que siempre se guarda en repeticiones o segundos). */
 export interface ValueUnit {
   /** Rótulo del campo: «Reps», «Segundos», «Minutos». */
@@ -33,7 +33,10 @@ export type SessionAction =
   | { type: 'start-set'; exerciseIndex: number; setIndex: number; now: number }
   | { type: 'start-set-timer'; exerciseIndex: number; setIndex: number; now: number }
   | { type: 'select-exercise'; exerciseIndex: number }
-  | { type: 'rate-exercise'; exerciseIndex: number; feedback: Feedback }
+  /** Con `advance`, la valoración cierra el ejercicio (como la que se responde por voz): se pasa al siguiente. */
+  | { type: 'rate-exercise'; exerciseIndex: number; feedback: Feedback; advance?: boolean }
+  /** La cuenta de valoración vuelve a partir (cuando el coach termina de preguntar cómo le fue). */
+  | { type: 'restart-rating'; now: number }
   /** Con «No llegué»: lo que realmente hizo en una serie ya marcada (repeticiones o segundos). */
   | { type: 'correct-set'; exerciseIndex: number; setIndex: number; value: number }
   | { type: 'advance' }
@@ -144,8 +147,11 @@ export function sessionReducer(session: Session, action: SessionAction): Session
     case 'rate-exercise': {
       const rated = updateExercise(session, action.exerciseIndex, (item) => ({ ...item, feedback: action.feedback }));
       // «No llegué» pide corregir las series: la cuenta se detiene y se avanza con «Siguiente».
-      return action.feedback === 'missed' ? { ...rated, ratingEndsAt: undefined } : rated;
+      if (action.feedback === 'missed') return { ...rated, ratingEndsAt: undefined };
+      return action.advance ? advance(rated) : rated;
     }
+    case 'restart-rating':
+      return session.ratingEndsAt === undefined ? session : { ...session, ratingEndsAt: action.now + RATING_SECONDS * 1000 };
     case 'correct-set':
       return correctSet(session, action.exerciseIndex, action.setIndex, action.value);
     case 'advance':
