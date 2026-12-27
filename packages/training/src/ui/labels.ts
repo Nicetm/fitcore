@@ -1,5 +1,5 @@
 import type { ProgressionReason } from '../domain/progression';
-import type { Energy, Severity } from '../domain/types';
+import type { Energy, Feedback, Severity } from '../domain/types';
 
 export { EQUIPMENT_LABELS, ZONE_LABELS, ZONES } from '@fitcore/shared/catalog';
 
@@ -14,6 +14,15 @@ export const ENERGY_OPTIONS: { value: Energy; label: string }[] = [
   { value: 'normal', label: 'Normal' },
   { value: 'high', label: 'Alta' },
 ];
+
+/** Cómo calificó el ejercicio al terminarlo. */
+export const FEEDBACK_LABELS: Record<Feedback, string> = {
+  'very-easy': 'Muy fácil',
+  easy: 'Fácil',
+  moderate: 'Justo',
+  failure: 'Al fallo',
+  missed: 'No llegué',
+};
 
 export const PROGRESSION_TEXT: Record<ProgressionReason, string> = {
   'very-easy': 'marcaste «Muy fácil»',

@@ -3,9 +3,8 @@ import { WeekStats } from '@fitcore/training/ui/WeekStats';
 import type { BodyCheck } from '../domain/bodyChecks';
 import type { Profile } from '../domain/types';
 import { BodyCheckCard } from './BodyCheckCard';
-import { exerciseProgress } from '@fitcore/training/domain/progress';
-import { ExerciseProgressList } from './ExerciseProgressList';
 import { HealthToday } from './HealthToday';
+import { SessionHistory } from './SessionHistory';
 
 interface StatsScreenProps {
   training: Training;
@@ -16,7 +15,7 @@ interface StatsScreenProps {
   onSaveCheck: (check: BodyCheck) => void;
 }
 
-/** Cómo va la semana de entrenamiento, el control de peso y medidas, la salud del día y cada ejercicio. */
+/** Cómo va la semana de entrenamiento, el control de peso y medidas, la salud del día y cada sesión. */
 export function StatsScreen({ training, profile, today, waterMl, checks, onSaveCheck }: StatsScreenProps) {
   return (
     <div className="screen home">
@@ -29,7 +28,7 @@ export function StatsScreen({ training, profile, today, waterMl, checks, onSaveC
       <HealthToday profile={profile} today={today} now={training.now} history={training.history} activeSession={training.session} waterMl={waterMl} />
       <section className="exercise-section">
         <h2 className="section-title">Tu progreso</h2>
-        <ExerciseProgressList progress={exerciseProgress(training.history)} unit={training.unit} />
+        <SessionHistory history={training.history} checks={checks} unit={training.unit} />
       </section>
     </div>
   );

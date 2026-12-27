@@ -2,6 +2,7 @@ import { MIN_SET_VALUE, valueUnit } from '../domain/session';
 import type { Feedback, SessionExercise, WeightUnit } from '../domain/types';
 import { useHumanCoach } from './coach';
 import { formatWeight } from './format';
+import { FEEDBACK_LABELS } from './labels';
 import { Icon } from '@fitcore/brand/Icons';
 import { Stepper } from './Stepper';
 
@@ -18,11 +19,11 @@ interface ExerciseDoneCardProps {
 }
 
 const OPTIONS: { value: Feedback; label: string; detail: string }[] = [
-  { value: 'very-easy', label: 'Muy fácil', detail: 'Podrías haber hecho 4 o más repeticiones extra.' },
-  { value: 'easy', label: 'Fácil', detail: 'Podrías haber hecho unas 3 repeticiones más.' },
-  { value: 'moderate', label: 'Justo', detail: 'Con esfuerzo; podrías haber hecho 1 o 2 repeticiones más.' },
-  { value: 'failure', label: 'Al fallo', detail: 'No podrías haber hecho otra con buena técnica.' },
-  { value: 'missed', label: 'No llegué', detail: 'No completaste las repeticiones programadas.' },
+  { value: 'very-easy', label: FEEDBACK_LABELS['very-easy'], detail: 'Podrías haber hecho 4 o más repeticiones extra.' },
+  { value: 'easy', label: FEEDBACK_LABELS.easy, detail: 'Podrías haber hecho unas 3 repeticiones más.' },
+  { value: 'moderate', label: FEEDBACK_LABELS.moderate, detail: 'Con esfuerzo; podrías haber hecho 1 o 2 repeticiones más.' },
+  { value: 'failure', label: FEEDBACK_LABELS.failure, detail: 'No podrías haber hecho otra con buena técnica.' },
+  { value: 'missed', label: FEEDBACK_LABELS.missed, detail: 'No completaste las repeticiones programadas.' },
 ];
 
 /**
