@@ -351,6 +351,34 @@ function whatsNext(session: Session, now: number): string {
   return `Ahora toca ${setText}: ${spokenTarget(item.exercise.measurement, item.exercise.pattern, set.weightKg, set.value)}.`;
 }
 
+/** Aviso del coach durante el descanso, cuando le quedan `secondsLeft` segundos (al empezar, todo el descanso). */
+export interface RestCue {
+  secondsLeft: number;
+  text: string;
+}
+
+/** Avisos de la cuenta regresiva: solo si el descanso es más largo que ellos, para que no se pisen. */
+const RECOVER_SECONDS = 15;
+const PREPARE_SECONDS = 5;
+
+/**
+ * Lo que dice el coach en el descanso para no tener que mirar el teléfono: cuánto descansa, cuánto le queda,
+ * que se prepare y que empiece (la serie siguiente parte sola al terminar el descanso).
+ */
+export function restCues(session: Session): RestCue[] {
+  if (!session.rest) return [];
+  const total = Math.round((session.rest.endsAt - session.rest.startedAt) / 1000);
+  const item = session.exercises[session.currentExerciseIndex];
+  const setIndex = nextPendingSetIndex(item);
+  const start = setIndex === -1 ? 'Comienza ahora.' : `Comienza ahora la serie ${setIndex + 1}.`;
+  return [
+    { secondsLeft: total, text: `Descansa ${total} segundos.` },
+    ...(total > RECOVER_SECONDS + PREPARE_SECONDS ? [{ secondsLeft: RECOVER_SECONDS, text: `Te quedan ${RECOVER_SECONDS} segundos.` }] : []),
+    ...(total > PREPARE_SECONDS * 2 ? [{ secondsLeft: PREPARE_SECONDS, text: `Prepárate, te quedan ${PREPARE_SECONDS} segundos.` }] : []),
+    { secondsLeft: 0, text: start },
+  ];
+}
+
 /** La meta de una serie dicha en voz alta: «10 repeticiones con 20 kilos», «45 segundos», «10 minutos». */
 function spokenTarget(measurement: string, pattern: string, weightKg: number, value: number): string {
   if (measurement === 'time') return pattern === 'cardio' ? `${Math.round(value / 60)} minutos` : `${value} segundos`;
@@ -361,7 +389,8 @@ function spokenTarget(measurement: string, pattern: string, weightKg: number, va
 function setDoneReply(session: Session, exerciseIndex: number, setIndex: number, say: (order: string) => string): string {
   const item = session.exercises[exerciseIndex];
   const isLastSet = item.sets.every((set, index) => set.done || index === setIndex);
-  if (!isLastSet) return `Serie ${setIndex + 1} lista. Descansa ${item.exercise.restSeconds} segundos.`;
+  // El descanso lo anuncia `restCues` al empezar.
+  if (!isLastSet) return `Serie ${setIndex + 1} lista.`;
   const hasNext = findNextExerciseIndex(session, exerciseIndex) !== undefined;
   return hasNext ? `Terminaste ${item.exercise.name}.` : `Terminaste ${item.exercise.name} y todas tus series. ${say('terminar sesión')}`;
 }

@@ -6,7 +6,9 @@ import {
   FOLLOW_UP_SECONDS,
   notUnderstoodReply,
   parseVoice,
+  restCues,
   voiceGreeting,
+  type RestCue,
   voicePhrases,
   voiceResult,
   type VoiceName,
@@ -68,12 +70,18 @@ export function useVoiceControl({ enabled, name, voice, userName, greetRef, sess
   sessionRef.current = session;
   const onErrorRef = useRef(onError);
   onErrorRef.current = onError;
+  /** Cómo habla el coach mientras escucha; no hay mientras el control por voz está apagado. */
+  const replyRef = useRef<((text: string) => Promise<void>) | undefined>(undefined);
+  /** Avisos del descanso ya dichos («inicio del descanso:segundos que quedaban»), para no repetirlos. */
+  const spokenCues = useRef(new Set<string>());
 
   useEffect(() => {
     if (!enabled) return;
     let active = true;
+    /** Lo que ya se va a decir: cada frase espera a la anterior para no cortarla. */
+    let speaking = Promise.resolve();
     /** Mientras el coach habla no se escucha, para que no se oiga a sí mismo. */
-    const reply = async (text: string) => {
+    const say = async (text: string) => {
       await VoiceCommands.setPaused({ paused: true });
       try {
         await speak(text, voice);
@@ -81,6 +89,11 @@ export function useVoiceControl({ enabled, name, voice, userName, greetRef, sess
         if (active) await VoiceCommands.setPaused({ paused: false });
       }
     };
+    const reply = (text: string) => {
+      speaking = speaking.then(() => (active ? say(text) : undefined));
+      return speaking;
+    };
+    replyRef.current = reply;
     /** Pregunta del coach que espera respuesta, y hasta cuándo. */
     let question: { asks: VoiceQuestion; until: number } | undefined;
     const handle = ({ text, firstConfidence }: VoiceResultEvent) => {
@@ -121,10 +134,39 @@ export function useVoiceControl({ enabled, name, voice, userName, greetRef, sess
     );
     return () => {
       active = false;
+      replyRef.current = undefined;
       void VoiceCommands.stop();
       void stopSpeaking();
       listeners.forEach((listener) => void listener.then((handle) => handle.remove()));
     };
     // El saludo usa el nombre del usuario al encender: si cambia después, no hace falta reiniciar la escucha.
   }, [enabled, name, voice, dispatch]);
+
+  // Avisos del descanso en su momento. Se reprograman si cambia el fin (±15 s) o al reanudar (los tiempos se corren);
+  // un aviso cuyo momento ya pasó no se dice.
+  const rest = session?.rest;
+  const paused = session?.pausedAt !== undefined;
+  useEffect(() => {
+    if (!enabled || !rest || paused || !sessionRef.current) return;
+    const cues = restCues(sessionRef.current);
+    const sayOnce = ({ secondsLeft, text }: RestCue) => {
+      const key = `${rest.startedAt}:${secondsLeft}`;
+      if (spokenCues.current.has(key)) return;
+      spokenCues.current.add(key);
+      void replyRef.current?.(text);
+    };
+    const timers = cues.flatMap((cue) => {
+      const delay = rest.endsAt - cue.secondsLeft * 1000 - Date.now();
+      return delay < -LATE_CUE_MS ? [] : [window.setTimeout(() => sayOnce(cue), Math.max(0, delay))];
+    });
+    return () => {
+      timers.forEach((timer) => window.clearTimeout(timer));
+      // El descanso que termina a su hora se cierra justo cuando toca «comienza»: se dice igual. Si se saltó antes, no.
+      const last = cues[cues.length - 1];
+      if (Date.now() >= rest.endsAt - LATE_CUE_MS) sayOnce(last);
+    };
+  }, [enabled, rest?.startedAt, rest?.endsAt, paused]);
 }
+
+/** Margen para decir un aviso que llega un poco tarde (el descanso recién empezado, por ejemplo). */
+const LATE_CUE_MS = 1500;
