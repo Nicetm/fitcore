@@ -21,6 +21,7 @@ const KEYS = {
   voiceAutoStart: 'fitcoach.voiceAutoStart',
   legal: 'fitcoach.legal',
   avatar: 'fitcoach.avatar',
+  account: 'fitcoach.account',
 } as const;
 
 /** Datos guardados que no se pudieron leer: se descartaron y la app avisa (`storage.hasDiscarded`). */
@@ -65,6 +66,9 @@ export const storage = {
   saveVoiceName: (name: VoiceName) => write(KEYS.voiceName, name),
   loadGuide: () => read<GuideStep[]>(KEYS.guide, []),
   saveGuide: (done: GuideStep[]) => write(KEYS.guide, done),
+  /** Cuenta dueña de los datos del teléfono (`uid`); sigue guardada al cerrar sesión, para reconocerla al volver. */
+  loadAccount: () => read<string | null>(KEYS.account, null),
+  saveAccount: (uid: string) => write(KEYS.account, uid),
   clear: () => Object.values(KEYS).forEach((key) => localStorage.removeItem(key)),
   /** Si al leer se descartó algún dato dañado desde que se abrió la app. */
   hasDiscarded: (): boolean => discarded.length > 0,

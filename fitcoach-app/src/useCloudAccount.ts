@@ -14,6 +14,7 @@ import {
   type CloudData,
   type CloudUser,
 } from './cloud';
+import { storage } from './storage';
 import { mergeChecks, type BodyCheck } from './domain/bodyChecks';
 import { ALL_GUIDE_STEPS, mergeGuide, type GuideStep } from './domain/guide';
 import { isCurrent, newestAcceptance, type LegalAcceptance } from './domain/legal';
@@ -43,6 +44,8 @@ interface CloudAccountInput {
   local: LocalData;
   /** Reemplaza en el teléfono el perfil, el agua y los recordatorios por los que vienen de la cuenta. */
   applyLocal: (data: LocalData) => void;
+  /** Deja el teléfono sin datos: entró otra cuenta que la dueña de lo que hay en él. */
+  clearPhone: () => Promise<void>;
 }
 
 export type BackupStatus = 'syncing' | 'saved' | 'error';
@@ -60,7 +63,7 @@ function mergeWater(a: WaterLog, b: WaterLog): WaterLog {
  * manda el del teléfono. En ambos casos se suman las sesiones y el agua de cada día. Después, cada cambio se
  * copia a la cuenta.
  */
-export function useCloudAccount({ training, local, applyLocal }: CloudAccountInput) {
+export function useCloudAccount({ training, local, applyLocal, clearPhone }: CloudAccountInput) {
   /** Ya se sabe si hay una sesión iniciada en este teléfono. */
   const [checked, setChecked] = useState(!cloudAvailable);
   const [user, setUser] = useState<CloudUser | null>(null);
@@ -70,8 +73,11 @@ export function useCloudAccount({ training, local, applyLocal }: CloudAccountInp
   const uploaded = useRef(new Set<string>());
   /** Sesión en curso respaldada, para sacarla del respaldo si se descarta. */
   const activeId = useRef<string | undefined>(undefined);
-  /** Se está saliendo de la cuenta: el teléfono se vacía y nada de eso se copia a la cuenta. */
-  const leaving = useRef(false);
+  /**
+   * Recién se entró: falta juntar con la cuenta. Se hace en un efecto, después de que el teléfono se vació si entró
+   * otra cuenta, para que `sync` vea el teléfono como quedó y no suba a esta cuenta lo de la anterior.
+   */
+  const [pendingSync, setPendingSync] = useState(false);
   const { loaded, history, preferences, unit } = training;
 
   const fail = () => setStatus('error');
@@ -129,6 +135,7 @@ export function useCloudAccount({ training, local, applyLocal }: CloudAccountInp
     if (!loaded || !cloudAvailable) return;
     currentCloudUser()
       .then((signedIn) => {
+        if (signedIn) storage.saveAccount(signedIn.uid);
         setUser(signedIn);
         setChecked(true);
         if (signedIn) return sync(signedIn);
@@ -182,12 +189,11 @@ export function useCloudAccount({ training, local, applyLocal }: CloudAccountInp
   }, [user, synced, consented, history]);
 
   /**
-   * La sesión en curso se respalda a cada cambio, para retomarla aunque se cierre sesión o se pierda el teléfono. Si
-   * desaparece sin pasar al historial (se descartó sin series hechas), se saca del respaldo. Mientras se sale de la
-   * cuenta no se toca: vaciar el teléfono no es descartarla.
+   * La sesión en curso se respalda a cada cambio, para retomarla aunque se pierda el teléfono. Si desaparece sin pasar
+   * al historial (se descartó sin series hechas), se saca del respaldo.
    */
   useEffect(() => {
-    if (!user || !synced || !consented || leaving.current) return;
+    if (!user || !synced || !consented) return;
     const current = training.session;
     if (current) {
       activeId.current = current.id;
@@ -206,29 +212,34 @@ export function useCloudAccount({ training, local, applyLocal }: CloudAccountInp
     activeId.current = undefined;
   };
 
-  /** Entra con Google o con correo (`signIn`) y junta los datos; los errores de la cuenta los muestra quien llama. */
+  useEffect(() => {
+    if (!user || !pendingSync) return;
+    setPendingSync(false);
+    sync(user).catch(fail);
+  }, [user, pendingSync]);
+
+  /**
+   * Entra con Google o con correo (`signIn`); los errores de la cuenta los muestra quien llama. Si entra la misma cuenta
+   * que dejó sus datos en el teléfono, siguen ahí; si entra otra, el teléfono se vacía antes de traer los suyos.
+   */
   const enter = async (signIn: () => Promise<CloudUser>) => {
     const signedIn = await signIn();
+    const owner = storage.loadAccount();
+    if (owner !== null && owner !== signedIn.uid) await clearPhone();
+    storage.saveAccount(signedIn.uid);
     setUser(signedIn);
-    await sync(signedIn).catch(fail);
+    setPendingSync(true);
   };
 
-  /** Vacía el teléfono con `clearPhone` (antes de cerrar la cuenta: si falla, se sigue dentro sin perder nada) y sale. */
-  const signOut = async (clearPhone: () => Promise<void>) => {
-    leaving.current = true;
-    try {
-      await clearPhone();
-      await signOutOfCloud();
-      forget();
-    } finally {
-      leaving.current = false;
-    }
+  /** Sale de la cuenta; lo del teléfono queda ahí para cuando vuelva a entrar. */
+  const signOut = async () => {
+    await signOutOfCloud();
+    forget();
   };
 
   /**
-   * Sube ya todo lo del teléfono que falte en la cuenta (antes de cerrar sesión, que lo borra del teléfono), con la
-   * sesión en curso tal como debe quedar (`current`); sin ella, la que había se saca del respaldo. Si nunca se pudo
-   * juntar con la cuenta, primero lo intenta. Falla si no se pudo respaldar.
+   * Sube ya todo lo del teléfono que falte en la cuenta, con la sesión en curso tal como debe quedar (`current`). Si
+   * nunca se pudo juntar con la cuenta, primero lo intenta. Falla si no se pudo respaldar.
    */
   const backupNow = async (current: Session | undefined) => {
     if (!user) return;
@@ -237,7 +248,6 @@ export function useCloudAccount({ training, local, applyLocal }: CloudAccountInp
     if (data) await writeCloudData(user.uid, data);
     const pending = history.filter((session) => !uploaded.current.has(session.id));
     await writeCloudSessions(user.uid, current ? [...pending, current] : pending);
-    if (!current && training.session) await deleteCloudSession(user.uid, training.session.id);
     pending.forEach((session) => uploaded.current.add(session.id));
     setStatus('saved');
   };

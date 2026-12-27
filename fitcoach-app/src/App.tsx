@@ -15,7 +15,7 @@ import { buildDayInfo } from './domain/voiceDay';
 import { exportData } from './dataExport';
 import { buildSetup } from './domain/plan';
 import { DEFAULT_REMINDERS, plannedReminders, type ReminderSettings } from './domain/reminders';
-import { countSets, sessionReducer } from '@fitcore/training/domain/session';
+import { sessionReducer } from '@fitcore/training/domain/session';
 import type { Session } from '@fitcore/training/domain/types';
 import type { Profile, WaterLog } from './domain/types';
 import { SETUP_STEPS, type GuideStep, type SetupStep } from './domain/guide';
@@ -249,6 +249,8 @@ export function App() {
       setReminderSettings(data.reminders);
       setChecks(data.checks);
     },
+    // Se llama al entrar otra cuenta, cuando `clearPhone` (definida más abajo) ya existe.
+    clearPhone: () => clearPhone(),
   });
 
   /** Arrastrar hacia abajo desde arriba: trae lo de la cuenta y vuelve a programar los avisos. */
@@ -384,30 +386,24 @@ export function App() {
   };
 
   /**
-   * Cómo queda en la cuenta la sesión de hoy al salir: con `keep`, en pausa para retomarla al volver a entrar; si no,
-   * terminada con lo hecho. Sin series hechas no hay nada que guardar.
+   * Al salir nada se borra del teléfono: si vuelve a entrar la misma cuenta, sigue todo como estaba; si entra otra, recién
+   * ahí se vacía (ver `useCloudAccount`). Por eso antes se respalda todo, con la sesión en curso en pausa para que no
+   * corra su tiempo; si no se puede respaldar, se avisa y se sale solo con `force`.
    */
-  const sessionOnLeave = (keep: boolean): Session | undefined => {
+  const signOut = async (force: boolean) => {
     const current = training.session;
-    if (!current || current.finishedAt !== undefined) return current;
-    const now = Date.now();
-    if (keep) return current.pausedAt === undefined ? sessionReducer(current, { type: 'pause', now }) : current;
-    return countSets(current).done > 0 ? sessionReducer(current, { type: 'finish', now }) : undefined;
-  };
-
-  /**
-   * Al salir se vacía el teléfono: quien entre después no ve ni mezcla los datos de otra cuenta. Antes se respalda todo,
-   * también la sesión de hoy (`keepSession`, ver `sessionOnLeave`); si no se puede, se avisa y se sale solo con `force`.
-   */
-  const signOut = async (force: boolean, keepSession: boolean) => {
+    const kept = current && current.finishedAt === undefined && current.pausedAt === undefined ? sessionReducer(current, { type: 'pause', now: Date.now() }) : current;
+    if (kept !== current) training.setSession(kept);
     if (!force) {
       try {
-        await account.backupNow(sessionOnLeave(keepSession));
+        await account.backupNow(kept);
       } catch {
-        throw new UnsavedDataError('No se pudo subir a tu cuenta lo último que hiciste. Revisa tu conexión; si cierras sesión igual, eso se pierde.');
+        throw new UnsavedDataError(
+          'No se pudo subir a tu cuenta lo último que hiciste. Queda en este teléfono, pero si después entra otra cuenta, eso se borra. Revisa tu conexión.',
+        );
       }
     }
-    await account.signOut(clearPhone);
+    await account.signOut();
   };
 
   /** Si al confirmar se eligió otra cuenta, el teléfono quedó sin cuenta: se vacía igual que al salir. */
@@ -428,7 +424,7 @@ export function App() {
     if (!isCurrent(legal)) return <LegalScreen onAccept={() => acceptLegal({ version: LEGAL_VERSION, acceptedAt: Date.now() })} />;
     if (account.required && !account.user) return <AuthScreen account={account} />;
     // El teléfono está vacío, así que no hay nada que perder al salir.
-    if (account.restoreFailed) return <RestoreFailedScreen onRetry={account.refresh} onSignOut={() => signOut(true, true)} />;
+    if (account.restoreFailed) return <RestoreFailedScreen onRetry={account.refresh} onSignOut={() => signOut(true)} />;
     // Sin perfil y con la guía ya hecha (p. ej. una cuenta sin datos guardados), se piden los datos directamente.
     const section = editing ?? (!profile && !inSetup ? 'datos' : undefined);
     if (section) {
@@ -524,7 +520,6 @@ export function App() {
             onAvatarChange={changeAvatar}
             onEdit={setEditing}
             onOpenSettings={() => setInSettings(true)}
-            unfinishedSession={training.session?.finishedAt === undefined ? training.session?.name : undefined}
             onSignOut={account.user ? signOut : undefined}
           />
         ) : tab === 'stats' ? (

@@ -23,34 +23,28 @@ interface ProfileScreenProps {
   onAvatarChange: (avatar: string | null) => void;
   onEdit: (section: ProfileSection) => void;
   onOpenSettings: () => void;
-  /** Nombre de la sesión de hoy sin terminar: al salir se pregunta si se retoma luego o queda terminada. */
-  unfinishedSession?: string;
   /**
-   * Respalda (con la sesión sin terminar en pausa si `keepSession`; si no, terminada) y sale de la cuenta dejando el
-   * teléfono sin datos. Si no se pudo respaldar falla con `UnsavedDataError`, salvo con `force`. Sin cuenta
-   * (navegador) no se ofrece.
+   * Respalda y sale de la cuenta; lo del teléfono queda. Si no se pudo respaldar falla con `UnsavedDataError`, salvo
+   * con `force`. Sin cuenta (navegador) no se ofrece.
    */
-  onSignOut?: (force: boolean, keepSession: boolean) => Promise<void>;
+  onSignOut?: (force: boolean) => Promise<void>;
 }
 
 /** Lo que el usuario le contó a su coach, para revisarlo y cambiarlo; con eso la app arma el plan. */
 export function ProfileScreen(props: ProfileScreenProps) {
-  const { profile, today, avatar, accountPhoto, onAvatarChange, onEdit, onOpenSettings, unfinishedSession, onSignOut } = props;
+  const { profile, today, avatar, accountPhoto, onAvatarChange, onEdit, onOpenSettings, onSignOut } = props;
   const [signOutError, setSignOutError] = useState<string>();
-  /**
-   * Confirmación de cerrar sesión: la normal, la pregunta por la sesión sin terminar o, si no se pudo respaldar, el
-   * aviso de que se pierde (`unsaved`, con lo elegido para la sesión en `keepSession`).
-   */
-  const [confirmingSignOut, setConfirmingSignOut] = useState<{ unsaved?: UnsavedDataError; keepSession: boolean }>();
+  /** Confirmación de cerrar sesión: la normal o, si no se pudo respaldar, el aviso (`unsaved`). */
+  const [confirmingSignOut, setConfirmingSignOut] = useState<{ unsaved?: UnsavedDataError }>();
   const [signingOut, setSigningOut] = useState(false);
-  const signOut = async (force: boolean, keepSession: boolean) => {
+  const signOut = async (force: boolean) => {
     if (!onSignOut) return;
     setSignOutError(undefined);
     setSigningOut(true);
     try {
-      await onSignOut(force, keepSession);
+      await onSignOut(force);
     } catch (caught) {
-      if (caught instanceof UnsavedDataError) setConfirmingSignOut({ unsaved: caught, keepSession });
+      if (caught instanceof UnsavedDataError) setConfirmingSignOut({ unsaved: caught });
       else {
         setConfirmingSignOut(undefined);
         setSignOutError(cloudErrorMessage(caught));
@@ -69,7 +63,7 @@ export function ProfileScreen(props: ProfileScreenProps) {
           title="Más opciones"
           options={[
             { label: 'Ajustes', onSelect: onOpenSettings },
-            ...(onSignOut ? [{ label: 'Cerrar sesión', onSelect: () => setConfirmingSignOut({ keepSession: true }) }] : []),
+            ...(onSignOut ? [{ label: 'Cerrar sesión', onSelect: () => setConfirmingSignOut({}) }] : []),
           ]}
         />
       </header>
@@ -170,34 +164,21 @@ export function ProfileScreen(props: ProfileScreenProps) {
               label={signingOut ? 'Respaldando…' : 'Reintentar'}
               width="grow"
               disabled={signingOut}
-              onClick={() => void signOut(false, confirmingSignOut.keepSession)}
+              onClick={() => void signOut(false)}
             />
           }
         >
-          <ActionButton variant="ghost" icon="logout" label="Cerrar sesión igual" disabled={signingOut} onClick={() => void signOut(true, confirmingSignOut.keepSession)} />
+          <ActionButton variant="ghost" icon="logout" label="Cerrar sesión igual" disabled={signingOut} onClick={() => void signOut(true)} />
         </Sheet>
-      ) : confirmingSignOut && unfinishedSession ? (
-        <Sheet
-          title={`No has terminado ${unfinishedSession}`}
-          subtitle="¿Quieres guardar tu progreso y retomarla cuando vuelvas a entrar? Si no, queda guardada como terminada con lo que hiciste."
-          onClose={() => setConfirmingSignOut(undefined)}
-          closeLabel="Cancelar"
-          action={
-            <>
-              <ActionButton icon="check" label={signingOut ? 'Guardando…' : 'Sí'} width="grow" disabled={signingOut} onClick={() => void signOut(false, true)} />
-              <ActionButton variant="ghost" icon="stop" label="No" width="grow" disabled={signingOut} onClick={() => void signOut(false, false)} />
-            </>
-          }
-        />
       ) : (
         confirmingSignOut && (
           <Sheet
             title="¿Cerrar sesión?"
-            subtitle="Tus datos quedan respaldados en tu cuenta y se borran de este teléfono."
+            subtitle="Todo queda en este teléfono y respaldado en tu cuenta. Al volver a entrar sigues donde quedaste."
             onClose={() => setConfirmingSignOut(undefined)}
             closeLabel="Cancelar"
             action={
-              <ActionButton icon="logout" label={signingOut ? 'Respaldando…' : 'Cerrar sesión'} width="grow" disabled={signingOut} onClick={() => void signOut(false, true)} />
+              <ActionButton icon="logout" label={signingOut ? 'Respaldando…' : 'Cerrar sesión'} width="grow" disabled={signingOut} onClick={() => void signOut(false)} />
             }
           />
         )
