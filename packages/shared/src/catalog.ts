@@ -303,6 +303,7 @@ const CURATED: Exercise[] = [
     { id: 'leg-extension', media: 'quads/lever-leg-extension', name: 'Sillón de cuádriceps', muscle: 'Piernas', works: ['Cuádriceps'], pattern: 'knee-extension', requires: ['machine'], stresses: ['knee'], target: [12, 15], restSeconds: 75 },
     { stepKg: 5, minWeightKg: 5, start: [15, 30], maxWeightKg: 90 },
   ),
+  bodyweight({ id: 'band-leg-extension', media: 'quads/resistance-band-leg-extension', name: 'Extensión de cuádriceps con banda', muscle: 'Piernas', works: ['Cuádriceps'], pattern: 'knee-extension', requires: ['bands'], stresses: ['knee'], target: [12, 20], restSeconds: 60 }),
   bodyweight({ id: 'wall-sit', name: 'Sentadilla isométrica en pared', muscle: 'Piernas', works: ['Cuádriceps', 'Glúteos'], pattern: 'knee-extension', requires: [], stresses: ['knee'], target: [20, 60], restSeconds: 60 }, 'time'),
 
   // Bisagra de cadera
@@ -328,6 +329,10 @@ const CURATED: Exercise[] = [
   loaded(
     { id: 'leg-curl', media: 'hamstrings/lever-lying-leg-curl', name: 'Curl femoral', muscle: 'Femorales y glúteos', works: ['Femorales', 'Pantorrillas'], pattern: 'knee-flexion', requires: ['machine'], stresses: ['knee'], target: [10, 12], restSeconds: 75 },
     { stepKg: 5, minWeightKg: 5, start: [15, 30], maxWeightKg: 80 },
+  ),
+  loaded(
+    { id: 'dumbbell-leg-curl', media: 'hamstrings/dumbbell-lying-femoral', name: 'Curl femoral con mancuerna', muscle: 'Femorales y glúteos', works: ['Femorales'], pattern: 'knee-flexion', requires: ['dumbbell', 'bench'], stresses: ['knee'], target: [10, 12], restSeconds: 60 },
+    { stepKg: 2, minWeightKg: 2, start: [4, 8] },
   ),
   bodyweight({ id: 'band-leg-curl', name: 'Curl femoral con banda', muscle: 'Femorales y glúteos', works: ['Femorales'], pattern: 'knee-flexion', requires: ['bands'], stresses: ['knee'], target: [12, 20], restSeconds: 60 }),
   bodyweight({ id: 'sliding-leg-curl', name: 'Curl femoral deslizando', muscle: 'Femorales y glúteos', works: ['Femorales', 'Glúteos'], pattern: 'knee-flexion', requires: [], stresses: ['knee', 'hip'], target: [8, 15], restSeconds: 60 }),
