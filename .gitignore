@@ -23,3 +23,5 @@ supabase/.temp/
 
 # Capturas del emulador durante el desarrollo (se borran al terminar)
 .capturas/
+# Informes de agentes (auditorías, tareas): quedan solo en el equipo local
+.agents/
