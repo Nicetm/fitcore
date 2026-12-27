@@ -52,15 +52,15 @@ export function BodyCheckCard({ checks, now, weightKg, sex, onSave }: BodyCheckC
   const previous = sorted.at(-2);
   const due = nextCheckAt(checks, now);
   const isDue = due <= now;
+  const nextText = isDue ? 'Te toca registrar tu control hoy.' : `Próximo control: ${formatLongDate(due).toLowerCase()}`;
 
   return (
     <div className="card health-water">
       <div className="health-water-head">
         <span className="item-text with-icon">
           <Icon name="calendar" />
-          Control
+          Tu peso y medidas
         </span>
-        <span className="muted small">{isDue ? 'Te toca hoy' : `Próximo: ${formatLongDate(due).toLowerCase()}`}</span>
       </div>
       {last ? (
         <div className="row-stack">
@@ -70,12 +70,13 @@ export function BodyCheckCard({ checks, now, weightKg, sex, onSave }: BodyCheckC
           <span className="muted small">
             {BODY_MEASURES.filter((measure) => last[measure] !== undefined)
               .map((measure) => `${BODY_MEASURE_LABELS[measure]} ${number(last[measure] ?? 0)} cm${delta(last[measure], previous?.[measure], 'cm')}`)
-              .join(' · ') || 'Sin medidas'}
+              .join(' · ') || 'Aún no has ingresado tus medidas.'}
           </span>
           <span className="muted small">Último control: {formatLongDate(last.at).toLowerCase()}</span>
+          <span className="muted small">{nextText}</span>
         </div>
       ) : (
-        <p className="muted small">Anota tu peso y tus medidas cada 4 semanas para ver cómo cambias.</p>
+        <p className="muted small">Anota tu peso y tus medidas cada 4 semanas para ver cómo cambias. {nextText}</p>
       )}
       <ActionButton variant={isDue ? 'primary' : 'ghost'} icon="plus" label="Registrar control" onClick={() => setEditing(true)} />
       {sorted.length > 1 && (

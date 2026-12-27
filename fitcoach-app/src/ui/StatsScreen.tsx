@@ -21,7 +21,7 @@ export function StatsScreen({ training, profile, today, waterMl, checks, onSaveC
     <div className="screen home">
       <h1 className="title">Estadísticas</h1>
       <section className="exercise-section">
-        <h2 className="section-title">Esta semana</h2>
+        <h2 className="section-title">Tu entrenamiento esta semana</h2>
         <WeekStats history={training.history} now={training.now} weeklyTarget={training.weeklyTarget ?? null} unit={training.unit} />
         <BodyCheckCard checks={checks} now={training.now} weightKg={profile.weightKg} sex={profile.sex} onSave={onSaveCheck} />
       </section>
