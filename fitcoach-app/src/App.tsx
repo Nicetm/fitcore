@@ -415,10 +415,11 @@ export function App() {
   const renderScreen = () => {
     // Al entrar se espera lo de la cuenta: si no, se pedirían términos y configuración que ya están respaldados.
     if (!minimumShown || !training.loaded || !account.checked || account.restoring) return <LoadingScreen name="FitCoach" />;
+    // Los términos van antes de la cuenta: con ella los datos de salud se respaldan en la nube (Ley 19.628 y 21.719).
+    if (!isCurrent(legal)) return <LegalScreen onAccept={() => acceptLegal({ version: LEGAL_VERSION, acceptedAt: Date.now() })} />;
     if (account.required && !account.user) return <AuthScreen account={account} />;
     // El teléfono está vacío, así que no hay nada que perder al salir.
     if (account.restoreFailed) return <RestoreFailedScreen onRetry={account.refresh} onSignOut={() => signOut(true)} />;
-    if (!isCurrent(legal)) return <LegalScreen onAccept={() => acceptLegal({ version: LEGAL_VERSION, acceptedAt: Date.now() })} />;
     // Sin perfil y con la guía ya hecha (p. ej. una cuenta sin datos guardados), se piden los datos directamente.
     const section = editing ?? (!profile && !inSetup ? 'datos' : undefined);
     if (section) {

@@ -1,7 +1,8 @@
 # FitCoach: la app es tu coach
 
-Documento de trabajo. Se revisa por partes antes de programar nada. Lo marcado **[DECIDIR]** espera tu respuesta; lo
-marcado **[PROPUESTA]** es lo que yo recomiendo y se puede cambiar.
+Documento de trabajo. Lo marcado **[DECIDIR]** espera una decisión; lo marcado **[PROPUESTA]** es lo recomendado y se
+puede cambiar. Cada sección indica qué está **hecho** y qué está **pendiente** en la app (`fitcoach-app`); la sección 10
+resume el estado por fase.
 
 ## 1. Qué es
 
@@ -22,17 +23,20 @@ El usuario:
 su nombre e ícono, para que ninguna de las dos cargue lo que no usa. Se arman desde el mismo repositorio y comparten lo común
 (catálogo de ejercicios, progresión, pantallas de serie y descanso), así una mejora en el entrenamiento llega a las dos.
 
-**Sin servicios externos.** No tiene cuenta, servidor, coach humano ni pagos. Todo se calcula y se guarda en el
-teléfono, y funciona sin internet.
+**Cuenta y respaldo (hecho).** La app es nativa (Capacitor, Android) y pide una cuenta de FitCoach (Google o correo y
+clave, con Firebase Authentication). Todo se calcula y se guarda en el teléfono, y además se respalda en Firestore
+(`users/{uid}` y `users/{uid}/sessions/{id}`): al cambiar de teléfono basta con entrar con la misma cuenta. No tiene
+servidor propio, coach humano ni pagos. Los términos y la autorización de datos se aceptan **antes** de crear la cuenta,
+y nada se sube sin haberlos aceptado en su versión vigente. Entrenar no necesita internet; entrar y respaldar, sí.
 
 | Hoy en FitCore (gimnasio) | En FitCoach |
 |---|---|
-| Entrar con RUT y clave | No hay cuenta: se abre y se usa |
+| Entrar con RUT y clave | Cuenta propia con Google o correo y clave |
 | El coach arma el plan en la web | Lo arma la app |
 | Membresía, renovación, pagos (Flow) | No existen |
 | Avisos del coach (Firebase) | Recordatorios locales del propio teléfono |
-| Escribir al coach (WhatsApp) | No existe |
-| Envío de entrenamientos al gimnasio | Se quedan en el teléfono |
+| Escribir al coach (WhatsApp) | No existe; el coach de la app responde por voz |
+| Envío de entrenamientos al gimnasio | Se respaldan en la cuenta del usuario |
 
 ## 2. Primer ingreso: la app conoce al usuario
 
@@ -85,22 +89,29 @@ actividades físicas), el peso y la duración: `kcal = MET × peso (kg) × horas
 
 ## 4. Gimnasio: cómo arma y ajusta las rutinas
 
-Basado en la primera versión de la app (commit `282780c`), que ya lo hacía:
+**Hecho**:
 
-- **Tipo de rutina según días de gimnasio**
-  - 1 a 3 días: cuerpo completo A, B y C, rotando.
-  - 4 días: torso y pierna.
-  - 5 a 7 días: empuje, tirón y pierna.
+- **Qué trabaja cada día lo elige el usuario** en «¿Qué días?»: cuerpo completo (viene marcado), o superior, inferior
+  y cardio, que se pueden combinar. Si un día se repite, la app arma variantes con otros ejercicios («Superior A»,
+  «Superior B»). Los perfiles anteriores conservan el reparto que tenían (1 a 3 días cuerpo completo; 4, torso y
+  pierna; 5 o más, empuje, tirón y pierna).
+- **Qué entrena**: pesas, cardio o ambos; el cardio va antes o después de las pesas, en minutos según el objetivo.
+- **Experiencia** (recién empiezo, retomando, menos o más de un año): peso de partida, series y si entran los
+  ejercicios técnicos. El peso de partida se ajusta además por sexo y peso corporal.
 - **Cada rutina es una lista de patrones** (sentadilla, bisagra, empuje, tirón, core…). Para cada uno la app elige un
   ejercicio del catálogo que se pueda hacer con el equipo del lugar, que no exija una zona a cuidar y que calce con la
   experiencia.
 - **Duración y objetivo** ajustan la cantidad de ejercicios, el rango de repeticiones y los descansos.
 - **Después de cada sesión**: la misma progresión de hoy (valoración, «No llegué» con lo que hizo en cada serie,
   molestias, energía baja, reemplazos).
+- **Valoración por ejercicio** (hecho): muy fácil, fácil, justo, al fallo o no llegué; se marca en pantalla o se
+  responde por voz cuando el coach pregunta. Con eso se calcula la carga de la próxima sesión.
+- **Control por voz** (hecho): órdenes durante la sesión y fuera de ella, avisos del descanso y conversación.
 - **Lo que hoy decide el coach**:
   - «No llegué» 2 sesiones seguidas en un ejercicio → ofrece una variante más fácil.
   - Molestia repetida en una zona → recomienda consultar y ofrece agregarla a zonas a cuidar.
-  - **[DECIDIR]** Semana de descarga (ver la explicación abajo).
+  - **[DECIDIR] (pendiente)** Semana de descarga (ver la explicación abajo). El steering
+    (`fitcore_steering_y_plan_de_desarrollo.md`, §3.3) propone otra regla: hay que elegir una.
 
 **Qué es la semana de descarga**: después de varias semanas subiendo cargas, el cuerpo acumula cansancio y el avance se
 frena. Una semana de descarga es una semana más suave a propósito: la misma rutina, pero con una serie menos por
@@ -110,22 +121,23 @@ seguidas marcó casi todo «Al fallo» o llegó con energía baja. El usuario pu
 
 ## 5. Mediciones y resultados
 
-- **Control periódico**: **decidido**, cada 4 semanas la app pide un control corto: peso obligatorio; cintura,
-  cadera, pecho, brazo, muslo y % de grasa opcionales; y una foto opcional que no sale del teléfono. Al terminar,
-  pregunta si cambió el objetivo o los días y rearma la semana.
-- **Resultados**:
-  - evolución del peso y las medidas;
-  - en gimnasio, mejor marca por ejercicio y kilos por semana;
-  - actividad por disciplina: sesiones, horas y calorías por semana y por mes;
-  - racha de semanas cumplidas.
+- **Control periódico** (hecho): cada 4 semanas la app pide un control: peso obligatorio y 14 medidas opcionales
+  (cuello, hombros, pecho, espalda, cintura, cadera, y brazos y piernas por lado). **Pendiente**: % de grasa, foto y la
+  pregunta de si cambió el objetivo al terminar.
+- **Resultados** (hecho): racha semanal, días y kilos de la semana, y «Tu progreso» con cada sesión terminada; al
+  revisarla se ve su resumen, el peso y las medidas frente al control anterior, y cada ejercicio frente a la vez
+  anterior con su valoración. **Pendiente**: gráficos de peso y actividad por mes.
 
 ## 6. Salud del día a día
+
+Hecho: calorías que gasta y agua. Pendiente: meta de calorías y proteína, comida, dieta semanal y balance.
 
 - **Calorías que gasta**: la suma de lo que gasta su cuerpo en reposo (fórmula Mifflin-St Jeor, con peso, altura, edad
   y sexo) más lo que gastó en sus actividades del día.
 - **Meta de calorías y proteína** según el objetivo (por ejemplo, bajar grasa: un 20 % menos de lo que gasta). Va
   siempre con el aviso de que es una estimación.
-- **Agua**: meta diaria según su peso (unos 35 ml por kg) y registro con botones rápidos (+250 ml, +500 ml).
+- **Agua**: meta diaria según su peso (unos 35 ml por kg); se registra respondiendo «Sí» o «No» a cada aviso de un vaso,
+  en la notificación o en la app.
 - **Comida**: **decidido**, el usuario anota lo que comió y la app calcula las calorías.
   - Por comida (desayuno, almuerzo, once, cena, colaciones) busca el alimento («pan marraqueta», «arroz», «palta»),
     elige la porción (1 unidad, ½ taza, 100 g) y la app suma calorías y proteína.
@@ -142,7 +154,9 @@ seguidas marcó casi todo «Al fallo» o llegó con energía baja. El usuario pu
 
 ## 7. Recordatorios
 
-Notificaciones del propio teléfono, que no necesitan servidor ni internet:
+Notificaciones del propio teléfono, que no necesitan servidor ni internet. **Hecho**: entrenamiento (a las 8:00 los
+días que toca), agua (un aviso por vaso, de 9:00 a 21:00) y control periódico. **Pendiente**: moverse y semana sin
+cumplir.
 
 - **Entrenamiento**: el día y la hora que eligió para cada disciplina («Hoy toca Torso a las 19:00», «Hoy tienes
   pilates»).
@@ -156,35 +170,38 @@ Cada uno se activa y desactiva en Perfil.
 
 ## 8. Pantallas
 
-- **Hoy**: qué toca hoy (rutina de gimnasio o sesión de otra disciplina), registrar una actividad, pasos, agua y
-  calorías del día, racha.
-- **Entrenar**: en gimnasio, las mismas pantallas de hoy (serie, descanso, valoración y resumen); en las otras
-  disciplinas, la sesión guiada con su temporizador.
-- **Salud**: comidas del día con su buscador de alimentos, semana de comidas, agua y balance.
-- **Progreso**: mediciones, resultados por disciplina y marcas de gimnasio.
-- **Perfil**: datos, objetivo, deportes y días, equipo en casa, zonas a cuidar, recordatorios, unidad, respaldo y
-  borrar datos.
+**Hechas**: tres pestañas, más Ajustes desde Perfil.
+
+- **Inicio**: la semana, qué toca hoy y sus ejercicios, y el micrófono del coach. Desde aquí se entrena: serie,
+  descanso, valoración y resumen.
+- **Estadísticas**: la semana, el control de peso y medidas, la salud de hoy (calorías y agua) y «Tu progreso».
+- **Perfil**: datos, plan (objetivo, experiencia, qué entrena, lugares y días con lo que trabaja cada uno, equipo en
+  casa, zonas a cuidar) y foto. **Ajustes**: unidad, recordatorios, control por voz, términos, privacidad y eliminar la
+  cuenta.
+
+**Pendientes**: Salud (comidas y balance) y las sesiones guiadas de otras disciplinas.
 
 ## 9. Datos y respaldo
 
-- **Todo en el teléfono.** Si borra la app o cambia de teléfono, pierde lo guardado.
-- **[PROPUESTA]** «Guardar respaldo» crea un archivo que el usuario guarda donde quiera, y «Restaurar respaldo» lo
-  carga en otro teléfono.
-- **Borrar mis datos** desde Perfil.
-- **Pasos y actividad**: **decidido**, por ahora del mismo teléfono (su sensor de pasos), sin reloj. Suman a las
-  calorías gastadas del día y sirven para el recordatorio de moverse. Pide el permiso de actividad física al activarlo.
+- **Hecho**: todo se guarda en el teléfono y se respalda en la cuenta (sección 1). Al cerrar sesión se sube lo que
+  falte y se borra el teléfono; si algo no se pudo respaldar, la app avisa antes. «Eliminar mi cuenta» en Ajustes borra
+  el teléfono y el respaldo. La copia automática de Android está desactivada: los datos de salud solo se respaldan en la
+  cuenta.
+- **Pendiente**: «Exportar mis datos» en un archivo.
+- **Pendiente** (decidido): pasos del sensor del teléfono, sin reloj. Suman a las calorías gastadas del día y sirven
+  para el recordatorio de moverse. Pide el permiso de actividad física al activarlo.
 
 ## 10. Fases
 
-1. **Base de FitCoach**: app aparte, primer ingreso, deportes y semana, gimnasio con rutinas armadas por la app,
-   registro de todas las disciplinas y calorías gastadas.
-   *Prueba*: con distintas respuestas la semana y las rutinas cambian de forma coherente, y todo funciona sin internet.
-2. **Sesiones guiadas** de las otras disciplinas, una a la vez, cada una con su catálogo de ejercicios.
-3. **Salud**: calorías y proteína, comidas con lista de alimentos, semana de comidas, agua, pasos y balance.
-4. **Recordatorios**.
-5. **Mediciones y progreso**.
-6. **El coach de la app**: «No llegué» repetido, molestia repetida y semana de descarga.
-7. **Respaldo y borrado de datos**.
+| Fase | Estado |
+|---|---|
+| 1. **Base**: app aparte, primer ingreso, semana, gimnasio con rutinas armadas por la app, calorías gastadas | Hecha para gimnasio, casa y cardio. Falta el registro de otras disciplinas |
+| 2. **Sesiones guiadas** de otras disciplinas | Pendiente |
+| 3. **Salud**: calorías y proteína, comidas, semana de comidas, agua, pasos y balance | Hecha el agua; el resto pendiente |
+| 4. **Recordatorios** | Hechos entrenamiento, agua y control; faltan moverse y semana sin cumplir |
+| 5. **Mediciones y progreso** | Hecho (sección 5), sin gráficos |
+| 6. **El coach de la app**: «No llegué» repetido, molestia repetida, semana de descarga y voz | Hecho salvo la semana de descarga |
+| 7. **Respaldo y borrado de datos** | Hecho con la cuenta; falta exportar a un archivo |
 
 ## 11. Preguntas abiertas
 

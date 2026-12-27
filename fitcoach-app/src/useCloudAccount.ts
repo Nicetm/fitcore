@@ -15,7 +15,7 @@ import {
 } from './cloud';
 import { mergeChecks, type BodyCheck } from './domain/bodyChecks';
 import { ALL_GUIDE_STEPS, mergeGuide, type GuideStep } from './domain/guide';
-import { newestAcceptance, type LegalAcceptance } from './domain/legal';
+import { isCurrent, newestAcceptance, type LegalAcceptance } from './domain/legal';
 import type { VoiceName } from './domain/voice';
 import type { ReminderSettings } from './domain/reminders';
 import type { Profile, WaterLog } from './domain/types';
@@ -70,6 +70,8 @@ export function useCloudAccount({ training, local, applyLocal }: CloudAccountInp
   const { loaded, history, preferences, unit } = training;
 
   const fail = () => setStatus('error');
+  /** Aceptó los términos vigentes: recién ahí se sube algo a la cuenta. */
+  const consented = isCurrent(local.legal);
 
   const sync = async (signedIn: CloudUser) => {
     setStatus('syncing');
@@ -105,8 +107,13 @@ export function useCloudAccount({ training, local, applyLocal }: CloudAccountInp
         : { ...local, water, checks, legal, avatar, guide },
     );
     const inCloud = new Set(cloud.sessions.map((session) => session.id));
-    await writeCloudSessions(signedIn.uid, history.filter((session) => !inCloud.has(session.id)));
-    uploaded.current = new Set([...inCloud, ...history.map((session) => session.id)]);
+    // Sin aceptar los términos vigentes no se sube nada; lo del teléfono queda pendiente para cuando acepte.
+    if (isCurrent(legal)) {
+      await writeCloudSessions(signedIn.uid, history.filter((session) => !inCloud.has(session.id)));
+      uploaded.current = new Set([...inCloud, ...history.map((session) => session.id)]);
+    } else {
+      uploaded.current = inCloud;
+    }
     setSynced(true);
     setStatus('saved');
   };
@@ -150,14 +157,14 @@ export function useCloudAccount({ training, local, applyLocal }: CloudAccountInp
   /** Cada cambio de perfil, agua, recordatorios o preferencias se copia a la cuenta. */
   useEffect(() => {
     const data = cloudData();
-    if (!user || !synced || !data) return;
+    if (!user || !synced || !consented || !data) return;
     setStatus('syncing');
     writeCloudData(user.uid, data).then(() => setStatus('saved'), fail);
   }, [user, synced, local.profile, local.water, local.reminders, local.checks, local.legal, local.avatar, local.guide, local.voiceName, local.coachVoice, local.voiceAutoStart, preferences, unit]);
 
   /** Cada sesión terminada se sube a la cuenta. */
   useEffect(() => {
-    if (!user || !synced) return;
+    if (!user || !synced || !consented) return;
     const pending = history.filter((session) => !uploaded.current.has(session.id));
     if (pending.length === 0) return;
     pending.forEach((session) => uploaded.current.add(session.id));
@@ -166,7 +173,7 @@ export function useCloudAccount({ training, local, applyLocal }: CloudAccountInp
       pending.forEach((session) => uploaded.current.delete(session.id));
       fail();
     });
-  }, [user, synced, history]);
+  }, [user, synced, consented, history]);
 
   const forget = () => {
     setUser(null);

@@ -1,3 +1,4 @@
+/// <reference types="vitest/config" />
 import { fileURLToPath } from 'node:url';
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
@@ -15,4 +16,6 @@ export default defineConfig({
     dedupe: ['react', 'react-dom', '@capacitor/app', '@capacitor/core'],
   },
   server: { fs: { allow: ['..'] } },
+  // Pruebas de la app y de lo común que usa (dominio de entrenamiento).
+  test: { include: ['src/**/*.test.ts', '../packages/*/src/**/*.test.ts'] },
 });
