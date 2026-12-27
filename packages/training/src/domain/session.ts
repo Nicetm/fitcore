@@ -80,7 +80,7 @@ export function lastDoneSetIndex(item: SessionExercise): number {
   return (pending === -1 ? item.sets.length : pending) - 1;
 }
 
-export function canToggleSet(item: SessionExercise, setIndex: number): boolean {
+function canToggleSet(item: SessionExercise, setIndex: number): boolean {
   return setIndex === nextPendingSetIndex(item) || setIndex === lastDoneSetIndex(item);
 }
 

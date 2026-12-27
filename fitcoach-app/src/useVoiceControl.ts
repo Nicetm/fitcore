@@ -48,6 +48,8 @@ const START_ERRORS: Record<string, string> = {
   'model-error': 'No se pudo cargar el reconocimiento de voz.',
 };
 
+const MIC_LOST_MESSAGE = 'El micrófono dejó de funcionar. Vuelve a encender el control por voz.';
+
 /** Si el reconocimiento de voz entiende la palabra (solo así sirve como nombre del coach). */
 export async function voiceKnowsWord(word: string): Promise<boolean> {
   return (await VoiceCommands.knowsWord({ word })).known;
@@ -69,7 +71,10 @@ interface VoiceControlOptions {
   dispatch: (action: SessionAction) => void;
   /** «Empezar entrenamiento» fuera de la sesión: empieza la rutina de hoy o vuelve a la sesión en curso. */
   onStartWorkout: () => void;
+  /** El micrófono no se pudo usar: la escucha se apaga. */
   onError: (message: string) => void;
+  /** El coach no pudo decir una frase; la escucha sigue. */
+  onSpeechError: (message: string) => void;
 }
 
 /**
@@ -77,12 +82,14 @@ interface VoiceControlOptions {
  * lo de la sesión; fuera de ella, lo del día.
  */
 export function useVoiceControl(options: VoiceControlOptions): void {
-  const { enabled, name, voice, userName, greetRef, session, day, dispatch, onStartWorkout, onError } = options;
+  const { enabled, name, voice, userName, greetRef, session, day, dispatch, onStartWorkout, onError, onSpeechError } = options;
   /** La sesión al momento de cada orden, no la de cuando empezó la escucha. */
   const sessionRef = useRef(session);
   sessionRef.current = session;
   const onErrorRef = useRef(onError);
   onErrorRef.current = onError;
+  const onSpeechErrorRef = useRef(onSpeechError);
+  onSpeechErrorRef.current = onSpeechError;
   const dayRef = useRef(day);
   dayRef.current = day;
   const onStartWorkoutRef = useRef(onStartWorkout);
@@ -101,13 +108,18 @@ export function useVoiceControl(options: VoiceControlOptions): void {
     let active = true;
     /** Lo que ya se va a decir: cada frase espera a la anterior para no cortarla. */
     let speaking = Promise.resolve();
-    /** Mientras el coach habla no se escucha, para que no se oiga a sí mismo. */
+    /**
+     * Mientras el coach habla no se escucha, para que no se oiga a sí mismo. Si una frase no se puede decir se avisa y se
+     * sigue: las siguientes frases no deben quedar esperando una que falló.
+     */
     const say = async (text: string) => {
-      await VoiceCommands.setPaused({ paused: true });
       try {
+        await VoiceCommands.setPaused({ paused: true });
         await speak(text, voice);
+      } catch {
+        onSpeechErrorRef.current('El coach no pudo hablar. Revisa la voz elegida en Ajustes.');
       } finally {
-        if (active) await VoiceCommands.setPaused({ paused: false });
+        if (active) await VoiceCommands.setPaused({ paused: false }).catch(() => onErrorRef.current(MIC_LOST_MESSAGE));
       }
     };
     const reply = (text: string) => {
@@ -149,7 +161,7 @@ export function useVoiceControl(options: VoiceControlOptions): void {
     };
     const listeners = [
       VoiceCommands.addListener('result', handle),
-      VoiceCommands.addListener('error', () => onErrorRef.current('El micrófono dejó de funcionar. Vuelve a encender el control por voz.')),
+      VoiceCommands.addListener('error', () => onErrorRef.current(MIC_LOST_MESSAGE)),
     ];
     VoiceCommands.start({ phrases: voicePhrases(name) }).then(
       () => {

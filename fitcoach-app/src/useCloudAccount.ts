@@ -127,24 +127,30 @@ export function useCloudAccount({ training, local, applyLocal }: CloudAccountInp
     // Solo al terminar de cargar: `sync` usa lo que hay en el teléfono en ese momento.
   }, [loaded]);
 
+  /** Lo del teléfono tal como se guarda en la cuenta; no hay nada que guardar sin perfil. */
+  const cloudData = (): CloudData | undefined =>
+    local.profile
+      ? {
+          profile: local.profile,
+          water: local.water,
+          reminders: local.reminders,
+          checks: local.checks,
+          ...(local.legal && { legal: local.legal }),
+          ...(local.avatar && { avatar: local.avatar }),
+          guide: local.guide,
+          voiceName: local.voiceName,
+          ...(local.coachVoice && { coachVoice: local.coachVoice }),
+          voiceAutoStart: local.voiceAutoStart,
+          preferences,
+          unit,
+          updatedAt: Date.now(),
+        }
+      : undefined;
+
   /** Cada cambio de perfil, agua, recordatorios o preferencias se copia a la cuenta. */
   useEffect(() => {
-    if (!user || !synced || !local.profile) return;
-    const data: CloudData = {
-      profile: local.profile,
-      water: local.water,
-      reminders: local.reminders,
-      checks: local.checks,
-      ...(local.legal && { legal: local.legal }),
-      ...(local.avatar && { avatar: local.avatar }),
-      guide: local.guide,
-      voiceName: local.voiceName,
-      ...(local.coachVoice && { coachVoice: local.coachVoice }),
-      voiceAutoStart: local.voiceAutoStart,
-      preferences,
-      unit,
-      updatedAt: Date.now(),
-    };
+    const data = cloudData();
+    if (!user || !synced || !data) return;
     setStatus('syncing');
     writeCloudData(user.uid, data).then(() => setStatus('saved'), fail);
   }, [user, synced, local.profile, local.water, local.reminders, local.checks, local.legal, local.avatar, local.guide, local.voiceName, local.coachVoice, local.voiceAutoStart, preferences, unit]);
@@ -180,6 +186,21 @@ export function useCloudAccount({ training, local, applyLocal }: CloudAccountInp
     forget();
   };
 
+  /**
+   * Sube ya todo lo del teléfono que falte en la cuenta (antes de cerrar sesión, que lo borra del teléfono). Si nunca se
+   * pudo juntar con la cuenta, primero lo intenta. Falla si no se pudo respaldar.
+   */
+  const backupNow = async () => {
+    if (!user) return;
+    if (!synced) await sync(user);
+    const data = cloudData();
+    if (data) await writeCloudData(user.uid, data);
+    const pending = history.filter((session) => !uploaded.current.has(session.id));
+    await writeCloudSessions(user.uid, pending);
+    pending.forEach((session) => uploaded.current.add(session.id));
+    setStatus('saved');
+  };
+
   /** Vuelve a juntar lo de la cuenta: trae lo hecho en otro teléfono. Sin cuenta no hay nada que traer. */
   const refresh = async () => {
     if (user) await sync(user).catch(fail);
@@ -206,9 +227,11 @@ export function useCloudAccount({ training, local, applyLocal }: CloudAccountInp
     forget();
   };
 
-  /** Con sesión iniciada, se está trayendo lo de la cuenta por primera vez (si falla, se sigue con lo del teléfono). */
+  /** Con sesión iniciada, se está trayendo lo de la cuenta por primera vez. */
   const restoring = user !== null && !synced && status !== 'error';
-  return { required: cloudAvailable, checked, user, status, restoring, enter, signOut, deleteAccount, refresh, forgetSession };
+  /** No se pudo traer lo de la cuenta: con el teléfono vacío no se sigue, para no crear un perfil que pise el respaldo. */
+  const restoreFailed = user !== null && !synced && status === 'error' && local.profile === null;
+  return { required: cloudAvailable, checked, user, status, restoring, restoreFailed, enter, signOut, backupNow, deleteAccount, refresh, forgetSession };
 }
 
 export type CloudAccount = ReturnType<typeof useCloudAccount>;

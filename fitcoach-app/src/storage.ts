@@ -7,8 +7,8 @@ import { migrateProfile, type StoredProfile } from './domain/profile';
 import type { Profile, WaterLog } from './domain/types';
 
 /**
- * Perfil y agua de FitCoach; los entrenamientos se guardan aparte, como en FitCore. Todo queda en el
- * teléfono: FitCoach no tiene cuenta ni servidor.
+ * Perfil, agua y ajustes de FitCoach en el teléfono; los entrenamientos se guardan aparte, como en FitCore. Con la
+ * cuenta iniciada, `useCloudAccount` además los respalda en Firebase.
  */
 const KEYS = {
   profile: 'fitcoach.profile',
@@ -23,9 +23,20 @@ const KEYS = {
   avatar: 'fitcoach.avatar',
 } as const;
 
-function read<T>(key: string, fallback: T): T {
+/** Datos guardados que no se pudieron leer: se descartaron y la app avisa (`storage.hasDiscarded`). */
+const discarded: string[] = [];
+
+/** Un valor dañado no debe impedir abrir la app: se descarta, se usa `fallback` y queda anotado para avisar. */
+function read<T>(key: string, fallback: T, parse: (value: unknown) => T = (value) => value as T): T {
   const stored = localStorage.getItem(key);
-  return stored === null ? fallback : (JSON.parse(stored) as T);
+  if (stored === null) return fallback;
+  try {
+    return parse(JSON.parse(stored));
+  } catch {
+    localStorage.removeItem(key);
+    discarded.push(key);
+    return fallback;
+  }
 }
 
 function write(key: string, value: unknown): void {
@@ -33,10 +44,7 @@ function write(key: string, value: unknown): void {
 }
 
 export const storage = {
-  loadProfile: () => {
-    const stored = read<StoredProfile | null>(KEYS.profile, null);
-    return stored && migrateProfile(stored);
-  },
+  loadProfile: () => read<Profile | null>(KEYS.profile, null, (stored) => migrateProfile(stored as StoredProfile)),
   saveProfile: (profile: Profile) => write(KEYS.profile, profile),
   loadWater: () => read<WaterLog>(KEYS.water, {}),
   saveWater: (water: WaterLog) => write(KEYS.water, water),
@@ -58,4 +66,6 @@ export const storage = {
   loadGuide: () => read<GuideStep[]>(KEYS.guide, []),
   saveGuide: (done: GuideStep[]) => write(KEYS.guide, done),
   clear: () => Object.values(KEYS).forEach((key) => localStorage.removeItem(key)),
+  /** Si al leer se descartó algún dato dañado desde que se abrió la app. */
+  hasDiscarded: (): boolean => discarded.length > 0,
 };

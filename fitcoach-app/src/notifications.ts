@@ -105,6 +105,12 @@ export async function takeShownWaterReminders(): Promise<number> {
   return (await WaterReminders.takeShown()).count;
 }
 
+/** Descarta las respuestas y avisos de agua pendientes (al salir de la cuenta): no deben contar para la siguiente. */
+export async function discardWaterAnswers(): Promise<void> {
+  await takeWaterAnswers();
+  await takeShownWaterReminders();
+}
+
 /**
  * Al tocar un aviso se abre la app en la pestaña que corresponde (el de agua, con la pregunta). Android guarda el
  * toque hasta que la app lo escucha, así que también funciona cuando el aviso abre la app cerrada. Devuelve la

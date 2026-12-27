@@ -31,7 +31,7 @@ export function bestSet(item: SessionExercise): BestSet | undefined {
 }
 
 /** Mejor 1RM estimado por sesión, en orden cronológico. */
-export function oneRepMaxHistory(history: Session[], exerciseId: string): number[] {
+function oneRepMaxHistory(history: Session[], exerciseId: string): number[] {
   return history.flatMap((session) => {
     const item = session.exercises.find((candidate) => candidate.exercise.id === exerciseId);
     const best = item && bestSet(item);

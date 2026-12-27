@@ -171,6 +171,19 @@ export async function deleteCloudSession(uid: string, id: string): Promise<void>
   await FirebaseFirestore.deleteDocument({ reference: `${sessionsReference(uid)}/${id}` });
 }
 
+/**
+ * Hay datos del teléfono que no están en la cuenta: cerrar sesión los borraría. El mensaje explica cuáles; `canRetry`
+ * dice si volver a intentar el respaldo puede resolverlo (una sesión sin terminar, no).
+ */
+export class UnsavedDataError extends CloudError {
+  constructor(
+    message: string,
+    readonly canRetry: boolean,
+  ) {
+    super(message);
+  }
+}
+
 /** Al confirmar quién es se eligió otra cuenta: esa quedó iniciada y se cerró, así que el teléfono queda sin cuenta. */
 export class OtherAccountError extends CloudError {}
 

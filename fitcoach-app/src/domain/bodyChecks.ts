@@ -1,7 +1,7 @@
 import type { Sex } from './types';
 
 /** Control de peso y medidas: cada 4 semanas, como quedó en el documento de FitCoach. */
-export const CHECK_EVERY_DAYS = 28;
+const CHECK_EVERY_DAYS = 28;
 const DAY_MS = 86_400_000;
 
 /** Medidas en cm; solo el peso es obligatorio. */
@@ -80,6 +80,11 @@ export function sortChecks(checks: BodyCheck[]): BodyCheck[] {
 export function nextCheckAt(checks: BodyCheck[], now: number): number {
   const last = sortChecks(checks).at(-1);
   return last ? last.at + CHECK_EVERY_DAYS * DAY_MS : now;
+}
+
+/** Peso del último control hasta `at`; sin controles hasta esa fecha, `undefined` (vale el peso del perfil). */
+export function weightOn(checks: BodyCheck[], at: number): number | undefined {
+  return sortChecks(checks.filter((check) => check.at <= at)).at(-1)?.weightKg;
 }
 
 /** Junta los controles de dos lados (teléfono y respaldo) sin repetir los del mismo momento. */

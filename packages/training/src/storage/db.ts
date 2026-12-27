@@ -119,5 +119,7 @@ export async function clearLocalData(): Promise<void> {
     const request = indexedDB.deleteDatabase(DB_NAME);
     request.onsuccess = () => resolve();
     request.onerror = () => reject(request.error);
+    // Otra conexión abierta impide borrar: se avisa en vez de esperar sin fin.
+    request.onblocked = () => reject(new Error('No se pudieron borrar los entrenamientos del teléfono. Cierra la app y vuelve a intentarlo.'));
   });
 }

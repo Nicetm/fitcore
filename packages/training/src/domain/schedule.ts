@@ -48,7 +48,7 @@ export function scheduledDaysPerWeek(plan: TrainingPlan): number {
 }
 
 /** Próximo día (desde mañana) con rutinas asignadas. */
-export function nextScheduledDay(plan: TrainingPlan, timestamp: number): Upcoming | undefined {
+function nextScheduledDay(plan: TrainingPlan, timestamp: number): Upcoming | undefined {
   const today = startOfDay(timestamp);
   for (let offset = 1; offset <= DAYS_PER_WEEK; offset += 1) {
     const day = new Date(today.getFullYear(), today.getMonth(), today.getDate() + offset);

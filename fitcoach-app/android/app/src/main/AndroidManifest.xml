@@ -1,8 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
+    <!--
+        Los datos de salud se respaldan solo en la cuenta de FitCoach: la copia automática de Android (a Google o a otro
+        teléfono) queda desactivada.
+    -->
     <application
-        android:allowBackup="true"
+        android:allowBackup="false"
+        android:dataExtractionRules="@xml/data_extraction_rules"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
         android:roundIcon="@mipmap/ic_launcher_round"
@@ -48,4 +54,9 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- Control por voz en la sesión (VoiceCommandsPlugin). -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!--
+        Lo agrega @capacitor/local-notifications. Los avisos no necesitan la hora exacta y el plugin, sin este permiso,
+        los programa igual con alarmas no exactas; Google Play pide justificarlo si se declara.
+    -->
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" tools:node="remove" />
 </manifest>

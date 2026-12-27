@@ -16,9 +16,15 @@ const LATIN_PREFIX = 'es-us';
 
 let voicesPromise: Promise<{ uri: string; index: number }[]> | undefined;
 
-/** Voces del motor de voz con su posición en la lista (lo que pide `speak`), cargadas una vez. */
+/** Voces del motor de voz con su posición en la lista (lo que pide `speak`), cargadas una vez. Si falla, se reintenta la próxima vez. */
 function deviceVoices(): Promise<{ uri: string; index: number }[]> {
-  voicesPromise ??= TextToSpeech.getSupportedVoices().then(({ voices }) => voices.map((voice, index) => ({ uri: voice.voiceURI, index })));
+  voicesPromise ??= TextToSpeech.getSupportedVoices().then(
+    ({ voices }) => voices.map((voice, index) => ({ uri: voice.voiceURI, index })),
+    (error: unknown) => {
+      voicesPromise = undefined;
+      throw error;
+    },
+  );
   return voicesPromise;
 }
 

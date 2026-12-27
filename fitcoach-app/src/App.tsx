@@ -8,7 +8,7 @@ import { sessionOnScreen, SessionScreens, TrainingHome } from '@fitcore/training
 import { installBackButton, useBack } from '@fitcore/training/ui/useBack';
 import { useTraining } from '@fitcore/training/ui/useTraining';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { sortChecks, type BodyCheck } from './domain/bodyChecks';
+import { sortChecks, weightOn, type BodyCheck } from './domain/bodyChecks';
 import { GLASS_ML, waterGoalMl } from './domain/health';
 import { sessionKcal } from './domain/calories';
 import { buildDayInfo } from './domain/voiceDay';
@@ -25,6 +25,7 @@ import {
   onWaterAnswered,
   replaceReminders,
   requestNotifications,
+  discardWaterAnswers,
   takeShownWaterReminders,
   takeWaterAnswers,
   type OpenedReminder,
@@ -32,10 +33,11 @@ import {
 import { storage } from './storage';
 import { AuthScreen } from './ui/AuthScreen';
 import { useCloudAccount } from './useCloudAccount';
-import { OtherAccountError } from './cloud';
+import { OtherAccountError, UnsavedDataError } from './cloud';
 import { BodyCheckSheet } from './ui/BodyCheckCard';
 import { GuideTour } from './ui/GuideTour';
 import { NoRoutinesScreen } from './ui/NoRoutinesScreen';
+import { RestoreFailedScreen } from './ui/RestoreFailedScreen';
 import { Onboarding, type ProfileSection } from './ui/Onboarding';
 import { ProfileScreen } from './ui/ProfileScreen';
 import { PullToRefresh } from './ui/PullToRefresh';
@@ -88,6 +90,8 @@ export function App() {
   /** Ajustes abiertos desde Perfil. */
   const [inSettings, setInSettings] = useState(false);
   const [checks, setChecks] = useState<BodyCheck[]>(storage.loadChecks);
+  /** Al cargar se descartó algún dato dañado del teléfono (después de leerlos todos, arriba). */
+  const [discardedData, setDiscardedData] = useState(storage.hasDiscarded);
   /** Sube con cada recarga manual para volver a programar los avisos aunque no haya cambiado nada. */
   const [refreshCount, setRefreshCount] = useState(0);
   const setup = useMemo(() => (profile ? buildSetup(profile) : undefined), [profile]);
@@ -133,6 +137,7 @@ export function App() {
       setVoiceOn(false);
       setVoiceError(message);
     },
+    onSpeechError: setVoiceError,
   });
   const changeAvatar = (next: string | null) => {
     storage.saveAvatar(next);
@@ -283,7 +288,9 @@ export function App() {
     const next = { ...waterRef.current };
     for (const moment of moments) {
       const day = todayInChile(new Date(moment));
-      next[day] = Math.min(goal, (next[day] ?? 0) + GLASS_ML);
+      const drunk = next[day] ?? 0;
+      // Si la meta bajó (un control con menos peso), lo ya registrado no se recorta.
+      next[day] = Math.max(drunk, Math.min(goal, drunk + GLASS_ML));
     }
     storage.saveWater(next);
     setWater(next);
@@ -328,11 +335,20 @@ export function App() {
     setOpenedReminder(undefined);
   }, [openedReminder]);
 
-  /** Calorías de una sesión para el resumen y el detalle del día, con el peso de hoy. */
+  /**
+   * Calorías de una sesión para el resumen, el detalle del día y la revisión, con el peso de esa fecha: así no cambian
+   * las de sesiones pasadas al registrar un control nuevo.
+   */
   const weightKg = profile?.weightKg;
   const kcalOf = useMemo(
-    () => (weightKg === undefined ? undefined : (session: Session) => sessionKcal(session, session.finishedAt ?? Date.now(), weightKg)),
-    [weightKg],
+    () =>
+      weightKg === undefined
+        ? undefined
+        : (session: Session) => {
+            const at = session.finishedAt ?? Date.now();
+            return sessionKcal(session, at, weightOn(checks, at) ?? weightKg);
+          },
+    [weightKg, checks],
   );
 
   /** Retoma la sesión de hoy terminada antes de tiempo: primero sale del respaldo, para que no vuelva como terminada. */
@@ -347,7 +363,9 @@ export function App() {
   /** Deja el teléfono sin perfil, agua ni entrenamientos, como recién instalado. */
   const clearPhone = async () => {
     await training.clearData();
+    await discardWaterAnswers();
     storage.clear();
+    setWaterQuestions(0);
     setProfile(null);
     setWater({});
     setChecks([]);
@@ -363,10 +381,24 @@ export function App() {
     setTab('home');
   };
 
-  /** Al salir se vacía el teléfono: quien entre después no ve ni mezcla los datos de otra cuenta. */
-  const signOut = async () => {
-    await account.signOut();
+  /**
+   * Al salir se vacía el teléfono: quien entre después no ve ni mezcla los datos de otra cuenta. Antes se respalda todo;
+   * si no se puede, o hay una sesión sin terminar (solo se respaldan las terminadas), se avisa y se sale solo con `force`.
+   * El teléfono se vacía antes de cerrar la cuenta: si eso falla, se sigue dentro y sin perder nada.
+   */
+  const signOut = async (force: boolean) => {
+    if (!force) {
+      if (training.session && training.session.finishedAt === undefined) {
+        throw new UnsavedDataError(`Tienes ${training.session.name} sin terminar. Si cierras sesión, esa sesión se pierde.`, false);
+      }
+      try {
+        await account.backupNow();
+      } catch {
+        throw new UnsavedDataError('No se pudo subir a tu cuenta lo último que hiciste. Revisa tu conexión; si cierras sesión igual, eso se pierde.', true);
+      }
+    }
     await clearPhone();
+    await account.signOut();
   };
 
   /** Si al confirmar se eligió otra cuenta, el teléfono quedó sin cuenta: se vacía igual que al salir. */
@@ -384,6 +416,8 @@ export function App() {
     // Al entrar se espera lo de la cuenta: si no, se pedirían términos y configuración que ya están respaldados.
     if (!minimumShown || !training.loaded || !account.checked || account.restoring) return <LoadingScreen name="FitCoach" />;
     if (account.required && !account.user) return <AuthScreen account={account} />;
+    // El teléfono está vacío, así que no hay nada que perder al salir.
+    if (account.restoreFailed) return <RestoreFailedScreen onRetry={account.refresh} onSignOut={() => signOut(true)} />;
     if (!isCurrent(legal)) return <LegalScreen onAccept={() => acceptLegal({ version: LEGAL_VERSION, acceptedAt: Date.now() })} />;
     // Sin perfil y con la guía ya hecha (p. ej. una cuenta sin datos guardados), se piden los datos directamente.
     const section = editing ?? (!profile && !inSetup ? 'datos' : undefined);
@@ -512,6 +546,11 @@ export function App() {
         <p className="alert" role="alert">
           {training.storageError ?? reminderError ?? resumeError}
         </p>
+      ) : discardedData ? (
+        <button type="button" className="alert alert-dismiss" role="alert" onClick={() => setDiscardedData(false)}>
+          Algunos datos guardados en el teléfono estaban dañados y se restablecieron. Lo respaldado en tu cuenta se mantiene.{' '}
+          <span className="muted">Toca para cerrar.</span>
+        </button>
       ) : (
         voiceError && (
           // El aviso del control por voz tapa la cabecera de la sesión: se cierra al tocarlo.

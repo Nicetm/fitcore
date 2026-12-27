@@ -66,13 +66,6 @@ export function skipExercise(session: Session, exerciseIndex: number): Session {
   return { ...result, skippedSlots: [...(session.skippedSlots ?? []), skipped.slotId] };
 }
 
-/** Reemplaza un ejercicio no empezado (o lo quita si no hay alternativa). */
-export function replaceExercise(session: Session, exerciseIndex: number, replacement: SessionExercise | undefined): Session {
-  if (isStarted(session.exercises[exerciseIndex])) return session;
-  const updated = session.exercises.map((item, index) => (index === exerciseIndex ? replacement : item));
-  return rebuild(session, updated, exerciseIndex);
-}
-
 /** Recompone índices tras quitar ejercicios; nunca deja la sesión vacía. */
 function rebuild(session: Session, updated: (SessionExercise | undefined)[], focusIndex: number): Session {
   if (updated.every((item) => item === undefined)) return session;

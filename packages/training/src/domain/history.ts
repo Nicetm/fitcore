@@ -16,7 +16,7 @@ export function findLastPerformance(history: Session[], exerciseId: string, sinc
   return undefined;
 }
 
-export function startOfWeek(timestamp: number): Date {
+function startOfWeek(timestamp: number): Date {
   const date = new Date(timestamp);
   const daysSinceMonday = (date.getDay() + 6) % DAYS_PER_WEEK;
   return new Date(date.getFullYear(), date.getMonth(), date.getDate() - daysSinceMonday);
