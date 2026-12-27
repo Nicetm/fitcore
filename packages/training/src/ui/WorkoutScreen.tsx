@@ -245,9 +245,12 @@ export function WorkoutScreen(props: WorkoutScreenProps) {
         <ExerciseMenu
           exercise={exercise}
           started={item.sets.some((set) => set.done)}
+          sessionDoneSets={sets.done}
           onClose={() => setMenuOpen(false)}
           onPain={(reports) => close(() => onPain(exerciseIndex, reports))}
           onSkip={() => close(() => onSkip(exerciseIndex))}
+          onRestartExercise={() => close(() => dispatch({ type: 'restart-exercise', exerciseIndex }))}
+          onRestartSession={() => close(() => dispatch({ type: 'restart-session', now: Date.now() }))}
         />
       )}
     </div>

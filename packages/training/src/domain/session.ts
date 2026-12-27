@@ -44,7 +44,11 @@ export type SessionAction =
   | { type: 'resume'; now: number }
   | { type: 'finish'; now: number }
   /** Vuelve a la sesión desde el resumen, si se terminó por error; el rato en el resumen cuenta como pausa. */
-  | { type: 'reopen'; now: number };
+  | { type: 'reopen'; now: number }
+  /** Desmarca las series de un ejercicio para hacerlo de nuevo. */
+  | { type: 'restart-exercise'; exerciseIndex: number }
+  /** Deja la sesión como recién empezada: sin series hechas y con el tiempo desde cero. */
+  | { type: 'restart-session'; now: number };
 
 /** Duración de la sesión sin contar las pausas. */
 export function activeDuration(session: Session, now: number): number {
@@ -100,8 +104,17 @@ export function findNextExerciseIndex(session: Session, fromIndex: number): numb
   return undefined;
 }
 
-/** En pausa solo se puede reanudar, terminar, ajustar valores o mirar otro ejercicio. */
-const ALLOWED_WHILE_PAUSED: SessionAction['type'][] = ['resume', 'finish', 'update-set', 'select-exercise', 'rate-exercise', 'correct-set'];
+/** En pausa solo se puede reanudar, terminar, reiniciar, ajustar valores o mirar otro ejercicio. */
+const ALLOWED_WHILE_PAUSED: SessionAction['type'][] = [
+  'resume',
+  'finish',
+  'update-set',
+  'select-exercise',
+  'rate-exercise',
+  'correct-set',
+  'restart-exercise',
+  'restart-session',
+];
 
 export function sessionReducer(session: Session, action: SessionAction): Session {
   if (session.pausedAt !== undefined && !ALLOWED_WHILE_PAUSED.includes(action.type)) return session;
@@ -148,7 +161,35 @@ export function sessionReducer(session: Session, action: SessionAction): Session
     case 'reopen':
       if (session.finishedAt === undefined) return session;
       return { ...session, finishedAt: undefined, pausedMs: (session.pausedMs ?? 0) + Math.max(0, action.now - session.finishedAt) };
+    case 'restart-exercise':
+      return restartExercise(session, action.exerciseIndex);
+    case 'restart-session':
+      return restartSession(session, action.now);
   }
+}
+
+/** Lo que corre en la sesión (descanso, cronómetros y valoración) se corta al reiniciar. */
+const STOPPED_CLOCKS = { rest: undefined, setTimer: undefined, startedSet: undefined, completedExerciseIndex: undefined, ratingEndsAt: undefined };
+
+function clearSets(item: SessionExercise): SessionExercise {
+  return { ...item, feedback: undefined, sets: item.sets.map((set) => ({ ...set, done: false, durationMs: undefined })) };
+}
+
+function restartExercise(session: Session, exerciseIndex: number): Session {
+  return { ...updateExercise(session, exerciseIndex, clearSets), ...STOPPED_CLOCKS, currentExerciseIndex: exerciseIndex };
+}
+
+/** Conserva los ajustes de hoy (molestias, energía, ejercicios saltados y cargas editadas). */
+function restartSession(session: Session, now: number): Session {
+  return {
+    ...session,
+    ...STOPPED_CLOCKS,
+    exercises: session.exercises.map(clearSets),
+    startedAt: now,
+    pausedAt: undefined,
+    pausedMs: undefined,
+    currentExerciseIndex: 0,
+  };
 }
 
 function updateExercise(session: Session, exerciseIndex: number, update: (item: SessionExercise) => SessionExercise): Session {
