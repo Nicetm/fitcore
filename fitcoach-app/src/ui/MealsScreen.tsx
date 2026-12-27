@@ -124,11 +124,13 @@ export function MealsScreen({ meals, profile, today, now, history, activeSession
                 ))}
               </ul>
             )}
-            <ActionButton variant="ghost" icon="plus" label="Agregar alimento" onClick={() => setEditing({ kind: 'add', meal })} />
-            {mealEntries.length > 0 && (
-              <button type="button" className="text-button meal-save" onClick={() => setEditing({ kind: 'save', meal, entries: mealEntries })}>
-                Guardar esta comida
-              </button>
+            {mealEntries.length > 0 ? (
+              <div className="meal-actions">
+                <ActionButton variant="ghost" icon="plus" label="Agregar" width="grow" onClick={() => setEditing({ kind: 'add', meal })} />
+                <ActionButton variant="ghost" icon="star" label="Guardar" width="grow" onClick={() => setEditing({ kind: 'save', meal, entries: mealEntries })} />
+              </div>
+            ) : (
+              <ActionButton variant="ghost" icon="plus" label="Agregar alimento" onClick={() => setEditing({ kind: 'add', meal })} />
             )}
           </section>
         );
