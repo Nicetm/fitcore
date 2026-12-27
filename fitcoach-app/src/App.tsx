@@ -133,13 +133,10 @@ export function App() {
     setVoiceAutoStart(on);
   };
   // Al salir de la app el micrófono se suelta (el plugin nativo también lo hace); al volver, se enciende solo si así
-  // está en Ajustes. Es al dejar de verse la app, no al pausarse: el diálogo del permiso del micrófono la pausa.
+  // está en Ajustes, sin volver a saludar: el saludo es al abrir la app o al prender el micrófono. Es al dejar de verse
+  // la app, no al pausarse: el diálogo del permiso del micrófono la pausa.
   useEffect(() => {
-    const onVisibility = () => {
-      const visible = document.visibilityState === 'visible';
-      greetRef.current = visible && voiceAutoStart;
-      setVoiceOn(visible && voiceAutoStart);
-    };
+    const onVisibility = () => setVoiceOn(document.visibilityState === 'visible' && voiceAutoStart);
     document.addEventListener('visibilitychange', onVisibility);
     return () => document.removeEventListener('visibilitychange', onVisibility);
   }, [voiceAutoStart]);
