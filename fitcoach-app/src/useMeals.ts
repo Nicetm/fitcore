@@ -1,6 +1,6 @@
 import { createId } from '@fitcore/training/ui/useTraining';
 import { useState } from 'react';
-import type { Food, FoodEntry, Meal, MealLog, SavedMeal } from './domain/meals';
+import { moveEntry, type Food, type FoodEntry, type Meal, type MealLog, type SavedMeal } from './domain/meals';
 import { storage } from './storage';
 
 /** Lo comido por día, los alimentos creados o traídos por la persona y sus comidas guardadas, en el teléfono. */
@@ -45,6 +45,8 @@ export function useMeals() {
     changeAmount: (day: string, id: string, amount: number) =>
       changeDay(day, (entries) => entries.map((entry) => (entry.id === id ? { ...entry, amount } : entry))),
     remove: (day: string, id: string) => changeDay(day, (entries) => entries.filter((entry) => entry.id !== id)),
+    /** Pone el alimento en la posición `target` de su comida. */
+    move: (day: string, id: string, target: number) => changeDay(day, (entries) => moveEntry(entries, id, target)),
     /** Guarda un alimento creado por la persona y lo devuelve con su id, para anotarlo de inmediato. */
     createFood: (food: Omit<Food, 'id'>): Food => {
       const created = { ...food, id: `propio-${createId()}` };

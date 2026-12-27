@@ -121,14 +121,30 @@ export function frequentFoods(log: MealLog, foods: Food[], limit: number): Food[
     .slice(0, limit);
 }
 
-/** Por día, lo anotado en los dos registros; si un alimento anotado está en ambos, queda el de `primary`. */
+/**
+ * Por día, lo anotado en los dos registros; si un alimento anotado está en ambos, queda el de `primary`. Se respeta el
+ * orden de `primary` (la persona puede haberlo ordenado) y después van los que solo están en `other`.
+ */
 export function mergeMealLogs(primary: MealLog, other: MealLog): MealLog {
   const merged: MealLog = { ...other };
   for (const [day, entries] of Object.entries(primary)) {
     const ids = new Set(entries.map((entry) => entry.id));
-    merged[day] = [...entries, ...(other[day] ?? []).filter((entry) => !ids.has(entry.id))].sort((a, b) => a.at - b.at);
+    merged[day] = [...entries, ...(other[day] ?? []).filter((entry) => !ids.has(entry.id))];
   }
   return merged;
+}
+
+/**
+ * Mueve un alimento a la posición `target` dentro de su comida. Los de las otras comidas no se mueven: los de esta
+ * comida ocupan los mismos lugares del día, en el nuevo orden.
+ */
+export function moveEntry(entries: FoodEntry[], id: string, target: number): FoodEntry[] {
+  const moving = entries.find((entry) => entry.id === id);
+  if (!moving) return entries;
+  const sameMeal = entries.filter((entry) => entry.meal === moving.meal && entry.id !== id);
+  sameMeal.splice(Math.max(0, Math.min(target, sameMeal.length)), 0, moving);
+  let next = 0;
+  return entries.map((entry) => (entry.meal === moving.meal ? sameMeal[next++] : entry));
 }
 
 /** Lo de las dos listas (alimentos o comidas guardadas); con el mismo id queda el de `primary`. */

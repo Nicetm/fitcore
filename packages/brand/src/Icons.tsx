@@ -103,6 +103,8 @@ const PATHS = {
   close: <path d="M6 6l12 12M18 6L6 18" />,
   /** Comidas: tenedor y cuchillo. */
   meal: <path d="M5.5 3.5v5a3 3 0 0 0 6 0v-5M8.5 3.5v17M18 20.5v-17c-2.2 1-3.5 3.6-3.5 7v3.5H18" />,
+  /** Para arrastrar y ordenar: tres rayas. */
+  grip: <path d="M4.5 8h15M4.5 12h15M4.5 16h15" />,
 } satisfies Record<string, ReactNode>;
 
 export type IconName = keyof typeof PATHS;

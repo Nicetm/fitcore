@@ -439,6 +439,23 @@ body {
   flex-direction: column;
   gap: var(--space-1);
 }
+/* El ícono para arrastrar: sin desplazar la pantalla al moverlo. */
+.drag-handle {
+  flex-shrink: 0;
+  margin-left: calc(var(--space-3) * -1);
+  color: var(--muted);
+  touch-action: none;
+}
+.meal-entry {
+  position: relative;
+  background: var(--surface);
+}
+.meal-entry.is-dragging {
+  z-index: 1;
+  border-radius: var(--radius-sm);
+  background: var(--surface-3);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.4);
+}
 /* Con alimentos anotados, «Agregar» y «Guardar» (la comida) van uno al lado del otro. */
 .meal-actions {
   display: flex;

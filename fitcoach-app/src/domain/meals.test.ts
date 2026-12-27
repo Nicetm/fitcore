@@ -4,6 +4,7 @@ import {
   frequentFoods,
   mergeById,
   mergeMealLogs,
+  moveEntry,
   nutritionOf,
   savedMealsFor,
   savedMealTotal,
@@ -66,15 +67,28 @@ describe('frequentFoods', () => {
 });
 
 describe('mergeMealLogs', () => {
-  it('junta por día sin repetir y deja lo del teléfono', () => {
+  it('junta por día sin repetir, deja lo del teléfono y respeta su orden', () => {
     const phone = { '2026-12-27': [entry('a', chicken, 120, 2)] };
     const cloud = { '2026-12-27': [entry('a', chicken, 80, 2), entry('b', cola, 350, 1)], '2026-12-26': [entry('c', cola, 350)] };
     const merged = mergeMealLogs(phone, cloud);
     expect(merged['2026-12-27'].map(({ id, amount }) => [id, amount])).toEqual([
-      ['b', 350],
       ['a', 120],
+      ['b', 350],
     ]);
     expect(merged['2026-12-26']).toHaveLength(1);
+  });
+});
+
+describe('moveEntry', () => {
+  const dinner = (id: string): FoodEntry => ({ ...entry(id, chicken, 10), meal: 'cena' });
+  const day = [entry('a', chicken, 10), dinner('x'), entry('b', chicken, 10), entry('c', cola, 10)];
+
+  it('sube un alimento dentro de su comida sin mover los de otra', () => {
+    expect(moveEntry(day, 'c', 0).map(({ id }) => id)).toEqual(['c', 'x', 'a', 'b']);
+  });
+
+  it('baja un alimento y limita la posición', () => {
+    expect(moveEntry(day, 'a', 9).map(({ id }) => id)).toEqual(['b', 'x', 'c', 'a']);
   });
 });
 

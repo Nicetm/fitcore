@@ -146,6 +146,8 @@ alimentos chilenos en la lista.
   agregar, aparecen arriba en «Tus comidas guardadas» y se agregan todos con un toque; después cada alimento se ajusta
   con «Cambiar». Lo guardado en el desayuno se ofrece también en la once, lo del almuerzo también en la cena, y las
   colaciones aparte. Se borran desde la misma comida guardada.
+- **Ordenar** (hecho): cada alimento anotado se arrastra desde el ícono de tres rayas para cambiar su orden dentro de la
+  comida.
 
 - **Calorías que gasta**: la suma de lo que gasta su cuerpo en reposo (fórmula Mifflin-St Jeor, con peso, altura, edad
   y sexo) más lo que gastó en sus actividades del día.

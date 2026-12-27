@@ -8,11 +8,9 @@ import { trainingKcalOn } from '../domain/calories';
 import { FOOD_CATALOG } from '../domain/foodCatalog';
 import { restingKcal } from '../domain/health';
 import {
-  describeNutrition,
   frequentFoods,
   MEAL_LABELS,
   MEALS,
-  nutritionOf,
   savedMealsFor,
   shiftDay,
   totalOf,
@@ -22,6 +20,7 @@ import {
 import type { Profile } from '../domain/types';
 import type { Meals } from '../useMeals';
 import { AddFoodSheet, AmountSheet, SaveMealSheet } from './FoodSheets';
+import { MealEntryList } from './MealEntryList';
 
 /** Alimentos que se ofrecen sin escribir al agregar. */
 const FREQUENT_SHOWN = 8;
@@ -108,21 +107,7 @@ export function MealsScreen({ meals, profile, today, now, history, activeSession
               {mealEntries.length > 0 && <span className="muted small">{Math.round(totalOf(mealEntries).kcal).toLocaleString('es-CL')} kcal</span>}
             </div>
             {mealEntries.length > 0 && (
-              <ul className="card session-history">
-                {mealEntries.map((entry) => (
-                  <li key={entry.id} className="session-history-row">
-                    <span className="row-main row-stack">
-                      <span className="item-text">{entry.food.name}</span>
-                      <span className="muted small">
-                        {entry.amount.toLocaleString('es-CL')} {entry.food.unit} · {describeNutrition(nutritionOf(entry.food, entry.amount))}
-                      </span>
-                    </span>
-                    <button type="button" className="text-button" aria-label={`Cambiar ${entry.food.name}`} onClick={() => setEditing({ kind: 'entry', entry })}>
-                      Cambiar
-                    </button>
-                  </li>
-                ))}
-              </ul>
+              <MealEntryList entries={mealEntries} onChange={(entry) => setEditing({ kind: 'entry', entry })} onMove={(id, target) => meals.move(day, id, target)} />
             )}
             {mealEntries.length > 0 ? (
               <div className="meal-actions">
