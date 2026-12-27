@@ -7,10 +7,21 @@ import { useState } from 'react';
 import { trainingKcalOn } from '../domain/calories';
 import { FOOD_CATALOG } from '../domain/foodCatalog';
 import { restingKcal } from '../domain/health';
-import { describeNutrition, frequentFoods, MEAL_LABELS, MEALS, nutritionOf, shiftDay, totalOf, type FoodEntry, type Meal } from '../domain/meals';
+import {
+  describeNutrition,
+  frequentFoods,
+  MEAL_LABELS,
+  MEALS,
+  nutritionOf,
+  savedMealsFor,
+  shiftDay,
+  totalOf,
+  type FoodEntry,
+  type Meal,
+} from '../domain/meals';
 import type { Profile } from '../domain/types';
 import type { Meals } from '../useMeals';
-import { AddFoodSheet, AmountSheet } from './FoodSheets';
+import { AddFoodSheet, AmountSheet, SaveMealSheet } from './FoodSheets';
 
 /** Alimentos que se ofrecen sin escribir al agregar. */
 const FREQUENT_SHOWN = 8;
@@ -26,8 +37,8 @@ interface MealsScreenProps {
   activeSession?: Session;
 }
 
-/** Qué se está editando: agregar a una comida o cambiar un alimento ya anotado. */
-type Editing = { kind: 'add'; meal: Meal } | { kind: 'entry'; entry: FoodEntry };
+/** Qué se está editando: agregar a una comida, cambiar un alimento ya anotado o guardar una comida para repetirla. */
+type Editing = { kind: 'add'; meal: Meal } | { kind: 'entry'; entry: FoodEntry } | { kind: 'save'; meal: Meal; entries: FoodEntry[] };
 
 /** «Hoy», «Ayer» o la fecha. */
 function dayLabel(day: string, today: string): string {
@@ -114,6 +125,11 @@ export function MealsScreen({ meals, profile, today, now, history, activeSession
               </ul>
             )}
             <ActionButton variant="ghost" icon="plus" label="Agregar alimento" onClick={() => setEditing({ kind: 'add', meal })} />
+            {mealEntries.length > 0 && (
+              <button type="button" className="text-button meal-save" onClick={() => setEditing({ kind: 'save', meal, entries: mealEntries })}>
+                Guardar esta comida
+              </button>
+            )}
           </section>
         );
       })}
@@ -131,6 +147,23 @@ export function MealsScreen({ meals, profile, today, now, history, activeSession
           }}
           onCreate={(food, amount) => {
             meals.add(day, editing.meal, meals.createFood(food), amount);
+            setEditing(undefined);
+          }}
+          saved={savedMealsFor(meals.savedMeals, editing.meal)}
+          onAddSaved={(saved) => {
+            meals.addSavedMeal(day, editing.meal, saved);
+            setEditing(undefined);
+          }}
+          onRemoveSaved={meals.removeSavedMeal}
+          onClose={() => setEditing(undefined)}
+        />
+      )}
+      {editing?.kind === 'save' && (
+        <SaveMealSheet
+          meal={editing.meal}
+          entries={editing.entries}
+          onSave={(name) => {
+            meals.saveMeal(name, editing.meal, editing.entries);
             setEditing(undefined);
           }}
           onClose={() => setEditing(undefined)}

@@ -1,6 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import { FOOD_CATALOG } from './foodCatalog';
-import { frequentFoods, mergeMealLogs, nutritionOf, searchFoods, shiftDay, totalOf, type Food, type FoodEntry } from './meals';
+import {
+  frequentFoods,
+  mergeById,
+  mergeMealLogs,
+  nutritionOf,
+  savedMealsFor,
+  savedMealTotal,
+  searchFoods,
+  shiftDay,
+  totalOf,
+  type Food,
+  type FoodEntry,
+  type SavedMeal,
+} from './meals';
 
 const chicken: Food = { id: 'pollo', name: 'Pollo, pechuga asada sin piel', kcal: 165, protein: 31, unit: 'g', amount: 86, portion: '½ pechuga' };
 const cola: Food = { id: 'cola', name: 'Bebida cola', kcal: 42, protein: 0, unit: 'ml', gramsPerMl: 1.038, amount: 356, portion: '1 lata' };
@@ -62,6 +75,30 @@ describe('mergeMealLogs', () => {
       ['a', 120],
     ]);
     expect(merged['2026-12-26']).toHaveLength(1);
+  });
+});
+
+describe('savedMealsFor', () => {
+  const saved = (id: string, meal: SavedMeal['meal']): SavedMeal => ({ id, name: id, meal, items: [{ food: chicken, amount: 55 }] });
+  const all = [saved('a', 'almuerzo'), saved('d', 'desayuno'), saved('c', 'colaciones')];
+
+  it('ofrece lo del almuerzo en la cena y lo del desayuno en la once', () => {
+    expect(savedMealsFor(all, 'cena').map(({ id }) => id)).toEqual(['a']);
+    expect(savedMealsFor(all, 'once').map(({ id }) => id)).toEqual(['d']);
+    expect(savedMealsFor(all, 'colaciones').map(({ id }) => id)).toEqual(['c']);
+  });
+
+  it('suma sus alimentos', () => {
+    expect(savedMealTotal(all[0]).kcal).toBeCloseTo(90.75);
+  });
+});
+
+describe('mergeById', () => {
+  it('junta sin repetir y deja lo de primary', () => {
+    expect(mergeById([{ id: 'a', v: 1 }], [{ id: 'a', v: 2 }, { id: 'b', v: 3 }])).toEqual([
+      { id: 'a', v: 1 },
+      { id: 'b', v: 3 },
+    ]);
   });
 });
 

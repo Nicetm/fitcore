@@ -1,7 +1,7 @@
 import type { BodyCheck } from './domain/bodyChecks';
 import type { GuideStep } from './domain/guide';
 import type { LegalAcceptance } from './domain/legal';
-import type { Food, MealLog } from './domain/meals';
+import type { Food, MealLog, SavedMeal } from './domain/meals';
 import { DEFAULT_VOICE_NAME, type VoiceName } from './domain/voice';
 import { DEFAULT_REMINDERS, type ReminderSettings } from './domain/reminders';
 import { migrateProfile, type StoredProfile } from './domain/profile';
@@ -25,6 +25,7 @@ const KEYS = {
   account: 'fitcoach.account',
   meals: 'fitcoach.meals',
   foods: 'fitcoach.foods',
+  savedMeals: 'fitcoach.savedMeals',
 } as const;
 
 /** Datos guardados que no se pudieron leer: se descartaron y la app avisa (`storage.hasDiscarded`). */
@@ -74,6 +75,8 @@ export const storage = {
   /** Alimentos creados por la persona o traídos de Open Food Facts (los de la lista vienen con la app). */
   loadFoods: () => read<Food[]>(KEYS.foods, []),
   saveFoods: (foods: Food[]) => write(KEYS.foods, foods),
+  loadSavedMeals: () => read<SavedMeal[]>(KEYS.savedMeals, []),
+  saveSavedMeals: (saved: SavedMeal[]) => write(KEYS.savedMeals, saved),
   /** Cuenta dueña de los datos del teléfono (`uid`); sigue guardada al cerrar sesión, para reconocerla al volver. */
   loadAccount: () => read<string | null>(KEYS.account, null),
   saveAccount: (uid: string) => write(KEYS.account, uid),

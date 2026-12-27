@@ -8,10 +8,14 @@ import {
   MAX_AMOUNT,
   MEAL_LABELS,
   nutritionOf,
+  savedMealTotal,
   searchFoods,
+  totalOf,
   type Food,
+  type FoodEntry,
   type FoodUnit,
   type Meal,
+  type SavedMeal,
 } from '../domain/meals';
 import { FoodSearchError, searchProducts } from '../openFoodFacts';
 import { NumberField } from './NumberField';
@@ -39,17 +43,39 @@ interface AddFoodSheetProps {
   frequent: Food[];
   onAdd: (food: Food, amount: number) => void;
   onCreate: (food: Omit<Food, 'id'>, amount: number) => void;
+  /** Comidas guardadas que se ofrecen en esta comida. */
+  saved: SavedMeal[];
+  onAddSaved: (saved: SavedMeal) => void;
+  onRemoveSaved: (id: string) => void;
   onClose: () => void;
 }
 
-/** Agregar un alimento a una comida: se busca escribiendo, se elige y se ajusta la cantidad; si no está, se crea. */
-export function AddFoodSheet({ meal, foods, frequent, onAdd, onCreate, onClose }: AddFoodSheetProps) {
+/**
+ * Agregar a una comida: una comida guardada con un toque, o un alimento que se busca escribiendo, se elige y se ajusta
+ * su cantidad; si no está, se crea.
+ */
+export function AddFoodSheet({ meal, foods, frequent, onAdd, onCreate, saved, onAddSaved, onRemoveSaved, onClose }: AddFoodSheetProps) {
   const [query, setQuery] = useState('');
   const [chosen, setChosen] = useState<Food>();
   const [creating, setCreating] = useState(false);
   const [online, setOnline] = useState<OnlineSearch>();
+  const [previewing, setPreviewing] = useState<SavedMeal>();
   const eyebrow = MEAL_LABELS[meal];
 
+  if (previewing) {
+    return (
+      <SavedMealSheet
+        saved={previewing}
+        eyebrow={eyebrow}
+        onAdd={() => onAddSaved(previewing)}
+        onRemove={() => {
+          onRemoveSaved(previewing.id);
+          setPreviewing(undefined);
+        }}
+        onClose={onClose}
+      />
+    );
+  }
   if (chosen) {
     return <AmountSheet food={chosen} amount={chosen.amount} eyebrow={eyebrow} actionLabel="Agregar" onSave={(amount) => onAdd(chosen, amount)} onClose={onClose} />;
   }
@@ -79,6 +105,21 @@ export function AddFoodSheet({ meal, foods, frequent, onAdd, onCreate, onClose }
         value={query}
         onChange={(event) => setQuery(event.target.value)}
       />
+      {!searching && saved.length > 0 && (
+        <>
+          <p className="eyebrow sheet-label">Tus comidas guardadas</p>
+          <div className="menu-list">
+            {saved.map((item) => (
+              <button key={item.id} type="button" className="menu-item" onClick={() => setPreviewing(item)}>
+                <strong>{item.name}</strong>
+                <span className="muted small">
+                  {item.items.length} {item.items.length === 1 ? 'alimento' : 'alimentos'} · {Math.round(savedMealTotal(item).kcal).toLocaleString('es-CL')} kcal
+                </span>
+              </button>
+            ))}
+          </div>
+        </>
+      )}
       {!searching && frequent.length > 0 && <p className="eyebrow sheet-label">Los que más usas</p>}
       {searching && shown.length === 0 && <p className="muted small spaced">No está en la lista. Búscalo en Open Food Facts o créalo con los datos de su etiqueta.</p>}
       <div className="menu-list food-results">
@@ -163,6 +204,66 @@ export function AmountSheet({ food, amount, eyebrow, actionLabel, onSave, onRemo
         <p className="item-text">{valid ? describeNutrition(nutritionOf(food, parsed)) : `Escribe una cantidad entre 1 y ${MAX_AMOUNT} ${food.unit}.`}</p>
         {onRemove && <ActionButton variant="ghost" icon="close" label="Quitar de la comida" onClick={onRemove} />}
       </div>
+    </Sheet>
+  );
+}
+
+interface SavedMealSheetProps {
+  saved: SavedMeal;
+  eyebrow: string;
+  onAdd: () => void;
+  onRemove: () => void;
+  onClose: () => void;
+}
+
+/** Lo que trae una comida guardada, antes de agregarla; también se borra desde aquí. */
+function SavedMealSheet({ saved, eyebrow, onAdd, onRemove, onClose }: SavedMealSheetProps) {
+  return (
+    <Sheet
+      eyebrow={eyebrow}
+      title={saved.name}
+      subtitle={`${describeNutrition(savedMealTotal(saved))}. Después puedes cambiar la cantidad de cada alimento.`}
+      onClose={onClose}
+      action={<ActionButton icon="plus" label="Agregar" width="grow" onClick={onAdd} />}
+    >
+      <ul className="info-list">
+        {saved.items.map(({ food, amount }, index) => (
+          <li key={index} className="day-exercise">
+            <span className="item-text">{food.name}</span>
+            <span className="muted small">
+              {amount.toLocaleString('es-CL')} {food.unit} · {describeNutrition(nutritionOf(food, amount))}
+            </span>
+          </li>
+        ))}
+      </ul>
+      <ActionButton variant="ghost" icon="close" label="Borrar comida guardada" onClick={onRemove} />
+    </Sheet>
+  );
+}
+
+interface SaveMealSheetProps {
+  meal: Meal;
+  entries: FoodEntry[];
+  onSave: (name: string) => void;
+  onClose: () => void;
+}
+
+/** Guardar lo anotado en una comida con un nombre, para agregarlo otro día con un toque. */
+export function SaveMealSheet({ meal, entries, onSave, onClose }: SaveMealSheetProps) {
+  const [name, setName] = useState('');
+  const offeredIn = meal === 'colaciones' ? 'en las colaciones' : meal === 'desayuno' || meal === 'once' ? 'en el desayuno y la once' : 'en el almuerzo y la cena';
+  return (
+    <Sheet
+      eyebrow={MEAL_LABELS[meal]}
+      title="Guardar esta comida"
+      subtitle={`${entries.length} ${entries.length === 1 ? 'alimento' : 'alimentos'} · ${describeNutrition(totalOf(entries))}. La tendrás a mano ${offeredIn}.`}
+      onClose={onClose}
+      action={<ActionButton icon="check" label="Guardar" width="grow" disabled={name.trim() === ''} onClick={() => onSave(name.trim())} />}
+    >
+      <label className="field">
+        <span className="eyebrow">Nombre</span>
+        <input className="text-field" placeholder="Por ejemplo: Almuerzo de pollo" maxLength={60} value={name} onChange={(event) => setName(event.target.value)} />
+      </label>
     </Sheet>
   );
 }

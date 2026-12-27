@@ -131,8 +131,36 @@ export function mergeMealLogs(primary: MealLog, other: MealLog): MealLog {
   return merged;
 }
 
-/** Los alimentos creados en los dos registros; con el mismo id queda el de `primary`. */
-export function mergeFoods(primary: Food[], other: Food[]): Food[] {
-  const ids = new Set(primary.map((food) => food.id));
-  return [...primary, ...other.filter((food) => !ids.has(food.id))];
+/** Lo de las dos listas (alimentos o comidas guardadas); con el mismo id queda el de `primary`. */
+export function mergeById<T extends { id: string }>(primary: T[], other: T[]): T[] {
+  const ids = new Set(primary.map((item) => item.id));
+  return [...primary, ...other.filter((item) => !ids.has(item.id))];
+}
+
+/** Una comida que se repite (por ejemplo el almuerzo de siempre), para agregar todos sus alimentos con un toque. */
+export interface SavedMeal {
+  id: string;
+  name: string;
+  /** Comida en que se guardó; se ofrece en las del mismo tipo (ver `sameKind`). */
+  meal: Meal;
+  items: { food: Food; amount: number }[];
+}
+
+/** Desayuno y once son parecidos, igual que almuerzo y cena; las colaciones van aparte. */
+const MEAL_KIND: Record<Meal, 'liviana' | 'fuerte' | 'colacion'> = {
+  desayuno: 'liviana',
+  once: 'liviana',
+  almuerzo: 'fuerte',
+  cena: 'fuerte',
+  colaciones: 'colacion',
+};
+
+/** Las comidas guardadas que se ofrecen en `meal`: las guardadas en una comida del mismo tipo. */
+export function savedMealsFor(saved: SavedMeal[], meal: Meal): SavedMeal[] {
+  return saved.filter((item) => MEAL_KIND[item.meal] === MEAL_KIND[meal]);
+}
+
+/** kcal y proteína de una comida guardada. */
+export function savedMealTotal(saved: SavedMeal): Nutrition {
+  return totalOf(saved.items.map(({ food, amount }, index) => ({ id: String(index), meal: saved.meal, at: 0, food, amount })));
 }

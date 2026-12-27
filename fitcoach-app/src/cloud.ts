@@ -6,7 +6,7 @@ import type { BodyCheck } from './domain/bodyChecks';
 import type { ReminderSettings } from './domain/reminders';
 import type { GuideStep } from './domain/guide';
 import type { LegalAcceptance } from './domain/legal';
-import type { Food, FoodEntry, MealLog } from './domain/meals';
+import type { Food, FoodEntry, MealLog, SavedMeal } from './domain/meals';
 import type { VoiceName } from './domain/voice';
 import { migrateProfile, type StoredProfile } from './domain/profile';
 import type { Profile, WaterLog } from './domain/types';
@@ -48,8 +48,10 @@ export interface CloudData {
   coachVoice?: string;
   /** Encender el control por voz al abrir la app; falta en los respaldos anteriores. */
   voiceAutoStart?: boolean;
-  /** Alimentos creados por la persona; falta en los respaldos anteriores a las comidas. */
+  /** Alimentos creados o traídos por la persona; falta en los respaldos anteriores a las comidas. */
   foods?: Food[];
+  /** Comidas guardadas para repetir; falta en los respaldos anteriores a ellas. */
+  savedMeals?: SavedMeal[];
   preferences: Preferences;
   unit: WeightUnit;
   updatedAt: number;

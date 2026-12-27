@@ -142,6 +142,10 @@ alimentos chilenos en la lista.
   Los productos envasados (barras de proteína, yogures de marca, etc.) se buscan, a pedido y con internet, en Open Food
   Facts (productos vendidos en Chile, licencia ODbL; solo se envía el texto buscado). El elegido queda guardado para
   encontrarlo después sin internet. Esa búsqueda acepta pocas consultas por minuto: si se pasa, la app pide esperar.
+- **Comidas guardadas** (hecho): «Guardar esta comida» guarda con un nombre los alimentos y cantidades de una comida. Al
+  agregar, aparecen arriba en «Tus comidas guardadas» y se agregan todos con un toque; después cada alimento se ajusta
+  con «Cambiar». Lo guardado en el desayuno se ofrece también en la once, lo del almuerzo también en la cena, y las
+  colaciones aparte. Se borran desde la misma comida guardada.
 
 - **Calorías que gasta**: la suma de lo que gasta su cuerpo en reposo (fórmula Mifflin-St Jeor, con peso, altura, edad
   y sexo) más lo que gastó en sus actividades del día.

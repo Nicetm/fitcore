@@ -1,17 +1,26 @@
 import { createId } from '@fitcore/training/ui/useTraining';
 import { useState } from 'react';
-import type { Food, FoodEntry, Meal, MealLog } from './domain/meals';
+import type { Food, FoodEntry, Meal, MealLog, SavedMeal } from './domain/meals';
 import { storage } from './storage';
 
-/** Lo comido por día y los alimentos creados por la persona, guardados en el teléfono. */
+/** Lo comido por día, los alimentos creados o traídos por la persona y sus comidas guardadas, en el teléfono. */
 export function useMeals() {
   const [meals, setMeals] = useState<MealLog>(storage.loadMeals);
   const [foods, setFoods] = useState<Food[]>(storage.loadFoods);
+  const [savedMeals, setSavedMeals] = useState<SavedMeal[]>(storage.loadSavedMeals);
 
   const changeMeals = (update: (current: MealLog) => MealLog) =>
     setMeals((current) => {
       const next = update(current);
       storage.saveMeals(next);
+      return next;
+    });
+  const changeDay = (day: string, update: (entries: FoodEntry[]) => FoodEntry[]) =>
+    changeMeals((current) => ({ ...current, [day]: update(current[day] ?? []) }));
+  const changeSaved = (update: (current: SavedMeal[]) => SavedMeal[]) =>
+    setSavedMeals((current) => {
+      const next = update(current);
+      storage.saveSavedMeals(next);
       return next;
     });
   /** Agrega el alimento a los guardados; si ya estaba (mismo id), no lo repite. */
@@ -22,14 +31,17 @@ export function useMeals() {
       storage.saveFoods(next);
       return next;
     });
-  const changeDay = (day: string, update: (entries: FoodEntry[]) => FoodEntry[]) =>
-    changeMeals((current) => ({ ...current, [day]: update(current[day] ?? []) }));
+  /** Anota los alimentos en la comida del día, en ese orden. */
+  const addAll = (day: string, meal: Meal, items: { food: Food; amount: number }[]) => {
+    const at = Date.now();
+    changeDay(day, (entries) => [...entries, ...items.map(({ food, amount }, index) => ({ id: createId(), meal, at: at + index, amount, food }))]);
+  };
 
   return {
     meals,
     foods,
-    add: (day: string, meal: Meal, food: Food, amount: number) =>
-      changeDay(day, (entries) => [...entries, { id: createId(), meal, at: Date.now(), amount, food }]),
+    savedMeals,
+    add: (day: string, meal: Meal, food: Food, amount: number) => addAll(day, meal, [{ food, amount }]),
     changeAmount: (day: string, id: string, amount: number) =>
       changeDay(day, (entries) => entries.map((entry) => (entry.id === id ? { ...entry, amount } : entry))),
     remove: (day: string, id: string) => changeDay(day, (entries) => entries.filter((entry) => entry.id !== id)),
@@ -41,12 +53,20 @@ export function useMeals() {
     },
     /** Guarda un producto traído de Open Food Facts, para encontrarlo después sin internet. */
     saveFood,
+    /** Guarda lo anotado en una comida para repetirlo otro día. */
+    saveMeal: (name: string, meal: Meal, entries: FoodEntry[]) =>
+      changeSaved((current) => [...current, { id: createId(), name, meal, items: entries.map(({ food, amount }) => ({ food, amount })) }]),
+    removeSavedMeal: (id: string) => changeSaved((current) => current.filter((saved) => saved.id !== id)),
+    /** Anota en la comida del día todos los alimentos de una comida guardada. */
+    addSavedMeal: (day: string, meal: Meal, saved: SavedMeal) => addAll(day, meal, saved.items),
     /** Reemplaza todo (al traer el respaldo de la cuenta o al vaciar el teléfono). */
-    replace: (nextMeals: MealLog, nextFoods: Food[]) => {
+    replace: (nextMeals: MealLog, nextFoods: Food[], nextSaved: SavedMeal[]) => {
       storage.saveMeals(nextMeals);
       storage.saveFoods(nextFoods);
+      storage.saveSavedMeals(nextSaved);
       setMeals(nextMeals);
       setFoods(nextFoods);
+      setSavedMeals(nextSaved);
     },
   };
 }

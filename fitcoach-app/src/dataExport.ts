@@ -4,7 +4,7 @@ import { Share } from '@capacitor/share';
 import type { Preferences, Session, WeightUnit } from '@fitcore/training/domain/types';
 import type { BodyCheck } from './domain/bodyChecks';
 import type { LegalAcceptance } from './domain/legal';
-import type { Food, MealLog } from './domain/meals';
+import type { Food, MealLog, SavedMeal } from './domain/meals';
 import type { ReminderSettings } from './domain/reminders';
 import type { Profile, WaterLog } from './domain/types';
 
@@ -23,9 +23,10 @@ export interface ExportedData {
   unit: WeightUnit;
   /** Sesiones terminadas y la que está en curso, si hay. */
   sessions: Session[];
-  /** Lo comido por día y los alimentos creados por la persona. */
+  /** Lo comido por día, los alimentos creados o traídos por la persona y sus comidas guardadas. */
   meals: MealLog;
   foods: Food[];
+  savedMeals: SavedMeal[];
 }
 
 /** Lo que responde el plugin al cerrar el menú de compartir sin elegir nada: no es un error. */

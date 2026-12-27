@@ -234,9 +234,9 @@ export function App() {
 
   const account = useCloudAccount({
     training,
-    local: { profile, water, reminders: reminderSettings, checks, legal, avatar, guide, voiceName, coachVoice, voiceAutoStart, meals: meals.meals, foods: meals.foods },
+    local: { profile, water, reminders: reminderSettings, checks, legal, avatar, guide, voiceName, coachVoice, voiceAutoStart, meals: meals.meals, foods: meals.foods, savedMeals: meals.savedMeals },
     applyLocal: (data) => {
-      meals.replace(data.meals, data.foods);
+      meals.replace(data.meals, data.foods, data.savedMeals);
       if (data.legal) acceptLegal(data.legal);
       changeAvatar(data.avatar);
       storage.saveGuide(data.guide);
@@ -377,7 +377,7 @@ export function App() {
     setProfile(null);
     setWater({});
     setChecks([]);
-    meals.replace({}, []);
+    meals.replace({}, [], []);
     setReminderSettings(DEFAULT_REMINDERS);
     setVoiceName(DEFAULT_VOICE_NAME);
     setCoachVoice(null);
@@ -511,6 +511,7 @@ export function App() {
                   sessions: [...training.history, ...(training.session ? [training.session] : [])],
                   meals: meals.meals,
                   foods: meals.foods,
+                  savedMeals: meals.savedMeals,
                 },
                 today,
               )
