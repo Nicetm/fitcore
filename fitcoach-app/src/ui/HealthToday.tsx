@@ -29,6 +29,10 @@ export function HealthToday({ profile, today, now, history, activeSession, water
   return (
     <section className="exercise-section">
       <h2 className="section-title">Tu salud hoy</h2>
+      <p className="banner">
+        Las kcal del día suman lo que gasta tu cuerpo en reposo en 24 horas ({resting} kcal) y lo que entrenes hoy. Son estimaciones, no consejo
+        médico.
+      </p>
       <div className="stats health-stats">
         <Stat icon="flame" value={resting + trainingKcal} label="kcal estimadas del día" />
         <Stat icon="dumbbell" value={trainingKcal} label="kcal entrenando" />
@@ -57,8 +61,6 @@ export function HealthToday({ profile, today, now, history, activeSession, water
           </p>
         )}
       </div>
-      <p className="banner">Las kcal del día suman lo que gasta tu cuerpo en reposo en 24 horas ({resting} kcal) y lo que entrenes hoy. Son estimaciones, no consejo
-        médico.</p>
     </section>
   );
 }
