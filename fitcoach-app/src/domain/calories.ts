@@ -1,3 +1,4 @@
+import { isSameDay } from '@fitcore/training/domain/history';
 import { activeDuration } from '@fitcore/training/domain/session';
 import type { Session } from '@fitcore/training/domain/types';
 import type { Place } from './types';
@@ -24,4 +25,11 @@ export function sessionKcal(session: Session, now: number, weightKg: number): nu
   const weightsMs = Math.max(0, activeDuration(session, now) - cardioMs);
   const cardioMetHours = cardio.reduce((total, { exerciseId, seconds }) => total + (CARDIO_METS[exerciseId] * seconds * 1000) / MS_PER_HOUR, 0);
   return Math.round(weightKg * (METS[session.placeId] * (weightsMs / MS_PER_HOUR) + cardioMetHours));
+}
+
+/** Calorías de las sesiones de hoy. La sesión en curso también suma: si no, entrenando se verían 0 hasta terminar. */
+export function trainingKcalToday(history: Session[], activeSession: Session | undefined, now: number, weightKg: number): number {
+  return [...history, ...(activeSession && !activeSession.finishedAt ? [activeSession] : [])]
+    .filter((session) => isSameDay(new Date(now), session.startedAt))
+    .reduce((total, session) => total + sessionKcal(session, now, weightKg), 0);
 }

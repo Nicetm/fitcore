@@ -52,6 +52,8 @@ interface HomeScreenProps {
   showWeekStats?: boolean;
   /** Nombre para el saludo («Buenas tardes, Juan»). */
   userName?: string;
+  /** Botón extra junto al saludo (p. ej. el control por voz de FitCoach). */
+  headerAction?: ReactNode;
 }
 
 const WEEKDAY_INITIALS = ['L', 'M', 'M', 'J', 'V', 'S', 'D'];
@@ -67,8 +69,11 @@ export function HomeScreen(props: HomeScreenProps) {
   return (
     <div className="screen home">
       <header className="home-header">
-        <p className="eyebrow">{formatLongDate(now)}</p>
-        <h1 className="title">{props.userName ? `${greeting(now)}, ${props.userName}` : greeting(now)}</h1>
+        <div className="home-heading">
+          <p className="eyebrow">{formatLongDate(now)}</p>
+          <h1 className="title">{props.userName ? `${greeting(now)}, ${props.userName}` : greeting(now)}</h1>
+        </div>
+        {props.headerAction}
       </header>
 
       <WeekStrip history={history} now={now} setup={setup} unit={unit} detailed={showWeekDetail} />

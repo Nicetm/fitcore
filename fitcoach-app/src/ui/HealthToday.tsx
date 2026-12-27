@@ -1,8 +1,7 @@
 import { Icon } from '@fitcore/brand/Icons';
-import { isSameDay } from '@fitcore/training/domain/history';
 import type { Session } from '@fitcore/training/domain/types';
 import { Stat } from '@fitcore/training/ui/Stat';
-import { sessionKcal } from '../domain/calories';
+import { trainingKcalToday } from '../domain/calories';
 import { GLASS_ML, restingKcal, waterGoalMl } from '../domain/health';
 import { glassesLeft } from '../domain/reminders';
 import type { Profile } from '../domain/types';
@@ -20,10 +19,7 @@ interface HealthTodayProps {
 
 /** La salud del día: calorías (reposo y sesiones de hoy) y el avance de la meta de agua, que se suma desde los avisos. */
 export function HealthToday({ profile, today, now, history, activeSession, waterMl }: HealthTodayProps) {
-  // La sesión en curso también suma: si no, entrenando se ven 0 kcal hasta terminar.
-  const trainingKcal = [...history, ...(activeSession && !activeSession.finishedAt ? [activeSession] : [])]
-    .filter((session) => isSameDay(new Date(now), session.startedAt))
-    .reduce((total, session) => total + sessionKcal(session, now, profile.weightKg), 0);
+  const trainingKcal = trainingKcalToday(history, activeSession, now, profile.weightKg);
   const resting = restingKcal(profile, today);
   const waterGoal = waterGoalMl(profile);
   /** El registro llega hasta la meta: lo que tome de más no cuenta. */

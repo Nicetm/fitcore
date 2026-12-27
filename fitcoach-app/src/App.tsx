@@ -11,6 +11,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { sortChecks, type BodyCheck } from './domain/bodyChecks';
 import { GLASS_ML, waterGoalMl } from './domain/health';
 import { sessionKcal } from './domain/calories';
+import { buildDayInfo } from './domain/voiceDay';
 import { buildSetup } from './domain/plan';
 import { DEFAULT_REMINDERS, plannedReminders, type ReminderSettings } from './domain/reminders';
 import type { Session } from '@fitcore/training/domain/types';
@@ -94,14 +95,40 @@ export function App() {
   const today = todayInChile(new Date(training.now));
 
   const workoutRunning = training.inWorkout && training.session !== undefined && training.session.finishedAt === undefined;
+  const inSetup = !guide.includes('listo');
+  /** Fuera de la sesión el coach también escucha, salvo en la guía, editando el perfil o en el resumen de la sesión. */
+  const voiceAvailable = profile !== null && !inSetup && editing === undefined && training.session?.finishedAt === undefined;
+  /** «Empezar entrenamiento» por voz: lo mismo que el botón del inicio. */
+  const startWorkoutByVoice = () => {
+    setInSettings(false);
+    setTab('home');
+    if (training.session) training.setInWorkout(true);
+    else if (training.preferences.askDayCheck) training.setCheckingDay(true);
+    else training.startSession(undefined);
+  };
   useVoiceControl({
-    enabled: voiceOn && workoutRunning,
+    enabled: voiceOn && voiceAvailable,
     name: voiceName,
     voice: coachVoice,
     userName: profile?.name ?? '',
     greetRef,
-    session: training.session,
+    session: workoutRunning ? training.session : undefined,
+    day: profile
+      ? buildDayInfo({
+          profile,
+          today,
+          now: training.now,
+          day: training.day,
+          plan: training.plan,
+          session: training.session,
+          history: training.history,
+          weeklyTarget: training.weeklyTarget ?? null,
+          asksDayCheck: training.preferences.askDayCheck,
+          waterMl: water[today] ?? 0,
+        })
+      : undefined,
     dispatch: training.dispatch,
+    onStartWorkout: startWorkoutByVoice,
     onError: (message) => {
       setVoiceOn(false);
       setVoiceError(message);
@@ -128,6 +155,8 @@ export function App() {
     greetRef.current = !voiceOn;
     setVoiceOn(!voiceOn);
   };
+  /** Interruptor del control por voz: en la cabecera de la sesión y junto al saludo del inicio. */
+  const voiceButton = <VoiceButton on={voiceOn} onToggle={toggleVoice} />;
   const changeVoiceAutoStart = (on: boolean) => {
     storage.saveVoiceAutoStart(on);
     setVoiceAutoStart(on);
@@ -170,7 +199,6 @@ export function App() {
     });
   };
   const setupDone = SETUP_STEPS.filter((step) => guide.includes(step));
-  const inSetup = !guide.includes('listo');
 
   /** Paso de la guía: los datos y la rutina abren su parte del perfil; las medidas, el registro de control. */
   const startSetupStep = (step: SetupStep) => {
@@ -394,7 +422,7 @@ export function App() {
     if (sessionOnScreen(training, setup)) {
       return (
         <>
-          <SessionScreens training={training} setup={setup} headerAction={<VoiceButton on={voiceOn} onToggle={toggleVoice} />} />
+          <SessionScreens training={training} setup={setup} headerAction={voiceButton} />
           {training.inWorkout && !training.session?.finishedAt && !guide.includes('sesion') && (
             <GuideTour stops={workoutTour(voiceName)} onDone={() => completeGuide('sesion')} />
           )}
@@ -446,6 +474,7 @@ export function App() {
             showWeekDetail
             userName={profile.name}
             onResumeFinished={resumeFinished}
+            headerAction={voiceButton}
           />
         ) : (
           <NoRoutinesScreen onEdit={() => setEditing('plan')} />

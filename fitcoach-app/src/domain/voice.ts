@@ -34,6 +34,8 @@ export type VoiceCommand =
   | 'finish-session'
   /** «Sí» después de preguntar si termina con series pendientes. */
   | 'finish-session-confirmed'
+  /** El agua del día. */
+  | 'water'
   | RateCommand
   | SocialCommand;
 
@@ -63,7 +65,7 @@ function isSocial(command: VoiceCommand): command is SocialCommand {
 /** Conversación después del nombre («coach, ¿cómo voy?»). Va antes que las órdenes: «qué sigue» no es «sigue». */
 const SOCIAL: [VoiceCommand, string[]][] = [
   ['progress', ['cómo voy', 'cuánto me falta', 'cuánto falta']],
-  ['whats-next', ['qué sigue', 'qué me toca', 'qué toca']],
+  ['whats-next', ['qué me toca hoy', 'qué toca hoy', 'qué sigue', 'qué me toca', 'qué toca']],
   ['motivate', ['dame ánimo', 'ánimo']],
   ['joke', ['cuéntame un chiste', 'un chiste']],
   ['thanks', ['gracias']],
@@ -88,8 +90,9 @@ const PHRASES: [VoiceCommand, string[]][] = [
   ['skip-rest', ['saltar descanso', 'salta el descanso', 'saltar el descanso', 'sin descanso']],
   ['next-set', ['siguiente serie', 'otra serie']],
   ['next', ['siguiente ejercicio', 'otro ejercicio']],
+  ['water', ['cuánta agua llevo', 'cuánta agua', 'agua']],
   ['finish-set', ['terminar serie', 'terminar la serie', 'termine la serie', 'termine', 'serie lista', 'listo', 'lista']],
-  ['start', ['comenzar', 'comienza', 'empezar', 'empieza']],
+  ['start', ['empezar entrenamiento', 'comenzar entrenamiento', 'comenzar', 'comienza', 'empezar', 'empieza']],
   ['pause', ['pausa', 'pausar']],
   ['resume', ['continuar', 'continua', 'seguir', 'sigue', 'reanudar']],
   ['finish-which', ['terminar']],
@@ -222,8 +225,10 @@ export const VOICE_COMMAND_HELP: { say: string; does: string }[] = [
   { say: 'continuar', does: 'Reanuda la sesión.' },
   { say: 'terminar', does: 'Te pregunta si terminar la serie, el ejercicio o la sesión; respondes sin decir el nombre.' },
   { say: 'terminar sesión', does: 'Termina el entrenamiento. Si quedan series, pide que digas «sí».' },
-  { say: '¿cómo voy?', does: 'Te dice cuántas series llevas, cuántas te faltan y el tiempo.' },
-  { say: '¿qué sigue?', does: 'Te dice qué serie o ejercicio viene y con qué carga.' },
+  { say: '¿cómo voy?', does: 'En la sesión, las series que llevas y el tiempo. Fuera de ella, tus días de la semana, calorías y agua.' },
+  { say: '¿qué sigue?', does: 'Te dice qué serie o ejercicio viene y con qué carga. Fuera de la sesión: «¿qué me toca hoy?».' },
+  { say: 'empezar entrenamiento', does: 'Desde el inicio, empieza la rutina de hoy o vuelve a la sesión en curso.' },
+  { say: '¿cuánta agua llevo?', does: 'Los vasos de agua que llevas hoy y los que te faltan.' },
   { say: 'dame ánimo', does: 'Una frase para motivarte.' },
   { say: 'cuéntame un chiste', does: 'Para relajarte entre series.' },
   { say: 'hola', does: 'También «hola coach», «buenas» o «¿cómo estás?»: te saluda.' },
@@ -244,7 +249,7 @@ export function voiceGreeting(userName: string, name: VoiceName): string {
 }
 
 /** Qué hace cada orden con la sesión en su estado actual: lo mismo que los botones de la pantalla de entrenamiento. */
-export function voiceResult(session: Session, command: VoiceCommand, now: number, name: VoiceName, userName = ''): VoiceResult {
+export function voiceResult(session: Session, command: Exclude<VoiceCommand, 'water'>, now: number, name: VoiceName, userName = ''): VoiceResult {
   if (isSocial(command)) return { reply: socialReply(session, command, now, userName) };
   const say = (order: string) => `Di ${name} ${order}.`;
   if (isRate(command)) return rateResult(session, RATE_FEEDBACK[command], say);
@@ -343,8 +348,10 @@ function pick<T>(options: T[]): T {
   return options[Math.floor(Math.random() * options.length)];
 }
 
-/** Respuesta a la conversación: saludos, cómo voy, qué sigue, ánimo y chistes. */
-function socialReply(session: Session, command: SocialCommand, now: number, userName: string): string {
+type ChatCommand = Exclude<SocialCommand, 'progress' | 'whats-next'>;
+
+/** Saludos, gracias, ánimo y chistes: lo mismo en la sesión y fuera de ella. */
+function chatReply(command: ChatCommand, userName: string): string {
   const user = userName || 'campeón';
   switch (command) {
     case 'greet':
@@ -355,6 +362,12 @@ function socialReply(session: Session, command: SocialCommand, now: number, user
       return pick(MOTIVATION);
     case 'joke':
       return pick(JOKES);
+  }
+}
+
+/** Respuesta a la conversación en la sesión: saludos, cómo voy, qué sigue, ánimo y chistes. */
+function socialReply(session: Session, command: SocialCommand, now: number, userName: string): string {
+  switch (command) {
     case 'progress': {
       const { done, total } = countSets(session);
       const minutes = Math.floor(activeDuration(session, now) / 60_000);
@@ -363,6 +376,66 @@ function socialReply(session: Session, command: SocialCommand, now: number, user
     }
     case 'whats-next':
       return whatsNext(session, now);
+    default:
+      return chatReply(command, userName);
+  }
+}
+
+/** Lo que el coach sabe del día para responder fuera de la sesión (en Inicio, Estadísticas o Perfil). */
+export interface DayInfo {
+  /** Lo que toca hoy: la rutina con sus ejercicios y minutos, o que ya entrenó o descansa, y cuándo vuelve. */
+  today:
+    | { kind: 'routine'; name: string; exercises: number; minutes: number }
+    | { kind: 'done' | 'rest'; next?: { when: string; names: string } };
+  /** Rutina de la sesión empezada que sigue abierta, si hay. */
+  inProgress?: string;
+  /** Al empezar, la app pregunta cómo llega hoy (se responde en la pantalla). */
+  asksDayCheck: boolean;
+  week: { days: number; target: number | null };
+  kcal: number;
+  water: { glasses: number; goal: number };
+}
+
+/** «Llevas 4 de 11 vasos de agua. Te faltan 7.» */
+export function waterReply({ glasses, goal }: DayInfo['water']): string {
+  if (glasses >= goal) return `Llevas ${glasses} vasos de agua: cumpliste tu meta de hoy.`;
+  const left = goal - glasses;
+  return `Llevas ${glasses} de ${goal} vasos de agua. Te ${left === 1 ? 'falta 1' : `faltan ${left}`}.`;
+}
+
+function todayReply({ today }: DayInfo): string {
+  if (today.kind === 'routine') return `Hoy te toca ${today.name}: ${today.exercises} ejercicios, unos ${today.minutes} minutos.`;
+  const now = today.kind === 'done' ? 'Ya entrenaste hoy.' : 'Hoy descansas.';
+  return today.next ? `${now} Nos vemos ${today.next.when} para ${today.next.names}.` : now;
+}
+
+function weekReply({ week, kcal, water }: DayInfo): string {
+  const days = week.target === null ? `Llevas ${week.days} días entrenados esta semana` : `Llevas ${week.days} de ${week.target} días esta semana`;
+  return `${days}. Hoy gastas unas ${kcal} calorías. ${waterReply(water)}`;
+}
+
+/** Qué hace cada orden fuera de la sesión: conversar, contar lo de hoy y la semana, o empezar el entrenamiento. */
+export function dayResult(command: VoiceCommand, info: DayInfo, name: VoiceName, userName = ''): { reply: string; start?: boolean } {
+  switch (command) {
+    case 'greet':
+    case 'thanks':
+    case 'motivate':
+    case 'joke':
+      return { reply: chatReply(command, userName) };
+    case 'whats-next':
+      return { reply: todayReply(info) };
+    case 'progress':
+      return { reply: weekReply(info) };
+    case 'water':
+      return { reply: waterReply(info.water) };
+    case 'start': {
+      if (info.inProgress) return { reply: `Volvemos a ${info.inProgress}.`, start: true };
+      if (info.today.kind !== 'routine') return { reply: todayReply(info) };
+      const check = info.asksDayCheck ? ' Antes, cuéntame en la pantalla cómo llegas hoy.' : '';
+      return { reply: `Vamos con ${info.today.name}.${check}`, start: true };
+    }
+    default:
+      return { reply: `Eso lo puedes pedir durante la sesión. Di ${name} empezar entrenamiento.` };
   }
 }
 
@@ -405,7 +478,7 @@ export function restCues(session: Session): RestCue[] {
   const setIndex = nextPendingSetIndex(item);
   const start = setIndex === -1 ? 'Comienza ahora.' : `Comienza ahora la serie ${setIndex + 1}.`;
   return [
-    { secondsLeft: total, text: `Descansa ${total} segundos.` },
+    { secondsLeft: total, text: `Descansa ${total} segundos. Recuerda hidratarte.` },
     ...(total > PREPARE_SECONDS + LAST_SECONDS ? [{ secondsLeft: PREPARE_SECONDS, text: `Prepárate, te quedan ${PREPARE_SECONDS} segundos.` }] : []),
     ...(total > LAST_SECONDS * 2 ? [{ secondsLeft: LAST_SECONDS, text: `${LAST_SECONDS} segundos.` }] : []),
     { secondsLeft: 0, text: start },

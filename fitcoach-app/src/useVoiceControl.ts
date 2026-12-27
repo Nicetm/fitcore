@@ -3,7 +3,10 @@ import { RATING_SECONDS, type SessionAction } from '@fitcore/training/domain/ses
 import type { Session } from '@fitcore/training/domain/types';
 import { useEffect, useRef } from 'react';
 import {
+  dayResult,
   FOLLOW_UP_SECONDS,
+  waterReply,
+  type DayInfo,
   notUnderstoodReply,
   parseVoice,
   rateQuestion,
@@ -59,18 +62,31 @@ interface VoiceControlOptions {
   userName: string;
   /** Saludo pendiente: se marca al prender el micrófono y la escucha lo apaga al saludar. */
   greetRef: { current: boolean };
+  /** Sesión en pantalla; sin ella, el coach responde lo del día (`day`). */
   session: Session | undefined;
+  /** Lo del día; no hay mientras no hay perfil (y entonces la app no escucha). */
+  day: DayInfo | undefined;
   dispatch: (action: SessionAction) => void;
+  /** «Empezar entrenamiento» fuera de la sesión: empieza la rutina de hoy o vuelve a la sesión en curso. */
+  onStartWorkout: () => void;
   onError: (message: string) => void;
 }
 
-/** Mientras `enabled`, ejecuta las órdenes que empiezan con `name` («coach» u otro) y responde en voz alta. */
-export function useVoiceControl({ enabled, name, voice, userName, greetRef, session, dispatch, onError }: VoiceControlOptions): void {
+/**
+ * Mientras `enabled`, ejecuta las órdenes que empiezan con `name` («coach» u otro) y responde en voz alta: en la sesión,
+ * lo de la sesión; fuera de ella, lo del día.
+ */
+export function useVoiceControl(options: VoiceControlOptions): void {
+  const { enabled, name, voice, userName, greetRef, session, day, dispatch, onStartWorkout, onError } = options;
   /** La sesión al momento de cada orden, no la de cuando empezó la escucha. */
   const sessionRef = useRef(session);
   sessionRef.current = session;
   const onErrorRef = useRef(onError);
   onErrorRef.current = onError;
+  const dayRef = useRef(day);
+  dayRef.current = day;
+  const onStartWorkoutRef = useRef(onStartWorkout);
+  onStartWorkoutRef.current = onStartWorkout;
   /** Cómo habla el coach mientras escucha; no hay mientras el control por voz está apagado. */
   const replyRef = useRef<((text: string) => Promise<void>) | undefined>(undefined);
   /** Avisos del descanso ya dichos («inicio del descanso:segundos que quedaban»), para no repetirlos. */
@@ -105,10 +121,23 @@ export function useVoiceControl({ enabled, name, voice, userName, greetRef, sess
       const pending = question && now < question.until ? question.asks : undefined;
       const command = parseVoice(text, name, pending, firstConfidence);
       const current = sessionRef.current;
-      if (command === undefined || !current) return;
+      if (command === undefined) return;
       questionRef.current = undefined;
       if (command === 'unknown') {
         void reply(notUnderstoodReply(name));
+        return;
+      }
+      const dayInfo = dayRef.current;
+      if (!dayInfo) return;
+      if (command === 'water') {
+        void reply(waterReply(dayInfo.water));
+        return;
+      }
+      // Fuera de la sesión el coach cuenta lo del día y puede empezar el entrenamiento.
+      if (!current) {
+        const result = dayResult(command, dayInfo, name, userName);
+        if (result.start) onStartWorkoutRef.current();
+        void reply(result.reply);
         return;
       }
       const { action, reply: answer, asks } = voiceResult(current, command, now, name, userName);

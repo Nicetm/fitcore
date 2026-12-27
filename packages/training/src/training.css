@@ -489,6 +489,14 @@ span.stepper-input {
 
 .home-header {
   display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.home-heading {
+  display: flex;
+  flex: 1;
+  min-width: 0;
   flex-direction: column;
   gap: var(--space-1);
 }

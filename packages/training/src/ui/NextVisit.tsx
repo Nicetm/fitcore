@@ -1,7 +1,8 @@
 import type { Upcoming } from '../domain/schedule';
 import { formatNextDay } from './format';
 
-function joinNames(names: string[]): string {
+/** «Pierna», «Pierna y Brazos», «Torso, Pierna y Brazos». */
+export function joinNames(names: string[]): string {
   return names.length <= 1 ? (names[0] ?? '') : `${names.slice(0, -1).join(', ')} y ${names[names.length - 1]}`;
 }
 
