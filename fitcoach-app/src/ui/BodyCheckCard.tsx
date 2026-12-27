@@ -2,6 +2,7 @@ import { Icon } from '@fitcore/brand/Icons';
 import { ActionButton } from '@fitcore/training/ui/ActionButton';
 import { formatLongDate, parseDecimal } from '@fitcore/training/ui/format';
 import { Sheet } from '@fitcore/training/ui/Sheet';
+import { TrendMark } from '@fitcore/training/ui/TrendMark';
 import { useState } from 'react';
 import { NumberField } from './NumberField';
 import {
@@ -27,11 +28,61 @@ function number(value: number): string {
   return value.toLocaleString('es-CL', { maximumFractionDigits: 1 });
 }
 
-/** «−1,5 kg» o «+2 cm» contra el control anterior; nada si no cambió o no hay con qué comparar. */
-function delta(current: number | undefined, previous: number | undefined, unit: string): string {
-  if (current === undefined || previous === undefined || current === previous) return '';
-  const difference = current - previous;
-  return ` (${difference > 0 ? '+' : '−'}${number(Math.abs(difference))} ${unit})`;
+/** Filas de la tabla de medidas: las de cada lado del cuerpo van juntas (izquierda · derecha). */
+const MEASURE_ROWS: { label: string; measures: BodyMeasure[] }[] = [
+  { label: 'Cuello', measures: ['neckCm'] },
+  { label: 'Hombros', measures: ['shouldersCm'] },
+  { label: 'Pecho', measures: ['chestCm'] },
+  { label: 'Espalda', measures: ['backCm'] },
+  { label: 'Cintura', measures: ['waistCm'] },
+  { label: 'Cadera', measures: ['hipCm'] },
+  { label: 'Bíceps (izq. · der.)', measures: ['armLeftCm', 'armRightCm'] },
+  { label: 'Antebrazo (izq. · der.)', measures: ['forearmLeftCm', 'forearmRightCm'] },
+  { label: 'Muslo (izq. · der.)', measures: ['thighLeftCm', 'thighRightCm'] },
+  { label: 'Gemelo (izq. · der.)', measures: ['calfLeftCm', 'calfRightCm'] },
+];
+
+/** El valor y, si cambió desde el control anterior, una flecha con cuánto subió o bajó. */
+function Measured({ current, previous }: { current: number; previous: number | undefined }) {
+  const difference = previous === undefined ? 0 : current - previous;
+  return (
+    <span className="measure-value">
+      {number(current)}
+      {difference !== 0 && (
+        <span className="measure-change">
+          <TrendMark trend={difference > 0 ? 'up' : 'down'} />
+          {number(Math.abs(difference))}
+        </span>
+      )}
+    </span>
+  );
+}
+
+/** Tabla con las medidas anotadas en el último control, cada una con su cambio. */
+function MeasureTable({ last, previous }: { last: BodyCheck; previous: BodyCheck | undefined }) {
+  const rows = MEASURE_ROWS.filter(({ measures }) => measures.some((measure) => last[measure] !== undefined));
+  if (rows.length === 0) return <span className="muted small">Aún no has ingresado tus medidas.</span>;
+  return (
+    <dl className="measure-table">
+      {rows.map(({ label, measures }) => (
+        <div key={label} className="measure-row">
+          <dt className="muted small">{label}</dt>
+          <dd className="small">
+            {measures.map((measure, index) => {
+              const value = last[measure];
+              return (
+                <span key={measure}>
+                  {index > 0 && ' · '}
+                  {value === undefined ? '—' : <Measured current={value} previous={previous?.[measure]} />}
+                </span>
+              );
+            })}{' '}
+            cm
+          </dd>
+        </div>
+      ))}
+    </dl>
+  );
 }
 
 interface BodyCheckCardProps {
@@ -65,13 +116,9 @@ export function BodyCheckCard({ checks, now, weightKg, sex, onSave }: BodyCheckC
       {last ? (
         <div className="row-stack">
           <span className="item-text">
-            {number(last.weightKg)} kg{delta(last.weightKg, previous?.weightKg, 'kg')}
+            <Measured current={last.weightKg} previous={previous?.weightKg} /> kg
           </span>
-          <span className="muted small">
-            {BODY_MEASURES.filter((measure) => last[measure] !== undefined)
-              .map((measure) => `${BODY_MEASURE_LABELS[measure]} ${number(last[measure] ?? 0)} cm${delta(last[measure], previous?.[measure], 'cm')}`)
-              .join(' · ') || 'Aún no has ingresado tus medidas.'}
-          </span>
+          <MeasureTable last={last} previous={previous} />
           <span className="muted small">Último control: {formatLongDate(last.at).toLowerCase()}</span>
           <span className="muted small">{nextText}</span>
         </div>

@@ -418,6 +418,38 @@ body {
   margin-top: var(--space-3);
 }
 
+/* Tabla de medidas del último control: nombre a la izquierda, valor y cambio a la derecha. */
+.measure-table {
+  display: flex;
+  flex-direction: column;
+  margin: var(--space-2) 0;
+}
+.measure-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--line);
+}
+.measure-row:last-child {
+  border-bottom: none;
+}
+.measure-row dd {
+  text-align: right;
+  white-space: nowrap;
+}
+.measure-value {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+.measure-change {
+  display: inline-flex;
+  align-items: center;
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
 /* ---------- Comidas ---------- */
 .day-switch {
   display: flex;
