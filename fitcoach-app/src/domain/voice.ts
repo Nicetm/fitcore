@@ -391,8 +391,8 @@ export interface RestCue {
  * Avisos de la cuenta regresiva: prepararse con tiempo para alcanzar a tomar el peso y la posición, y los últimos
  * segundos. Solo si el descanso es más largo que ellos, para que no se pisen.
  */
-const PREPARE_SECONDS = 15;
-const LAST_SECONDS = 5;
+const PREPARE_SECONDS = 30;
+const LAST_SECONDS = 10;
 
 /**
  * Lo que dice el coach en el descanso para no tener que mirar el teléfono: cuánto descansa, cuánto le queda,
