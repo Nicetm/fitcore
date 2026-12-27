@@ -161,10 +161,11 @@ export function useTraining(setup: TrainingSetup | undefined, onFinished?: (sess
   };
 
   /**
-   * Trae al teléfono datos guardados en otro lado (un respaldo): suma al historial las sesiones que faltan y,
-   * si vienen, reemplaza preferencias y unidad.
+   * Trae al teléfono datos guardados en otro lado (un respaldo): suma al historial las sesiones terminadas que faltan,
+   * retoma la sesión en curso respaldada si en el teléfono no hay otra y, si vienen, reemplaza preferencias y unidad.
    */
-  const restoreData = async (restored: { sessions: Session[]; preferences?: Preferences; unit?: WeightUnit }) => {
+  const restoreData = async (restored: { sessions: Session[]; active?: Session; preferences?: Preferences; unit?: WeightUnit }) => {
+    if (restored.active && !session) setSession(restored.active);
     const known = new Set(history.map((session) => session.id));
     const missing = restored.sessions.filter((session) => !known.has(session.id));
     await saveHistory(missing);

@@ -1,3 +1,4 @@
+import type { Session } from '@fitcore/training/domain/types';
 import type { Training } from '@fitcore/training/ui/useTraining';
 import { useEffect, useRef, useState } from 'react';
 import {
@@ -67,6 +68,10 @@ export function useCloudAccount({ training, local, applyLocal }: CloudAccountInp
   const [synced, setSynced] = useState(false);
   /** Sesiones que ya están en la cuenta, para subir solo las nuevas. */
   const uploaded = useRef(new Set<string>());
+  /** Sesión en curso respaldada, para sacarla del respaldo si se descarta. */
+  const activeId = useRef<string | undefined>(undefined);
+  /** Se está saliendo de la cuenta: el teléfono se vacía y nada de eso se copia a la cuenta. */
+  const leaving = useRef(false);
   const { loaded, history, preferences, unit } = training;
 
   const fail = () => setStatus('error');
@@ -79,6 +84,7 @@ export function useCloudAccount({ training, local, applyLocal }: CloudAccountInp
     const fromCloud = local.profile === null && cloud.data !== null;
     await training.restoreData({
       sessions: cloud.sessions,
+      active: cloud.active,
       preferences: fromCloud ? cloud.data?.preferences : undefined,
       unit: fromCloud ? cloud.data?.unit : undefined,
     });
@@ -175,10 +181,29 @@ export function useCloudAccount({ training, local, applyLocal }: CloudAccountInp
     });
   }, [user, synced, consented, history]);
 
+  /**
+   * La sesión en curso se respalda a cada cambio, para retomarla aunque se cierre sesión o se pierda el teléfono. Si
+   * desaparece sin pasar al historial (se descartó sin series hechas), se saca del respaldo. Mientras se sale de la
+   * cuenta no se toca: vaciar el teléfono no es descartarla.
+   */
+  useEffect(() => {
+    if (!user || !synced || !consented || leaving.current) return;
+    const current = training.session;
+    if (current) {
+      activeId.current = current.id;
+      writeCloudSessions(user.uid, [current]).catch(fail);
+      return;
+    }
+    const gone = activeId.current;
+    activeId.current = undefined;
+    if (gone && !history.some((session) => session.id === gone)) deleteCloudSession(user.uid, gone).catch(fail);
+  }, [user, synced, consented, training.session]);
+
   const forget = () => {
     setUser(null);
     setSynced(false);
     uploaded.current = new Set();
+    activeId.current = undefined;
   };
 
   /** Entra con Google o con correo (`signIn`) y junta los datos; los errores de la cuenta los muestra quien llama. */
@@ -188,22 +213,31 @@ export function useCloudAccount({ training, local, applyLocal }: CloudAccountInp
     await sync(signedIn).catch(fail);
   };
 
-  const signOut = async () => {
-    await signOutOfCloud();
-    forget();
+  /** Vacía el teléfono con `clearPhone` (antes de cerrar la cuenta: si falla, se sigue dentro sin perder nada) y sale. */
+  const signOut = async (clearPhone: () => Promise<void>) => {
+    leaving.current = true;
+    try {
+      await clearPhone();
+      await signOutOfCloud();
+      forget();
+    } finally {
+      leaving.current = false;
+    }
   };
 
   /**
-   * Sube ya todo lo del teléfono que falte en la cuenta (antes de cerrar sesión, que lo borra del teléfono). Si nunca se
-   * pudo juntar con la cuenta, primero lo intenta. Falla si no se pudo respaldar.
+   * Sube ya todo lo del teléfono que falte en la cuenta (antes de cerrar sesión, que lo borra del teléfono), con la
+   * sesión en curso tal como debe quedar (`current`); sin ella, la que había se saca del respaldo. Si nunca se pudo
+   * juntar con la cuenta, primero lo intenta. Falla si no se pudo respaldar.
    */
-  const backupNow = async () => {
+  const backupNow = async (current: Session | undefined) => {
     if (!user) return;
     if (!synced) await sync(user);
     const data = cloudData();
     if (data) await writeCloudData(user.uid, data);
     const pending = history.filter((session) => !uploaded.current.has(session.id));
-    await writeCloudSessions(user.uid, pending);
+    await writeCloudSessions(user.uid, current ? [...pending, current] : pending);
+    if (!current && training.session) await deleteCloudSession(user.uid, training.session.id);
     pending.forEach((session) => uploaded.current.add(session.id));
     setStatus('saved');
   };

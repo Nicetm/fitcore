@@ -135,16 +135,19 @@ export async function signOutOfCloud(): Promise<void> {
   await FirebaseAuthentication.signOut();
 }
 
-/** Lo respaldado en la cuenta: los datos (si hay) y todas las sesiones. */
-export async function readCloud(uid: string): Promise<{ data: CloudData | null; sessions: Session[] }> {
+/** Lo respaldado en la cuenta: los datos (si hay), las sesiones terminadas y la más reciente sin terminar. */
+export async function readCloud(uid: string): Promise<{ data: CloudData | null; sessions: Session[]; active?: Session }> {
   const [{ snapshot }, { snapshots }] = await Promise.all([
     FirebaseFirestore.getDocument<StoredCloudData>({ reference: userReference(uid) }),
     FirebaseFirestore.getCollection<Session>({ reference: sessionsReference(uid) }),
   ]);
   const stored = snapshot.data;
+  const all = snapshots.flatMap(({ data }) => (data ? [data] : []));
+  const unfinished = all.filter((session) => session.finishedAt === undefined).sort((a, b) => b.startedAt - a.startedAt);
   return {
     data: stored && { ...stored, profile: migrateProfile(stored.profile) },
-    sessions: snapshots.flatMap(({ data }) => (data ? [data] : [])),
+    sessions: all.filter((session) => session.finishedAt !== undefined),
+    active: unfinished[0],
   };
 }
 
@@ -155,7 +158,7 @@ export async function writeCloudData(uid: string, data: CloudData): Promise<void
 /** Firestore acepta hasta 500 escrituras por lote. */
 const BATCH_LIMIT = 500;
 
-/** Sube sesiones terminadas; las que ya estaban se reemplazan por la misma. */
+/** Sube sesiones, terminadas o en curso; las que ya estaban se reemplazan por la misma. */
 export async function writeCloudSessions(uid: string, sessions: Session[]): Promise<void> {
   for (let start = 0; start < sessions.length; start += BATCH_LIMIT) {
     await FirebaseFirestore.writeBatch({
@@ -171,18 +174,8 @@ export async function deleteCloudSession(uid: string, id: string): Promise<void>
   await FirebaseFirestore.deleteDocument({ reference: `${sessionsReference(uid)}/${id}` });
 }
 
-/**
- * Hay datos del teléfono que no están en la cuenta: cerrar sesión los borraría. El mensaje explica cuáles; `canRetry`
- * dice si volver a intentar el respaldo puede resolverlo (una sesión sin terminar, no).
- */
-export class UnsavedDataError extends CloudError {
-  constructor(
-    message: string,
-    readonly canRetry: boolean,
-  ) {
-    super(message);
-  }
-}
+/** No se pudo subir a la cuenta lo del teléfono: cerrar sesión igual lo borraría. */
+export class UnsavedDataError extends CloudError {}
 
 /** Al confirmar quién es se eligió otra cuenta: esa quedó iniciada y se cerró, así que el teléfono queda sin cuenta. */
 export class OtherAccountError extends CloudError {}

@@ -15,6 +15,7 @@ import { buildDayInfo } from './domain/voiceDay';
 import { exportData } from './dataExport';
 import { buildSetup } from './domain/plan';
 import { DEFAULT_REMINDERS, plannedReminders, type ReminderSettings } from './domain/reminders';
+import { countSets, sessionReducer } from '@fitcore/training/domain/session';
 import type { Session } from '@fitcore/training/domain/types';
 import type { Profile, WaterLog } from './domain/types';
 import { SETUP_STEPS, type GuideStep, type SetupStep } from './domain/guide';
@@ -383,23 +384,30 @@ export function App() {
   };
 
   /**
-   * Al salir se vacía el teléfono: quien entre después no ve ni mezcla los datos de otra cuenta. Antes se respalda todo;
-   * si no se puede, o hay una sesión sin terminar (solo se respaldan las terminadas), se avisa y se sale solo con `force`.
-   * El teléfono se vacía antes de cerrar la cuenta: si eso falla, se sigue dentro y sin perder nada.
+   * Cómo queda en la cuenta la sesión de hoy al salir: con `keep`, en pausa para retomarla al volver a entrar; si no,
+   * terminada con lo hecho. Sin series hechas no hay nada que guardar.
    */
-  const signOut = async (force: boolean) => {
+  const sessionOnLeave = (keep: boolean): Session | undefined => {
+    const current = training.session;
+    if (!current || current.finishedAt !== undefined) return current;
+    const now = Date.now();
+    if (keep) return current.pausedAt === undefined ? sessionReducer(current, { type: 'pause', now }) : current;
+    return countSets(current).done > 0 ? sessionReducer(current, { type: 'finish', now }) : undefined;
+  };
+
+  /**
+   * Al salir se vacía el teléfono: quien entre después no ve ni mezcla los datos de otra cuenta. Antes se respalda todo,
+   * también la sesión de hoy (`keepSession`, ver `sessionOnLeave`); si no se puede, se avisa y se sale solo con `force`.
+   */
+  const signOut = async (force: boolean, keepSession: boolean) => {
     if (!force) {
-      if (training.session && training.session.finishedAt === undefined) {
-        throw new UnsavedDataError(`Tienes ${training.session.name} sin terminar. Si cierras sesión, esa sesión se pierde.`, false);
-      }
       try {
-        await account.backupNow();
+        await account.backupNow(sessionOnLeave(keepSession));
       } catch {
-        throw new UnsavedDataError('No se pudo subir a tu cuenta lo último que hiciste. Revisa tu conexión; si cierras sesión igual, eso se pierde.', true);
+        throw new UnsavedDataError('No se pudo subir a tu cuenta lo último que hiciste. Revisa tu conexión; si cierras sesión igual, eso se pierde.');
       }
     }
-    await clearPhone();
-    await account.signOut();
+    await account.signOut(clearPhone);
   };
 
   /** Si al confirmar se eligió otra cuenta, el teléfono quedó sin cuenta: se vacía igual que al salir. */
@@ -420,7 +428,7 @@ export function App() {
     if (!isCurrent(legal)) return <LegalScreen onAccept={() => acceptLegal({ version: LEGAL_VERSION, acceptedAt: Date.now() })} />;
     if (account.required && !account.user) return <AuthScreen account={account} />;
     // El teléfono está vacío, así que no hay nada que perder al salir.
-    if (account.restoreFailed) return <RestoreFailedScreen onRetry={account.refresh} onSignOut={() => signOut(true)} />;
+    if (account.restoreFailed) return <RestoreFailedScreen onRetry={account.refresh} onSignOut={() => signOut(true, true)} />;
     // Sin perfil y con la guía ya hecha (p. ej. una cuenta sin datos guardados), se piden los datos directamente.
     const section = editing ?? (!profile && !inSetup ? 'datos' : undefined);
     if (section) {
@@ -516,6 +524,7 @@ export function App() {
             onAvatarChange={changeAvatar}
             onEdit={setEditing}
             onOpenSettings={() => setInSettings(true)}
+            unfinishedSession={training.session?.finishedAt === undefined ? training.session?.name : undefined}
             onSignOut={account.user ? signOut : undefined}
           />
         ) : tab === 'stats' ? (

@@ -184,7 +184,9 @@ Cada uno se activa y desactiva en Perfil.
 ## 9. Datos y respaldo
 
 - **Hecho**: todo se guarda en el teléfono y se respalda en la cuenta (sección 1). Al cerrar sesión se sube lo que
-  falte y se borra el teléfono; si algo no se pudo respaldar, la app avisa antes. «Eliminar mi cuenta» en Ajustes borra
+  falte y se borra el teléfono; si algo no se pudo respaldar, la app avisa antes. La sesión en curso también se
+  respalda a cada cambio: al cerrar sesión sin terminarla se pregunta si se retoma luego (queda en pausa y vuelve al
+  entrar) o queda terminada con lo hecho. «Eliminar mi cuenta» en Ajustes borra
   el teléfono y el respaldo. La copia automática de Android está desactivada: los datos de salud solo se respaldan en la
   cuenta. «Exportar mis datos» (menú de Ajustes) arma un archivo JSON con todo y lo comparte con la app que elijas.
 - **Pendiente** (decidido): pasos del sensor del teléfono, sin reloj. Suman a las calorías gastadas del día y sirven
