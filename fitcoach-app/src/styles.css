@@ -418,6 +418,33 @@ body {
   margin-top: var(--space-3);
 }
 
+/* ---------- Comidas ---------- */
+.day-switch {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+.day-switch .icon-button:disabled {
+  opacity: 0.3;
+}
+.meal-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+.meal-balance {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+.food-search {
+  width: 100%;
+}
+.food-results {
+  margin-top: var(--space-3);
+}
 /* Barra de la meta de agua: más alta que la de avance de la sesión para que se lea de un vistazo. */
 .water-progress .progress-track {
   height: 12px;

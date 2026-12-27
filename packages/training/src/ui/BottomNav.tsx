@@ -1,6 +1,6 @@
 import { Icon, type IconName } from '@fitcore/brand/Icons';
 
-export type Tab = 'home' | 'stats' | 'profile';
+export type Tab = 'home' | 'stats' | 'meals' | 'profile';
 
 interface BottomNavProps {
   tab: Tab;
@@ -12,6 +12,7 @@ interface BottomNavProps {
 const TABS: Record<Tab, { label: string; icon: IconName }> = {
   home: { label: 'Inicio', icon: 'home' },
   stats: { label: 'Estadísticas', icon: 'chart' },
+  meals: { label: 'Comidas', icon: 'meal' },
   profile: { label: 'Perfil', icon: 'user' },
 };
 

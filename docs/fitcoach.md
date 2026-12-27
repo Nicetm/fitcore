@@ -130,7 +130,15 @@ seguidas marcó casi todo «Al fallo» o llegó con energía baja. El usuario pu
 
 ## 6. Salud del día a día
 
-Hecho: calorías que gasta y agua. Pendiente: meta de calorías y proteína, comida, dieta semanal y balance.
+Hecho: calorías que gasta, agua, comidas y balance del día. Pendiente: meta de calorías y proteína, dieta semanal y
+alimentos chilenos en la lista.
+
+- **Comidas y balance** (hecho, pestaña «Comidas»): por día y por comida (desayuno, almuerzo, once, cena, colaciones) se
+  busca el alimento escribiendo; viene con su porción típica en g o ml, que se ajusta con − y + o escribiendo. La app
+  calcula kcal y proteína (gramos × valor por 100 g). Si no está, se crea con los valores de la etiqueta y queda
+  guardado. El balance es lo consumido menos lo gastado (reposo + entrenamiento del día). Se puede volver a días
+  anteriores. La lista trae 140 alimentos de USDA FoodData Central (SR Legacy, dominio público), generada con
+  `fitcoach-app/scripts/build-foods.mjs`; aún no trae preparaciones chilenas (marraqueta, porotos con riendas, etc.).
 
 - **Calorías que gasta**: la suma de lo que gasta su cuerpo en reposo (fórmula Mifflin-St Jeor, con peso, altura, edad
   y sexo) más lo que gastó en sus actividades del día.

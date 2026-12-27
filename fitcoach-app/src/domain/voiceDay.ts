@@ -3,7 +3,7 @@ import { trainingDaysInWeek, type DayStatus } from '@fitcore/training/domain/sch
 import type { Session } from '@fitcore/training/domain/types';
 import { formatNextDay } from '@fitcore/training/ui/format';
 import { joinNames } from '@fitcore/training/ui/NextVisit';
-import { trainingKcalToday } from './calories';
+import { trainingKcalOn } from './calories';
 import { restingKcal, waterGoalMl } from './health';
 import { glassesLeft } from './reminders';
 import type { Profile } from './types';
@@ -40,7 +40,7 @@ export function buildDayInfo({ profile, today, now, day, plan, session, history,
     inProgress: session && session.finishedAt === undefined ? session.name : undefined,
     asksDayCheck,
     week: { days: trainingDaysInWeek(history, now), target: weeklyTarget },
-    kcal: restingKcal(profile, today) + trainingKcalToday(history, session, now, profile.weightKg),
+    kcal: restingKcal(profile, today) + trainingKcalOn(history, session, now, profile.weightKg),
     water: { glasses: goal - glassesLeft(goalMl, waterMl), goal },
   };
 }

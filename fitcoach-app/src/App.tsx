@@ -13,6 +13,8 @@ import { GLASS_ML, waterGoalMl } from './domain/health';
 import { sessionKcal } from './domain/calories';
 import { buildDayInfo } from './domain/voiceDay';
 import { exportData } from './dataExport';
+import { useMeals } from './useMeals';
+import { MealsScreen } from './ui/MealsScreen';
 import { buildSetup } from './domain/plan';
 import { DEFAULT_REMINDERS, plannedReminders, type ReminderSettings } from './domain/reminders';
 import { sessionReducer } from '@fitcore/training/domain/session';
@@ -52,7 +54,7 @@ import { WelcomeScreen } from './ui/WelcomeScreen';
 import { useVoiceControl } from './useVoiceControl';
 import { WaterCheckSheet } from './ui/WaterCheckSheet';
 
-const TABS: Tab[] = ['home', 'stats', 'profile'];
+const TABS: Tab[] = ['home', 'stats', 'meals', 'profile'];
 
 /** La pantalla de carga (logo + FITCOACH) se ve al menos este tiempo para que no aparezca como un destello. */
 const MIN_LOADING_MS = 900;
@@ -98,6 +100,7 @@ export function App() {
   const [refreshCount, setRefreshCount] = useState(0);
   const setup = useMemo(() => (profile ? buildSetup(profile) : undefined), [profile]);
   const training = useTraining(setup);
+  const meals = useMeals();
   const today = todayInChile(new Date(training.now));
 
   const workoutRunning = training.inWorkout && training.session !== undefined && training.session.finishedAt === undefined;
@@ -231,8 +234,9 @@ export function App() {
 
   const account = useCloudAccount({
     training,
-    local: { profile, water, reminders: reminderSettings, checks, legal, avatar, guide, voiceName, coachVoice, voiceAutoStart },
+    local: { profile, water, reminders: reminderSettings, checks, legal, avatar, guide, voiceName, coachVoice, voiceAutoStart, meals: meals.meals, foods: meals.foods },
     applyLocal: (data) => {
+      meals.replace(data.meals, data.foods);
       if (data.legal) acceptLegal(data.legal);
       changeAvatar(data.avatar);
       storage.saveGuide(data.guide);
@@ -373,6 +377,7 @@ export function App() {
     setProfile(null);
     setWater({});
     setChecks([]);
+    meals.replace({}, []);
     setReminderSettings(DEFAULT_REMINDERS);
     setVoiceName(DEFAULT_VOICE_NAME);
     setCoachVoice(null);
@@ -504,6 +509,8 @@ export function App() {
                   preferences: training.preferences,
                   unit: training.unit,
                   sessions: [...training.history, ...(training.session ? [training.session] : [])],
+                  meals: meals.meals,
+                  foods: meals.foods,
                 },
                 today,
               )
@@ -524,6 +531,8 @@ export function App() {
           />
         ) : tab === 'stats' ? (
           <StatsScreen training={training} profile={profile} today={today} waterMl={water[today] ?? 0} checks={checks} onSaveCheck={saveCheck} />
+        ) : tab === 'meals' ? (
+          <MealsScreen meals={meals} profile={profile} today={today} now={training.now} history={training.history} activeSession={training.session} />
         ) : setup && training.day ? (
 <TrainingHome
             training={training}

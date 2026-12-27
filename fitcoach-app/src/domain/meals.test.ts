@@ -1,0 +1,73 @@
+import { describe, expect, it } from 'vitest';
+import { FOOD_CATALOG } from './foodCatalog';
+import { frequentFoods, mergeMealLogs, nutritionOf, searchFoods, shiftDay, totalOf, type Food, type FoodEntry } from './meals';
+
+const chicken: Food = { id: 'pollo', name: 'Pollo, pechuga asada sin piel', kcal: 165, protein: 31, unit: 'g', amount: 86, portion: '½ pechuga' };
+const cola: Food = { id: 'cola', name: 'Bebida cola', kcal: 42, protein: 0, unit: 'ml', gramsPerMl: 1.038, amount: 356, portion: '1 lata' };
+const label: Food = { id: 'propio', name: 'Jugo en caja', kcal: 40, protein: 0, unit: 'ml', amount: 200, portion: '200 ml' };
+
+function entry(id: string, food: Food, amount: number, at = 0): FoodEntry {
+  return { id, meal: 'almuerzo', at, amount, food };
+}
+
+describe('nutritionOf', () => {
+  it('usa los valores por 100 g según los gramos', () => {
+    expect(nutritionOf(chicken, 55)).toEqual({ kcal: 90.75, protein: 17.05 });
+  });
+
+  it('pasa los ml a gramos en los líquidos de la lista', () => {
+    expect(nutritionOf(cola, 100).kcal).toBeCloseTo(43.6, 1);
+  });
+
+  it('en un líquido creado por la persona usa los valores por 100 ml', () => {
+    expect(nutritionOf(label, 200).kcal).toBe(80);
+  });
+});
+
+describe('totalOf', () => {
+  it('suma lo anotado', () => {
+    expect(totalOf([entry('a', chicken, 100), entry('b', chicken, 100)])).toEqual({ kcal: 330, protein: 62 });
+  });
+});
+
+describe('searchFoods', () => {
+  it('encuentra sin tildes y con todas las palabras', () => {
+    expect(searchFoods(FOOD_CATALOG, 'platano').map((food) => food.name)).toEqual(['Plátano']);
+    expect(searchFoods(FOOD_CATALOG, 'pollo trutro').every((food) => food.name.includes('trutro'))).toBe(true);
+  });
+
+  it('pone primero los que empiezan con lo buscado', () => {
+    expect(searchFoods(FOOD_CATALOG, 'arroz')[0].name.startsWith('Arroz')).toBe(true);
+  });
+
+  it('sin texto no muestra nada', () => {
+    expect(searchFoods(FOOD_CATALOG, '  ')).toEqual([]);
+  });
+});
+
+describe('frequentFoods', () => {
+  it('ordena por veces anotado', () => {
+    const log = { '2026-12-27': [entry('a', cola, 350), entry('b', chicken, 100), entry('c', chicken, 100)] };
+    expect(frequentFoods(log, [cola, chicken], 5).map((food) => food.id)).toEqual(['pollo', 'cola']);
+  });
+});
+
+describe('mergeMealLogs', () => {
+  it('junta por día sin repetir y deja lo del teléfono', () => {
+    const phone = { '2026-12-27': [entry('a', chicken, 120, 2)] };
+    const cloud = { '2026-12-27': [entry('a', chicken, 80, 2), entry('b', cola, 350, 1)], '2026-12-26': [entry('c', cola, 350)] };
+    const merged = mergeMealLogs(phone, cloud);
+    expect(merged['2026-12-27'].map(({ id, amount }) => [id, amount])).toEqual([
+      ['b', 350],
+      ['a', 120],
+    ]);
+    expect(merged['2026-12-26']).toHaveLength(1);
+  });
+});
+
+describe('shiftDay', () => {
+  it('cruza meses y años', () => {
+    expect(shiftDay('2027-01-01', -1)).toBe('2026-12-31');
+    expect(shiftDay('2026-02-28', 1)).toBe('2026-03-01');
+  });
+});

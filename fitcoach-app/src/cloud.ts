@@ -6,13 +6,14 @@ import type { BodyCheck } from './domain/bodyChecks';
 import type { ReminderSettings } from './domain/reminders';
 import type { GuideStep } from './domain/guide';
 import type { LegalAcceptance } from './domain/legal';
+import type { Food, FoodEntry, MealLog } from './domain/meals';
 import type { VoiceName } from './domain/voice';
 import { migrateProfile, type StoredProfile } from './domain/profile';
 import type { Profile, WaterLog } from './domain/types';
 
 /**
  * Cuenta de FitCoach en Firebase (Google o correo y clave). La app sigue guardando todo en el teléfono y
- * además copia los datos a Firestore (`users/{uid}` y `users/{uid}/sessions/{id}`), que solo puede leer y
+ * además copia los datos a Firestore (`users/{uid}`, `users/{uid}/sessions/{id}` y `users/{uid}/meals/{día}`), que solo puede leer y
  * escribir el mismo usuario según las reglas de seguridad del proyecto.
  */
 
@@ -47,6 +48,8 @@ export interface CloudData {
   coachVoice?: string;
   /** Encender el control por voz al abrir la app; falta en los respaldos anteriores. */
   voiceAutoStart?: boolean;
+  /** Alimentos creados por la persona; falta en los respaldos anteriores a las comidas. */
+  foods?: Food[];
   preferences: Preferences;
   unit: WeightUnit;
   updatedAt: number;
@@ -59,6 +62,8 @@ export const cloudAvailable = Capacitor.isNativePlatform();
 
 const userReference = (uid: string) => `users/${uid}`;
 const sessionsReference = (uid: string) => `users/${uid}/sessions`;
+/** Un documento por día con lo comido: así el documento del usuario no crece con los meses. */
+const mealsReference = (uid: string) => `users/${uid}/meals`;
 
 /** Firestore no acepta valores `undefined`: se guardan solo los campos con valor. */
 function plain<T>(value: T): T {
@@ -135,12 +140,22 @@ export async function signOutOfCloud(): Promise<void> {
   await FirebaseAuthentication.signOut();
 }
 
-/** Lo respaldado en la cuenta: los datos (si hay), las sesiones terminadas y la más reciente sin terminar. */
-export async function readCloud(uid: string): Promise<{ data: CloudData | null; sessions: Session[]; active?: Session }> {
-  const [{ snapshot }, { snapshots }] = await Promise.all([
+/** Lo comido un día, como se guarda en la cuenta. */
+interface CloudMealDay {
+  entries: FoodEntry[];
+}
+
+/**
+ * Lo respaldado en la cuenta: los datos (si hay), las sesiones terminadas, la más reciente sin terminar y lo comido
+ * por día.
+ */
+export async function readCloud(uid: string): Promise<{ data: CloudData | null; sessions: Session[]; active?: Session; meals: MealLog }> {
+  const [{ snapshot }, { snapshots }, mealDays] = await Promise.all([
     FirebaseFirestore.getDocument<StoredCloudData>({ reference: userReference(uid) }),
     FirebaseFirestore.getCollection<Session>({ reference: sessionsReference(uid) }),
+    FirebaseFirestore.getCollection<CloudMealDay>({ reference: mealsReference(uid) }),
   ]);
+  const meals: MealLog = Object.fromEntries(mealDays.snapshots.flatMap(({ id, data }) => (data ? [[id, data.entries]] : [])));
   const stored = snapshot.data;
   const all = snapshots.flatMap(({ data }) => (data ? [data] : []));
   const unfinished = all.filter((session) => session.finishedAt === undefined).sort((a, b) => b.startedAt - a.startedAt);
@@ -148,6 +163,7 @@ export async function readCloud(uid: string): Promise<{ data: CloudData | null; 
     data: stored && { ...stored, profile: migrateProfile(stored.profile) },
     sessions: all.filter((session) => session.finishedAt !== undefined),
     active: unfinished[0],
+    meals,
   };
 }
 
@@ -165,6 +181,17 @@ export async function writeCloudSessions(uid: string, sessions: Session[]): Prom
       operations: sessions
         .slice(start, start + BATCH_LIMIT)
         .map((session) => ({ type: 'set', reference: `${sessionsReference(uid)}/${session.id}`, data: plain(session) })),
+    });
+  }
+}
+
+/** Sube lo comido en cada día de `days`, reemplazando lo que había respaldado de ese día. */
+export async function writeCloudMeals(uid: string, days: [day: string, entries: FoodEntry[]][]): Promise<void> {
+  for (let start = 0; start < days.length; start += BATCH_LIMIT) {
+    await FirebaseFirestore.writeBatch({
+      operations: days
+        .slice(start, start + BATCH_LIMIT)
+        .map(([day, entries]) => ({ type: 'set', reference: `${mealsReference(uid)}/${day}`, data: plain({ entries }) })),
     });
   }
 }
@@ -200,8 +227,11 @@ async function ensureSameAccount(expected: CloudUser, signedIn: CloudUser): Prom
 export async function deleteCloudAccount(user: CloudUser, password?: string): Promise<void> {
   await reauthenticate(user, password);
   const { uid } = user;
-  const { snapshots } = await FirebaseFirestore.getCollection({ reference: sessionsReference(uid) });
-  const references = [...snapshots.map(({ path }) => path), userReference(uid)];
+  const [sessions, meals] = await Promise.all([
+    FirebaseFirestore.getCollection({ reference: sessionsReference(uid) }),
+    FirebaseFirestore.getCollection({ reference: mealsReference(uid) }),
+  ]);
+  const references = [...sessions.snapshots.map(({ path }) => path), ...meals.snapshots.map(({ path }) => path), userReference(uid)];
   for (let start = 0; start < references.length; start += BATCH_LIMIT) {
     await FirebaseFirestore.writeBatch({
       operations: references.slice(start, start + BATCH_LIMIT).map((reference) => ({ type: 'delete', reference })),

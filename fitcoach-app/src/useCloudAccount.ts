@@ -10,12 +10,14 @@ import {
   readCloud,
   signOutOfCloud,
   writeCloudData,
+  writeCloudMeals,
   writeCloudSessions,
   type CloudData,
   type CloudUser,
 } from './cloud';
 import { storage } from './storage';
 import { mergeChecks, type BodyCheck } from './domain/bodyChecks';
+import { mergeFoods, mergeMealLogs, type Food, type FoodEntry, type MealLog } from './domain/meals';
 import { ALL_GUIDE_STEPS, mergeGuide, type GuideStep } from './domain/guide';
 import { isCurrent, newestAcceptance, type LegalAcceptance } from './domain/legal';
 import type { VoiceName } from './domain/voice';
@@ -37,6 +39,9 @@ export interface LocalData {
   voiceName: VoiceName;
   coachVoice: string | null;
   voiceAutoStart: boolean;
+  /** Lo comido por día y los alimentos creados por la persona. */
+  meals: MealLog;
+  foods: Food[];
 }
 
 interface CloudAccountInput {
@@ -71,6 +76,8 @@ export function useCloudAccount({ training, local, applyLocal, clearPhone }: Clo
   const [synced, setSynced] = useState(false);
   /** Sesiones que ya están en la cuenta, para subir solo las nuevas. */
   const uploaded = useRef(new Set<string>());
+  /** Lo comido por día tal como está en la cuenta (en JSON), para subir solo los días que cambiaron. */
+  const uploadedMeals = useRef(new Map<string, string>());
   /** Sesión en curso respaldada, para sacarla del respaldo si se descarta. */
   const activeId = useRef<string | undefined>(undefined);
   /**
@@ -102,6 +109,10 @@ export function useCloudAccount({ training, local, applyLocal, clearPhone }: Clo
     // Un respaldo con perfil pero sin la guía es de antes de que existiera: esa persona ya configuró la app.
     const cloudGuide = cloud.data ? (cloud.data.guide ?? ALL_GUIDE_STEPS) : [];
     const guide = mergeGuide(local.guide, cloudGuide);
+    const meals = mergeMealLogs(local.meals, cloud.meals);
+    const foods = mergeFoods(local.foods, cloud.data?.foods ?? []);
+    // Lo que ya está en la cuenta; el efecto de las comidas sube solo los días que difieran.
+    uploadedMeals.current = new Map(Object.entries(cloud.meals).map(([day, entries]) => [day, JSON.stringify(entries)]));
     applyLocal(
       fromCloud && cloud.data
         ? {
@@ -115,8 +126,10 @@ export function useCloudAccount({ training, local, applyLocal, clearPhone }: Clo
             voiceName: cloud.data.voiceName ?? local.voiceName,
             coachVoice: cloud.data.coachVoice ?? local.coachVoice,
             voiceAutoStart: cloud.data.voiceAutoStart ?? local.voiceAutoStart,
+            meals,
+            foods,
           }
-        : { ...local, water, checks, legal, avatar, guide },
+        : { ...local, water, checks, legal, avatar, guide, meals, foods },
     );
     const inCloud = new Set(cloud.sessions.map((session) => session.id));
     // Sin aceptar los términos vigentes no se sube nada; lo del teléfono queda pendiente para cuando acepte.
@@ -161,6 +174,7 @@ export function useCloudAccount({ training, local, applyLocal, clearPhone }: Clo
           voiceName: local.voiceName,
           ...(local.coachVoice && { coachVoice: local.coachVoice }),
           voiceAutoStart: local.voiceAutoStart,
+          foods: local.foods,
           preferences,
           unit,
           updatedAt: Date.now(),
@@ -173,7 +187,24 @@ export function useCloudAccount({ training, local, applyLocal, clearPhone }: Clo
     if (!user || !synced || !consented || !data) return;
     setStatus('syncing');
     writeCloudData(user.uid, data).then(() => setStatus('saved'), fail);
-  }, [user, synced, local.profile, local.water, local.reminders, local.checks, local.legal, local.avatar, local.guide, local.voiceName, local.coachVoice, local.voiceAutoStart, preferences, unit]);
+  }, [user, synced, local.profile, local.water, local.reminders, local.checks, local.legal, local.avatar, local.guide, local.voiceName, local.coachVoice, local.voiceAutoStart, local.foods, preferences, unit]);
+
+  /** Días de comidas del teléfono que no están iguales en la cuenta. */
+  const changedMealDays = (): [string, FoodEntry[]][] =>
+    Object.entries(local.meals).filter(([day, entries]) => uploadedMeals.current.get(day) !== JSON.stringify(entries));
+
+  /** Cada día de comidas que cambia se sube a la cuenta. */
+  useEffect(() => {
+    if (!user || !synced || !consented) return;
+    const changed = changedMealDays();
+    if (changed.length === 0) return;
+    changed.forEach(([day, entries]) => uploadedMeals.current.set(day, JSON.stringify(entries)));
+    writeCloudMeals(user.uid, changed).catch(() => {
+      // Quedan pendientes para el próximo intento.
+      changed.forEach(([day]) => uploadedMeals.current.delete(day));
+      fail();
+    });
+  }, [user, synced, consented, local.meals]);
 
   /** Cada sesión terminada se sube a la cuenta. */
   useEffect(() => {
@@ -209,6 +240,7 @@ export function useCloudAccount({ training, local, applyLocal, clearPhone }: Clo
     setUser(null);
     setSynced(false);
     uploaded.current = new Set();
+    uploadedMeals.current = new Map();
     activeId.current = undefined;
   };
 
@@ -249,6 +281,9 @@ export function useCloudAccount({ training, local, applyLocal, clearPhone }: Clo
     const pending = history.filter((session) => !uploaded.current.has(session.id));
     await writeCloudSessions(user.uid, current ? [...pending, current] : pending);
     pending.forEach((session) => uploaded.current.add(session.id));
+    const changed = changedMealDays();
+    await writeCloudMeals(user.uid, changed);
+    changed.forEach(([day, entries]) => uploadedMeals.current.set(day, JSON.stringify(entries)));
     setStatus('saved');
   };
 

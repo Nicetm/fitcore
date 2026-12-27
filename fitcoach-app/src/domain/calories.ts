@@ -27,8 +27,11 @@ export function sessionKcal(session: Session, now: number, weightKg: number): nu
   return Math.round(weightKg * (METS[session.placeId] * (weightsMs / MS_PER_HOUR) + cardioMetHours));
 }
 
-/** Calorías de las sesiones de hoy. La sesión en curso también suma: si no, entrenando se verían 0 hasta terminar. */
-export function trainingKcalToday(history: Session[], activeSession: Session | undefined, now: number, weightKg: number): number {
+/**
+ * Calorías de las sesiones del día de `now` (hoy, o un día anterior con cualquier hora de ese día). La sesión en curso
+ * también suma: si no, entrenando se verían 0 hasta terminar.
+ */
+export function trainingKcalOn(history: Session[], activeSession: Session | undefined, now: number, weightKg: number): number {
   return [...history, ...(activeSession && !activeSession.finishedAt ? [activeSession] : [])]
     .filter((session) => isSameDay(new Date(now), session.startedAt))
     .reduce((total, session) => total + sessionKcal(session, now, weightKg), 0);
