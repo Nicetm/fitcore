@@ -454,6 +454,17 @@ body {
   color: var(--muted);
   font-size: var(--text-sm);
 }
+.measure-change .icon {
+  width: 0.9em;
+  height: 0.9em;
+}
+/* En «Tus controles»: la fecha a la izquierda y el peso a la derecha. */
+.check-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
 /* ---------- Comidas ---------- */
 .day-switch {
   display: flex;

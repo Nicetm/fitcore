@@ -146,17 +146,20 @@ export function BodyCheckCard({ checks, now, weightKg, sex, onSave }: BodyCheckC
       {showingAll && (
         <Sheet title="Tus controles" onClose={() => setShowingAll(false)}>
           <ul className="info-list">
-            {[...sorted].reverse().map((check) => (
-              <li key={check.at} className="day-exercise">
-                <span className="item-text">{number(check.weightKg)} kg</span>
-                <span className="muted small">
-                  {formatLongDate(check.at)}
-                  {BODY_MEASURES.filter((measure) => check[measure] !== undefined)
-                    .map((measure) => ` · ${BODY_MEASURE_LABELS[measure]} ${number(check[measure] ?? 0)} cm`)
-                    .join('')}
-                </span>
-              </li>
-            ))}
+            {sorted
+              .map((check, index) => ({ check, before: sorted[index - 1] }))
+              .reverse()
+              .map(({ check, before }) => (
+                <li key={check.at} className="day-exercise">
+                  <span className="check-head">
+                    <span className="item-text">{formatLongDate(check.at)}</span>
+                    <span className="item-text">
+                      <Measured current={check.weightKg} previous={before?.weightKg} unit="kg" />
+                    </span>
+                  </span>
+                  <MeasureTable last={check} previous={before} />
+                </li>
+              ))}
           </ul>
         </Sheet>
       )}
