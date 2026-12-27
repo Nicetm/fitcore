@@ -5,6 +5,7 @@ import {
   currentCloudUser,
   deleteCloudAccount,
   deleteCloudSession,
+  OtherAccountError,
   readCloud,
   signOutOfCloud,
   writeCloudData,
@@ -190,10 +191,15 @@ export function useCloudAccount({ training, local, applyLocal }: CloudAccountInp
     await deleteCloudSession(user.uid, id);
     uploaded.current.delete(id);
   };
-  /** Borra lo respaldado y la cuenta. */
-  const deleteAccount = async () => {
+  /** Borra lo respaldado y la cuenta; con correo pide la clave (`password`) para confirmar quién es. */
+  const deleteAccount = async (password?: string) => {
     if (!user) return;
-    await deleteCloudAccount(user.uid);
+    try {
+      await deleteCloudAccount(user, password);
+    } catch (error) {
+      if (error instanceof OtherAccountError) forget();
+      throw error;
+    }
     forget();
   };
 

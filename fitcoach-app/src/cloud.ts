@@ -1,4 +1,4 @@
-import { ErrorCode, FirebaseAuthentication } from '@capacitor-firebase/authentication';
+import { ErrorCode, FirebaseAuthentication, type User } from '@capacitor-firebase/authentication';
 import { FirebaseFirestore } from '@capacitor-firebase/firestore';
 import { Capacitor } from '@capacitor/core';
 import type { Preferences, Session, WeightUnit } from '@fitcore/training/domain/types';
@@ -22,6 +22,8 @@ export interface CloudUser {
   name: string | null;
   /** Foto de la cuenta (la de Google); se usa mientras el usuario no elija otra. */
   photoUrl: string | null;
+  /** Entra con Google; si no, con correo y clave. Define cómo se confirma quién es antes de eliminar la cuenta. */
+  google: boolean;
 }
 
 /** Respaldo tal como puede venir de versiones anteriores de la app. */
@@ -61,9 +63,15 @@ function plain<T>(value: T): T {
   return JSON.parse(JSON.stringify(value)) as T;
 }
 
-function toCloudUser(user: { uid: string; email: string | null; displayName: string | null; photoUrl: string | null } | null): CloudUser {
+function toCloudUser(user: User | null): CloudUser {
   if (!user) throw new CloudError('No se pudo entrar. Intenta de nuevo.');
-  return { uid: user.uid, email: user.email, name: user.displayName, photoUrl: user.photoUrl };
+  return {
+    uid: user.uid,
+    email: user.email,
+    name: user.displayName,
+    photoUrl: user.photoUrl,
+    google: user.providerData.some(({ providerId }) => providerId === 'google.com'),
+  };
 }
 
 function errorCode(error: unknown): string | undefined {
@@ -161,8 +169,29 @@ export async function deleteCloudSession(uid: string, id: string): Promise<void>
   await FirebaseFirestore.deleteDocument({ reference: `${sessionsReference(uid)}/${id}` });
 }
 
-/** Borra todo lo respaldado y la cuenta misma. Firebase puede pedir haber entrado hace poco (`requires-recent-login`). */
-export async function deleteCloudAccount(uid: string): Promise<void> {
+/** Al confirmar quién es se eligió otra cuenta: esa quedó iniciada y se cerró, así que el teléfono queda sin cuenta. */
+export class OtherAccountError extends CloudError {}
+
+/**
+ * Vuelve a entrar con la misma cuenta (Google o correo y `password`): Firebase solo elimina una cuenta con un
+ * ingreso reciente y no dice cuánto dura, así que se pide siempre antes de borrar nada.
+ */
+async function reauthenticate(user: CloudUser, password: string | undefined): Promise<void> {
+  if (user.google) return ensureSameAccount(user, await signInWithGoogle());
+  if (!user.email || !password) throw new CloudError('Escribe tu clave para confirmar.');
+  return ensureSameAccount(user, await signInWithEmail(user.email, password));
+}
+
+async function ensureSameAccount(expected: CloudUser, signedIn: CloudUser): Promise<void> {
+  if (signedIn.uid === expected.uid) return;
+  await signOutOfCloud();
+  throw new OtherAccountError('Elegiste otra cuenta. Entra con la que quieres eliminar y vuelve a intentarlo.');
+}
+
+/** Confirma quién es, borra todo lo respaldado y luego la cuenta misma. */
+export async function deleteCloudAccount(user: CloudUser, password?: string): Promise<void> {
+  await reauthenticate(user, password);
+  const { uid } = user;
   const { snapshots } = await FirebaseFirestore.getCollection({ reference: sessionsReference(uid) });
   const references = [...snapshots.map(({ path }) => path), userReference(uid)];
   for (let start = 0; start < references.length; start += BATCH_LIMIT) {

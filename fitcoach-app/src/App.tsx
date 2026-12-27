@@ -31,6 +31,7 @@ import {
 import { storage } from './storage';
 import { AuthScreen } from './ui/AuthScreen';
 import { useCloudAccount } from './useCloudAccount';
+import { OtherAccountError } from './cloud';
 import { BodyCheckSheet } from './ui/BodyCheckCard';
 import { GuideTour } from './ui/GuideTour';
 import { NoRoutinesScreen } from './ui/NoRoutinesScreen';
@@ -312,6 +313,8 @@ export function App() {
     setCoachVoice(null);
     setLegal(null);
     setAvatar(null);
+    // Si quedara en memoria, se respaldaría en la próxima cuenta y su configuración se daría por hecha.
+    setGuide([]);
     setTab('home');
   };
 
@@ -321,8 +324,14 @@ export function App() {
     await clearPhone();
   };
 
-  const deleteAccount = async () => {
-    await account.deleteAccount();
+  /** Si al confirmar se eligió otra cuenta, el teléfono quedó sin cuenta: se vacía igual que al salir. */
+  const deleteAccount = async (password?: string) => {
+    try {
+      await account.deleteAccount(password);
+    } catch (error) {
+      if (error instanceof OtherAccountError) await clearPhone();
+      throw error;
+    }
     await clearPhone();
   };
 

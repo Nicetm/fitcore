@@ -5,7 +5,7 @@ import { Sheet } from '@fitcore/training/ui/Sheet';
 import { UnitToggle } from '@fitcore/training/ui/UnitToggle';
 import { useBack } from '@fitcore/training/ui/useBack';
 import { useState } from 'react';
-import { cloudErrorMessage } from '../cloud';
+import { cloudErrorMessage, isSignInCanceled } from '../cloud';
 import { waterGoalMl } from '../domain/health';
 import { PRIVACY, TERMS } from '../domain/legal';
 import { glassesLeft, TRAINING_HOUR, WATER_END_HOUR, WATER_START_HOUR, type ReminderSettings } from '../domain/reminders';
@@ -33,8 +33,11 @@ interface SettingsScreenProps {
   coachVoice: string | null;
   onCoachVoiceChange: (uri: string) => void;
   account: CloudAccount;
-  /** Con cuenta: la elimina con todo lo respaldado. Sin cuenta (navegador): borra los datos del teléfono. */
-  onDelete: () => Promise<void>;
+  /**
+   * Con cuenta: la elimina con todo lo respaldado, tras volver a entrar (con Google o con la clave `password`).
+   * Sin cuenta (navegador): borra los datos del teléfono.
+   */
+  onDelete: (password?: string) => Promise<void>;
   onBack: () => void;
 }
 
@@ -52,18 +55,20 @@ export function SettingsScreen(props: SettingsScreenProps) {
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [working, setWorking] = useState(false);
   const [error, setError] = useState<string>();
+  const [password, setPassword] = useState('');
   const [reading, setReading] = useState<'terms' | 'privacy'>();
   const [showingCommands, setShowingCommands] = useState(false);
   useBack(onBack);
 
   const deleteLabel = account.user ? 'Eliminar mi cuenta' : 'Borrar mis datos';
+  const asksPassword = account.user !== null && !account.user.google;
   const remove = async () => {
     setWorking(true);
     setError(undefined);
     try {
-      await onDelete();
+      await onDelete(asksPassword ? password : undefined);
     } catch (caught) {
-      setError(cloudErrorMessage(caught));
+      if (!isSignInCanceled(caught)) setError(cloudErrorMessage(caught));
       setWorking(false);
     }
   };
@@ -159,11 +164,23 @@ export function SettingsScreen(props: SettingsScreenProps) {
           title={deleteLabel}
           subtitle={
             account.user
-              ? 'Se borran tu cuenta, todo lo respaldado y los datos de este teléfono: perfil, entrenamientos y agua. No se puede deshacer.'
+              ? `Se borran tu cuenta, todo lo respaldado y los datos de este teléfono: perfil, entrenamientos y agua. No se puede deshacer. Para confirmar que eres tú, ${asksPassword ? 'escribe tu clave' : 'elige de nuevo tu cuenta de Google'}.`
               : 'Se borran tu perfil, tus entrenamientos y tu registro de agua de este teléfono. No se puede deshacer.'
           }
           onClose={() => setConfirmingDelete(false)}
         >
+          {asksPassword && (
+            <label className="field">
+              <span className="eyebrow">Clave</span>
+              <input
+                className="text-field"
+                type="password"
+                autoComplete="current-password"
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
+              />
+            </label>
+          )}
           {error && <p className="banner">{error}</p>}
           <div className="sheet-actions">
             <ActionButton icon="check" label={working ? 'Eliminando…' : 'Eliminar todo'} disabled={working} onClick={() => void remove()} />
