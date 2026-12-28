@@ -20,7 +20,7 @@ import { buildSetup } from './domain/plan';
 import { DEFAULT_REMINDERS, plannedReminders, type ReminderSettings } from './domain/reminders';
 import { sessionReducer } from '@fitcore/training/domain/session';
 import type { Session } from '@fitcore/training/domain/types';
-import type { Profile, WaterLog } from './domain/types';
+import type { ActivityLevel, ActivityLog, Profile, WaterLog } from './domain/types';
 import { SETUP_STEPS, TOUR_STEPS, type GuideStep, type SetupStep } from './domain/guide';
 import { DEFAULT_VOICE_NAME, type VoiceName } from './domain/voice';
 import { isCurrent, LEGAL_VERSION, type LegalAcceptance } from './domain/legal';
@@ -48,6 +48,7 @@ import { ProfileScreen } from './ui/ProfileScreen';
 import { PullToRefresh } from './ui/PullToRefresh';
 import { SetupGuide } from './ui/SetupGuide';
 import { SettingsScreen } from './ui/SettingsScreen';
+import { HealthScreen } from './ui/HealthScreen';
 import { StatsScreen } from './ui/StatsScreen';
 import { HOME_TOUR, workoutTour } from './ui/tours';
 import { VoiceButton } from './ui/VoiceButton';
@@ -55,7 +56,7 @@ import { WelcomeScreen } from './ui/WelcomeScreen';
 import { useVoiceControl } from './useVoiceControl';
 import { WaterCheckSheet } from './ui/WaterCheckSheet';
 
-const TABS: Tab[] = ['home', 'stats', 'meals', 'profile'];
+const TABS: Tab[] = ['home', 'stats', 'meals', 'health', 'profile'];
 
 /** La pantalla de carga (logo + FITCOACH) se ve al menos este tiempo para que no aparezca como un destello. */
 const MIN_LOADING_MS = 900;
@@ -64,6 +65,8 @@ const MIN_LOADING_MS = 900;
 export function App() {
   const [profile, setProfile] = useState<Profile | null>(storage.loadProfile);
   const [water, setWater] = useState<WaterLog>(storage.loadWater);
+  /** Cómo fue cada día elegido en Salud; los demás días son el más común del perfil. */
+  const [activity, setActivity] = useState<ActivityLog>(storage.loadActivity);
   const [minimumShown, setMinimumShown] = useState(false);
   const [tab, setTab] = useState<Tab>('home');
   /** Parte del perfil que se está editando desde Perfil, si hay. */
@@ -135,6 +138,7 @@ export function App() {
           weeklyTarget: training.weeklyTarget ?? null,
           asksDayCheck: training.preferences.askDayCheck,
           waterMl: water[today] ?? 0,
+          activity,
         })
       : undefined,
     dispatch: training.dispatch,
@@ -245,7 +249,7 @@ export function App() {
 
   const account = useCloudAccount({
     training,
-    local: { profile, water, reminders: reminderSettings, checks, legal, avatar, guide, voiceName, coachVoice, voiceAutoStart, meals: meals.meals, foods: meals.foods, savedMeals: meals.savedMeals },
+    local: { profile, water, activity, reminders: reminderSettings, checks, legal, avatar, guide, voiceName, coachVoice, voiceAutoStart, meals: meals.meals, foods: meals.foods, savedMeals: meals.savedMeals },
     applyLocal: (data) => {
       meals.replace(data.meals, data.foods, data.savedMeals);
       if (data.legal) acceptLegal(data.legal);
@@ -257,10 +261,12 @@ export function App() {
       changeVoiceAutoStart(data.voiceAutoStart);
       if (data.profile) storage.saveProfile(data.profile);
       storage.saveWater(data.water);
+      storage.saveActivity(data.activity);
       storage.saveReminders(data.reminders);
       storage.saveChecks(data.checks);
       setProfile(data.profile);
       setWater(data.water);
+      setActivity(data.activity);
       setReminderSettings(data.reminders);
       setChecks(data.checks);
     },
@@ -272,6 +278,12 @@ export function App() {
   const refresh = async () => {
     await account.refresh();
     setRefreshCount((count) => count + 1);
+  };
+
+  const changeActivity = (day: string, level: ActivityLevel) => {
+    const next = { ...activity, [day]: level };
+    storage.saveActivity(next);
+    setActivity(next);
   };
 
   const changeChecks = (next: BodyCheck[]) => {
@@ -346,7 +358,7 @@ export function App() {
     // Con cada perfil nuevo se vuelve a leer; `takeAnswers` usa el agua de ese momento.
   }, [loaded, profile]);
 
-  /** Aviso de agua tocado: abre Estadísticas y pregunta si se tomó el vaso. */
+  /** Aviso tocado: abre su pestaña y, si es de agua, pregunta si se tomó el vaso. */
   useEffect(() => {
     if (!openedReminder) return;
     setTab(openedReminder.target);
@@ -387,6 +399,7 @@ export function App() {
     setWaterQuestions(0);
     setProfile(null);
     setWater({});
+    setActivity({});
     setChecks([]);
     meals.replace({}, [], []);
     setReminderSettings(DEFAULT_REMINDERS);
@@ -511,6 +524,7 @@ export function App() {
                   email: account.user?.email ?? null,
                   profile,
                   water,
+                  activity,
                   checks,
                   reminders: reminderSettings,
                   legal,
@@ -543,9 +557,22 @@ export function App() {
             onSignOut={account.user ? signOut : undefined}
           />
         ) : tab === 'stats' ? (
-          <StatsScreen training={training} profile={profile} today={today} waterMl={water[today] ?? 0} checks={checks} onSaveCheck={saveCheck} foodToday={meals.meals[today] ?? []} />
+          <StatsScreen training={training} profile={profile} checks={checks} onSaveCheck={saveCheck} />
         ) : tab === 'meals' ? (
           <MealsScreen meals={meals} today={today} />
+        ) : tab === 'health' ? (
+          <HealthScreen
+            profile={profile}
+            today={today}
+            now={training.now}
+            history={training.history}
+            activeSession={training.session}
+            waterMl={water[today] ?? 0}
+            meals={meals.meals}
+            activity={activity}
+            checks={checks}
+            onActivityChange={changeActivity}
+          />
         ) : setup && training.day ? (
 <TrainingHome
             training={training}

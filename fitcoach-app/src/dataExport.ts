@@ -6,13 +6,15 @@ import type { BodyCheck } from './domain/bodyChecks';
 import type { LegalAcceptance } from './domain/legal';
 import type { Food, MealLog, SavedMeal } from './domain/meals';
 import type { ReminderSettings } from './domain/reminders';
-import type { Profile, WaterLog } from './domain/types';
+import type { ActivityLog, Profile, WaterLog } from './domain/types';
 
 /** Todo lo que la app guarda de la persona, para entregárselo en un archivo (derecho de acceso y portabilidad). */
 export interface ExportedData {
   email: string | null;
   profile: Profile | null;
   water: WaterLog;
+  /** Cómo fue cada día elegido en Salud. */
+  activity: ActivityLog;
   checks: BodyCheck[];
   reminders: ReminderSettings;
   legal: LegalAcceptance | null;

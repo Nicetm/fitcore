@@ -9,10 +9,12 @@ import { Heading } from './Heading';
 import { NumberField } from './NumberField';
 import { todayInChile } from '@fitcore/shared/membership';
 import { HEIGHT_EXAMPLES_CM, WEIGHT_EXAMPLES_KG } from '../domain/bodyChecks';
+import { ACTIVITY_LABELS, ACTIVITY_LEVELS } from '../domain/energy';
 import { ageOn } from '../domain/health';
 import { MIN_AGE } from '../domain/legal';
 import { CARDIO_MACHINE_LABELS, CARDIO_ORDER_LABELS, DAY_FOCUS_DETAILS, DAY_FOCUS_LABELS, DAY_FOCUSES, EXPERIENCE_LABELS, TRAINING_LABELS } from '../domain/labels';
 import type {
+  ActivityLevel,
   CardioMachine,
   CardioOrder,
   DayFocus,
@@ -68,6 +70,7 @@ interface Draft {
   birthDate: string;
   weight: string;
   height: string;
+  usualActivity: ActivityLevel;
   goal: Goal;
   training: TrainingKind;
   experience: Experience;
@@ -89,6 +92,7 @@ function toDraft(profile?: Profile): Draft {
         // Con coma decimal, como el resto de la app (77,5).
         weight: profile.weightKg.toLocaleString('es-CL', { useGrouping: false, maximumFractionDigits: 1 }),
         height: String(profile.heightCm),
+        usualActivity: profile.usualActivity,
         goal: profile.goal,
         training: profile.training,
         experience: profile.experience,
@@ -106,6 +110,7 @@ function toDraft(profile?: Profile): Draft {
         birthDate: '',
         weight: '',
         height: '',
+        usualActivity: 'sentado',
         goal: 'salud',
         training: 'pesas',
         experience: 'nuevo',
@@ -220,6 +225,7 @@ export function Onboarding({ initial, section, onDone, onCancel }: OnboardingPro
       birthDate: draft.birthDate,
       weightKg: weight,
       heightCm: height,
+      usualActivity: draft.usualActivity,
       goal: draft.goal,
       training: draft.training,
       experience: draft.experience,
@@ -319,6 +325,25 @@ export function Onboarding({ initial, section, onDone, onCancel }: OnboardingPro
                 decimal={false}
                 onChange={(height) => set({ height })}
               />
+            </div>
+            <div className="field">
+              <span className="eyebrow">Tu día más común</span>
+              <div className="pills">
+                {ACTIVITY_LEVELS.map((level) => (
+                  <button
+                    key={level}
+                    type="button"
+                    className={draft.usualActivity === level ? 'pill is-on' : 'pill'}
+                    aria-pressed={draft.usualActivity === level}
+                    onClick={() => set({ usualActivity: level })}
+                  >
+                    {ACTIVITY_LABELS[level].label}
+                  </button>
+                ))}
+              </div>
+              <span className="muted small">
+                {ACTIVITY_LABELS[draft.usualActivity].detail} Con esto calculo lo que gastas cada día; si un día es distinto, lo cambias en Salud.
+              </span>
             </div>
           </div>
         </>

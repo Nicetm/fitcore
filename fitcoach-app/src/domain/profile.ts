@@ -1,6 +1,6 @@
 import type { DayFocus, Practice, Profile, TrainingDay, Weekday } from './types';
 /** Campos que se agregaron al perfil después: pueden faltar en lo guardado por versiones anteriores. */
-type AddedFields = 'lastName' | 'nickname' | 'training' | 'experience' | 'cardioMachine' | 'cardioOrder';
+type AddedFields = 'lastName' | 'nickname' | 'usualActivity' | 'training' | 'experience' | 'cardioMachine' | 'cardioOrder';
 /**
  * Días como se guardaron: solo el número de la semana (antes de elegir qué trabajar), con un solo foco (antes de
  * poder combinarlos) o como ahora.
@@ -48,6 +48,8 @@ export function migrateProfile(stored: StoredProfile): Profile {
     practices: stored.practices.map(migratePractice),
     lastName: stored.lastName ?? '',
     nickname: stored.nickname ?? '',
+    // Antes el gasto del día era solo el de reposo: «sentado» es lo más cercano.
+    usualActivity: stored.usualActivity ?? 'sentado',
     training: stored.training ?? 'pesas',
     experience: stored.experience ?? 'retomando',
     cardioMachine: stored.cardioMachine ?? 'bici',

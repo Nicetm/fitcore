@@ -33,6 +33,9 @@ export type CardioMachine = 'bici' | 'trotadora' | 'eliptica' | 'sin-maquina';
 /** Con cardio y pesas en la misma sesión: si el cardio va antes o después de las pesas. */
 export type CardioOrder = 'antes' | 'despues';
 
+/** Cuánto se movió en el día fuera del entrenamiento: decide el gasto del día sobre el de reposo. */
+export type ActivityLevel = 'sentado' | 'algo' | 'activo';
+
 /** Lo que el usuario cuenta en el primer ingreso; se edita en Perfil. */
 export interface Profile {
   name: string;
@@ -44,6 +47,8 @@ export interface Profile {
   birthDate: string;
   weightKg: number;
   heightCm: number;
+  /** Cómo es su día más común; cada día se puede cambiar en Salud. */
+  usualActivity: ActivityLevel;
   goal: Goal;
   training: TrainingKind;
   /** Solo importa si hace pesas. */
@@ -62,3 +67,6 @@ export interface Profile {
 
 /** Agua tomada en un día, en ml. */
 export type WaterLog = Record<string, number>;
+
+/** Cómo fue cada día («AAAA-MM-DD») en que se eligió algo distinto del día más común. */
+export type ActivityLog = Record<string, ActivityLevel>;

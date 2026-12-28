@@ -132,14 +132,21 @@ seguidas marcó casi todo «Al fallo» o llegó con energía baja. El usuario pu
 
 ## 6. Salud del día a día
 
-Hecho: calorías que gasta, agua, comidas y balance del día. Pendiente: meta de calorías y proteína, dieta semanal y
-alimentos chilenos en la lista.
+Hecho: calorías que gasta según cómo fue el día, meta de calorías y proteína, aviso de la semana, agua y comidas, en la
+pestaña «Salud». Pendiente: dieta semanal, pasos del teléfono y alimentos chilenos en la lista.
+
+- **Salud** (hecho): lo consumido frente a lo gastado. El gasto es el reposo (Mifflin-St Jeor) por el tipo de día
+  (sentado 1,2; caminé algo 1,375; activo 1,55) más el entrenamiento del día. El tipo de día sale del «día más común»
+  de Tus datos y se cambia para cada día en «Hoy fue». La meta es el gasto + 300 kcal para ganar músculo, − 400 kcal
+  para bajar grasa y el gasto para los demás objetivos, con 1,6 g de proteína por kilo. Con 4 o más días anotados en
+  los 7 anteriores, avisa si el promedio comido va en contra del objetivo (o si bajó de peso entre los dos últimos
+  controles queriendo ganar músculo) y, si hace cardio, sugiere acortarlo.
 
 - **Comidas y balance** (hecho): en la pestaña «Comidas» solo se registra, por día y por comida (desayuno, almuerzo,
   once, cena, colaciones); se busca el alimento escribiendo y viene con su porción típica en g o ml, que se ajusta con
   − y + o escribiendo. La app calcula kcal y proteína (gramos × valor por 100 g). Si no está, se crea con los valores
-  de la etiqueta y queda guardado. Se puede volver a días anteriores. El balance de hoy está en «Estadísticas» (Tu
-  salud hoy): lo consumido menos lo gastado (reposo + entrenamiento del día). La lista trae 140 alimentos de USDA FoodData Central (SR Legacy, dominio público), generada con
+  de la etiqueta y queda guardado. Se puede volver a días anteriores, y junto a la fecha va el total de kcal del día. La
+  meta del día está en «Salud». La lista trae 140 alimentos de USDA FoodData Central (SR Legacy, dominio público), generada con
   `fitcoach-app/scripts/build-foods.mjs`; aún no trae preparaciones chilenas (marraqueta, porotos con riendas, etc.).
   Los productos envasados (barras de proteína, yogures de marca, etc.) se buscan, a pedido y con internet, en Open Food
   Facts (productos vendidos en Chile, licencia ODbL; solo se envía el texto buscado). El elegido queda guardado para
@@ -153,7 +160,7 @@ alimentos chilenos en la lista.
 
 - **Calorías que gasta**: la suma de lo que gasta su cuerpo en reposo (fórmula Mifflin-St Jeor, con peso, altura, edad
   y sexo) más lo que gastó en sus actividades del día.
-- **Meta de calorías y proteína** según el objetivo (por ejemplo, bajar grasa: un 20 % menos de lo que gasta). Va
+- **Meta de calorías y proteína** según el objetivo (por ejemplo, bajar grasa: 400 kcal menos de lo que gasta). Va
   siempre con el aviso de que es una estimación.
 - **Agua**: meta diaria según su peso (unos 35 ml por kg); se registra respondiendo «Sí» o «No» a cada aviso de un vaso,
   en la notificación o en la app.
@@ -189,16 +196,18 @@ Cada uno se activa y desactiva en Perfil.
 
 ## 8. Pantallas
 
-**Hechas**: tres pestañas, más Ajustes desde Perfil.
+**Hechas**: cinco pestañas (solo íconos), más Ajustes desde Perfil.
 
 - **Entrenamiento**: la semana, qué toca hoy y sus ejercicios, y el micrófono del coach. Desde aquí se entrena: serie,
   descanso, valoración y resumen. Con un entrenamiento a medias, «Terminar» y «Continuar» van lado a lado.
-- **Estadísticas**: la semana, el control de peso y medidas, la salud de hoy (calorías y agua) y «Tu progreso».
+- **Estadísticas**: la semana, el control de peso y medidas y «Tu progreso».
+- **Comidas**: lo comido por día y por comida.
+- **Salud**: el gasto del día, la meta de calorías y proteína, el aviso de la semana y el agua.
 - **Perfil**: datos, plan (objetivo, experiencia, qué entrena, lugares y días con lo que trabaja cada uno, equipo en
   casa, zonas a cuidar) y foto. **Ajustes**: unidad, recordatorios, control por voz, términos, privacidad y eliminar la
   cuenta.
 
-**Pendientes**: Salud (comidas y balance) y las sesiones guiadas de otras disciplinas.
+**Pendientes**: las sesiones guiadas de otras disciplinas.
 
 ## 9. Datos y respaldo
 

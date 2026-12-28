@@ -22,12 +22,14 @@ import { ALL_GUIDE_STEPS, mergeGuide, type GuideStep } from './domain/guide';
 import { isCurrent, newestAcceptance, type LegalAcceptance } from './domain/legal';
 import type { VoiceName } from './domain/voice';
 import type { ReminderSettings } from './domain/reminders';
-import type { Profile, WaterLog } from './domain/types';
+import type { ActivityLog, Profile, WaterLog } from './domain/types';
 
 /** Lo que la app guarda fuera del entrenamiento y que la cuenta puede traer de vuelta. */
 export interface LocalData {
   profile: Profile | null;
   water: WaterLog;
+  /** Cómo fue cada día elegido en Salud. */
+  activity: ActivityLog;
   reminders: ReminderSettings;
   checks: BodyCheck[];
   legal: LegalAcceptance | null;
@@ -103,6 +105,8 @@ export function useCloudAccount({ training, local, applyLocal, clearPhone }: Clo
       unit: fromCloud ? cloud.data?.unit : undefined,
     });
     const water = mergeWater(local.water, cloud.data?.water ?? {});
+    // Por día manda lo elegido en el teléfono.
+    const activity = { ...cloud.data?.activity, ...local.activity };
     const checks = mergeChecks(local.checks, cloud.data?.checks ?? []);
     const legal = newestAcceptance(local.legal, cloud.data?.legal);
     // La foto del teléfono manda; si este no tiene, se trae la del respaldo.
@@ -120,6 +124,7 @@ export function useCloudAccount({ training, local, applyLocal, clearPhone }: Clo
         ? {
             profile: cloud.data.profile,
             water,
+            activity,
             reminders: cloud.data.reminders,
             checks,
             legal,
@@ -132,7 +137,7 @@ export function useCloudAccount({ training, local, applyLocal, clearPhone }: Clo
             foods,
             savedMeals,
           }
-        : { ...local, water, checks, legal, avatar, guide, meals, foods, savedMeals },
+        : { ...local, water, activity, checks, legal, avatar, guide, meals, foods, savedMeals },
     );
     const inCloud = new Set(cloud.sessions.map((session) => session.id));
     // Sin aceptar los términos vigentes no se sube nada; lo del teléfono queda pendiente para cuando acepte.
@@ -169,6 +174,7 @@ export function useCloudAccount({ training, local, applyLocal, clearPhone }: Clo
       ? {
           profile: local.profile,
           water: local.water,
+          activity: local.activity,
           reminders: local.reminders,
           checks: local.checks,
           ...(local.legal && { legal: local.legal }),
@@ -185,13 +191,13 @@ export function useCloudAccount({ training, local, applyLocal, clearPhone }: Clo
         }
       : undefined;
 
-  /** Cada cambio de perfil, agua, recordatorios o preferencias se copia a la cuenta. */
+  /** Cada cambio de perfil, agua, tipo de día, recordatorios o preferencias se copia a la cuenta. */
   useEffect(() => {
     const data = cloudData();
     if (!user || !synced || !consented || !data) return;
     setStatus('syncing');
     writeCloudData(user.uid, data).then(() => setStatus('saved'), fail);
-  }, [user, synced, local.profile, local.water, local.reminders, local.checks, local.legal, local.avatar, local.guide, local.voiceName, local.coachVoice, local.voiceAutoStart, local.foods, local.savedMeals, preferences, unit]);
+  }, [user, synced, local.profile, local.water, local.activity, local.reminders, local.checks, local.legal, local.avatar, local.guide, local.voiceName, local.coachVoice, local.voiceAutoStart, local.foods, local.savedMeals, preferences, unit]);
 
   /** Días de comidas del teléfono que no están iguales en la cuenta. */
   const changedMealDays = (): [string, FoodEntry[]][] =>

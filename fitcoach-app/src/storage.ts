@@ -5,7 +5,7 @@ import type { Food, MealLog, SavedMeal } from './domain/meals';
 import { DEFAULT_VOICE_NAME, type VoiceName } from './domain/voice';
 import { DEFAULT_REMINDERS, type ReminderSettings } from './domain/reminders';
 import { migrateProfile, type StoredProfile } from './domain/profile';
-import type { Profile, WaterLog } from './domain/types';
+import type { ActivityLog, Profile, WaterLog } from './domain/types';
 
 /**
  * Perfil, agua y ajustes de FitCoach en el teléfono; los entrenamientos se guardan aparte, como en FitCore. Con la
@@ -14,6 +14,7 @@ import type { Profile, WaterLog } from './domain/types';
 const KEYS = {
   profile: 'fitcoach.profile',
   water: 'fitcoach.water',
+  activity: 'fitcoach.activity',
   reminders: 'fitcoach.reminders',
   checks: 'fitcoach.checks',
   guide: 'fitcoach.guide',
@@ -53,6 +54,8 @@ export const storage = {
   saveProfile: (profile: Profile) => write(KEYS.profile, profile),
   loadWater: () => read<WaterLog>(KEYS.water, {}),
   saveWater: (water: WaterLog) => write(KEYS.water, water),
+  loadActivity: () => read<ActivityLog>(KEYS.activity, {}),
+  saveActivity: (activity: ActivityLog) => write(KEYS.activity, activity),
   loadReminders: () => read<ReminderSettings>(KEYS.reminders, DEFAULT_REMINDERS),
   saveReminders: (settings: ReminderSettings) => write(KEYS.reminders, settings),
   loadChecks: () => read<BodyCheck[]>(KEYS.checks, []),

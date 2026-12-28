@@ -33,8 +33,8 @@ const CHECK_REMINDER_ID = 99_999;
 /** Id de cada aviso: día (0 = hoy) × 100 + casilla (0 = entrenamiento, 1… = agua), único y estable. */
 const ID_DAY_STEP = 100;
 
-/** Pestaña que abre el aviso al tocarlo: la sesión en Inicio y el agua en Estadísticas. */
-export type ReminderTarget = 'home' | 'stats';
+/** Pestaña que abre el aviso al tocarlo: la sesión en Entrenamiento, el control en Estadísticas y el agua en Salud. */
+export type ReminderTarget = 'home' | 'stats' | 'health';
 
 /** Pregunta del aviso de agua y de la hoja que se abre al tocarlo. */
 export const WATER_QUESTION = '¿Te tomaste un vaso de agua?';
@@ -119,7 +119,7 @@ export function plannedReminders({ profile, setup, history, water, checks, setti
       const body = offset === 0 ? `Llevas ${litres(drunk)} de ${litres(goal)} litros.` : `Tu meta es ${litres(goal)} litros al día.`;
       const upcoming = waterSlots(day, glassesLeft(goal, 0)).filter((moment) => moment.getTime() > now);
       pickSlots(upcoming, glassesLeft(goal, drunk)).forEach((moment, index) => {
-        reminders.push({ id: idBase + index + 1, at: moment, title: WATER_QUESTION, body, opens: 'stats', asksWater: true });
+        reminders.push({ id: idBase + index + 1, at: moment, title: WATER_QUESTION, body, opens: 'health', asksWater: true });
       });
     }
   }

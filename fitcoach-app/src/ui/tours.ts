@@ -21,7 +21,7 @@ export const HOME_TOUR: TourStop[] = [
   {
     selector: '.bottom-nav .nav-item:nth-child(2)',
     title: 'Estadísticas',
-    text: 'Tu semana, tu peso y medidas con un gráfico de cada una, el balance de lo que comes frente a lo que gastas, tu agua y cómo avanzas en cada sesión.',
+    text: 'Tu semana, tu peso y medidas con un gráfico de cada una y cómo avanzas en cada sesión.',
   },
   {
     selector: '.bottom-nav .nav-item:nth-child(3)',
@@ -30,6 +30,11 @@ export const HOME_TOUR: TourStop[] = [
   },
   {
     selector: '.bottom-nav .nav-item:nth-child(4)',
+    title: 'Salud',
+    text: 'Lo que gastas según cómo fue tu día y lo que entrenaste, tu meta de calorías y proteína para tu objetivo, y tu agua. Si en la semana comes en contra de tu objetivo, aquí te aviso.',
+  },
+  {
+    selector: '.bottom-nav .nav-item:nth-child(5)',
     title: 'Perfil',
     text: 'Aquí cambias tus datos o tu plan. Con los tres puntos de arriba entras a Ajustes: avisos, control por voz y tu cuenta.',
   },

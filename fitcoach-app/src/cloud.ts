@@ -9,7 +9,7 @@ import type { LegalAcceptance } from './domain/legal';
 import type { Food, FoodEntry, MealLog, SavedMeal } from './domain/meals';
 import type { VoiceName } from './domain/voice';
 import { migrateProfile, type StoredProfile } from './domain/profile';
-import type { Profile, WaterLog } from './domain/types';
+import type { ActivityLog, Profile, WaterLog } from './domain/types';
 
 /**
  * Cuenta de FitCoach en Firebase (Google o correo y clave). La app sigue guardando todo en el teléfono y
@@ -34,6 +34,8 @@ type StoredCloudData = Omit<CloudData, 'profile'> & { profile: StoredProfile };
 export interface CloudData {
   profile: Profile;
   water: WaterLog;
+  /** Cómo fue cada día elegido en Salud; falta en los respaldos anteriores a ello. */
+  activity?: ActivityLog;
   reminders: ReminderSettings;
   /** Falta en los respaldos anteriores a los controles. */
   checks?: BodyCheck[];

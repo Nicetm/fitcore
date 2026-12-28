@@ -38,7 +38,6 @@ function helpSections(voiceName: VoiceName): HelpSection[] {
       points: [
         'Tu semana de entrenamiento: racha, días y kilos levantados.',
         'Tu peso y medidas: registra un control cada 4 semanas en sus tres puntos. Toca una fila de la tabla (las que tienen «›») para ver su gráfico.',
-        'Tu salud hoy: lo que comiste frente a lo que gastaste, tu proteína y tu agua.',
         'Tu progreso: cada sesión terminada, para revisarla.',
       ],
     },
@@ -53,10 +52,21 @@ function helpSections(voiceName: VoiceName): HelpSection[] {
       ],
     },
     {
+      icon: 'heart',
+      title: 'Salud',
+      points: [
+        'Lo que comiste frente a lo que gastaste: tu cuerpo en el día, según cómo fue, más lo que entrenaste.',
+        'Toca «Hoy fue» para elegir si estuviste sentado, caminaste algo o fuiste activo. Si no eliges, uso tu día más común.',
+        'Tu meta de hoy: las calorías y la proteína que te tocan para tu objetivo, con lo que te falta.',
+        'Si en la semana comes en contra de tu objetivo, o bajas de peso queriendo ganar músculo, te aviso arriba.',
+        'Tu agua: lo que llevas de tu meta, que sumas respondiendo los avisos.',
+      ],
+    },
+    {
       icon: 'user',
       title: 'Perfil',
       points: [
-        'Tus datos y tu plan: objetivo, lugares, días, equipo y zonas que cuidar. Cada uno se cambia con «Editar».',
+        'Tus datos (con tu día más común) y tu plan: objetivo, lugares, días, equipo y zonas que cuidar. Cada uno se cambia con «Editar».',
         'Toca tu foto para cambiarla. En los tres puntos de arriba entras a Ajustes o cierras sesión.',
       ],
     },

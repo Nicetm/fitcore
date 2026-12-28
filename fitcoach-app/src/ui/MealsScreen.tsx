@@ -38,7 +38,7 @@ function dayLabel(day: string, today: string): string {
   return capitalize(formatLongDate(Date.parse(`${day}T12:00:00`)));
 }
 
-/** Registro de las comidas del día. Se puede volver a días anteriores para completarlos; el balance está en Estadísticas. */
+/** Registro de las comidas del día. Se puede volver a días anteriores para completarlos; la meta del día está en Salud. */
 export function MealsScreen({ meals, today }: MealsScreenProps) {
   const [day, setDay] = useState(today);
   const [editing, setEditing] = useState<Editing>();
@@ -47,7 +47,7 @@ export function MealsScreen({ meals, today }: MealsScreenProps) {
 
   return (
     <div className="screen home">
-      <Heading title="Comidas">Anota lo que comes en cada comida con el +. Tu balance del día lo ves en Estadísticas.</Heading>
+      <Heading title="Comidas">Anota lo que comes en cada comida con el +. Tu meta del día la ves en Salud.</Heading>
       <div className="day-switch">
         <button type="button" className="icon-button" aria-label="Día anterior" onClick={() => setDay(shiftDay(day, -1))}>
           <Icon name="back" size="md" />

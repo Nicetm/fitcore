@@ -10,6 +10,7 @@ const profile: Profile = {
   birthDate: '1982-04-05',
   weightKg: 80,
   heightCm: 176,
+  usualActivity: 'sentado',
   goal: 'ganar_musculo',
   training: 'pesas',
   experience: 'retomando',

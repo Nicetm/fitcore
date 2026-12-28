@@ -3,10 +3,10 @@ import { trainingDaysInWeek, type DayStatus } from '@fitcore/training/domain/sch
 import type { Session } from '@fitcore/training/domain/types';
 import { formatNextDay } from '@fitcore/training/ui/format';
 import { joinNames } from '@fitcore/training/ui/NextVisit';
-import { trainingKcalOn } from './calories';
-import { restingKcal, waterGoalMl } from './health';
+import { spentOn } from './energy';
+import { waterGoalMl } from './health';
 import { glassesLeft } from './reminders';
-import type { Profile } from './types';
+import type { ActivityLog, Profile } from './types';
 import type { DayInfo } from './voice';
 
 interface DayInfoInput {
@@ -22,10 +22,12 @@ interface DayInfoInput {
   weeklyTarget: number | null;
   asksDayCheck: boolean;
   waterMl: number;
+  /** Cómo fue cada día elegido en Salud, para el gasto de hoy. */
+  activity: ActivityLog;
 }
 
-/** Lo del día que el coach cuenta fuera de la sesión: lo mismo que muestran Inicio y Estadísticas. */
-export function buildDayInfo({ profile, today, now, day, plan, session, history, weeklyTarget, asksDayCheck, waterMl }: DayInfoInput): DayInfo {
+/** Lo del día que el coach cuenta fuera de la sesión: lo mismo que muestran Entrenamiento, Estadísticas y Salud. */
+export function buildDayInfo({ profile, today, now, day, plan, session, history, weeklyTarget, asksDayCheck, waterMl, activity }: DayInfoInput): DayInfo {
   const goalMl = waterGoalMl(profile);
   const goal = glassesLeft(goalMl, 0);
   const next = day && day.kind !== 'routine' ? day.next : undefined;
@@ -40,7 +42,7 @@ export function buildDayInfo({ profile, today, now, day, plan, session, history,
     inProgress: session && session.finishedAt === undefined ? session.name : undefined,
     asksDayCheck,
     week: { days: trainingDaysInWeek(history, now), target: weeklyTarget },
-    kcal: restingKcal(profile, today) + trainingKcalOn(history, session, now, profile.weightKg),
+    kcal: spentOn(profile, activity, today, history, session, now),
     water: { glasses: goal - glassesLeft(goalMl, waterMl), goal },
   };
 }

@@ -639,11 +639,6 @@ button.measure-row {
   align-items: center;
   gap: var(--space-1);
 }
-.meal-balance {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-}
 /* El ícono para arrastrar: sin desplazar la pantalla al moverlo. */
 .drag-handle {
   flex-shrink: 0;

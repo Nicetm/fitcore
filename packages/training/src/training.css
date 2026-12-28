@@ -1276,7 +1276,8 @@ span.stepper-input {
   flex-direction: column;
   align-items: center;
   gap: var(--space-1);
-  min-width: 88px;
+  /* Sin texto, 64 px alcanzan para el dedo y caben cinco pestañas en un teléfono angosto. */
+  min-width: 64px;
   padding: var(--space-1) 0;
   color: var(--muted);
   font-size: var(--text-xs);

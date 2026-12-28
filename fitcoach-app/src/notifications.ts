@@ -3,7 +3,7 @@ import { LocalNotifications } from '@capacitor/local-notifications';
 import { todayInChile } from '@fitcore/shared/membership';
 import type { Reminder, ReminderTarget } from './domain/reminders';
 
-const TARGETS: ReminderTarget[] = ['home', 'stats'];
+const TARGETS: ReminderTarget[] = ['home', 'stats', 'health'];
 
 /**
  * Avisos de agua nativos (`WaterRemindersPlugin`): salen con la app cerrada y sus botones «Sí» y «No» se responden
@@ -122,7 +122,7 @@ export function onReminderOpened(open: (opened: OpenedReminder) => void): () => 
     const target = (notification.extra as { opens?: ReminderTarget } | undefined)?.opens;
     if (target && TARGETS.includes(target)) open({ target });
   });
-  const water = WaterReminders.addListener('waterReminderOpened', () => open({ target: 'stats', asksWater: true }));
+  const water = WaterReminders.addListener('waterReminderOpened', () => open({ target: 'health', asksWater: true }));
   return () => {
     void local.then((handle) => handle.remove());
     void water.then((handle) => handle.remove());

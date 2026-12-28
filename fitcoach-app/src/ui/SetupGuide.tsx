@@ -15,7 +15,7 @@ interface StepText {
 const STEP_TEXT: Record<SetupStep, StepText> = {
   datos: {
     title: 'Tus datos',
-    detail: 'Nombre, apellido, cómo quieres que te llame, sexo, fecha de nacimiento, peso y altura.',
+    detail: 'Nombre, apellido, cómo quieres que te llame, sexo, fecha de nacimiento, peso, altura y cómo es tu día más común.',
     intro: 'Antes de empezar, configuremos tus datos.',
     action: 'Configurar mis datos',
   },
