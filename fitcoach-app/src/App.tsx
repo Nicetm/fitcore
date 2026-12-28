@@ -21,7 +21,7 @@ import { DEFAULT_REMINDERS, plannedReminders, type ReminderSettings } from './do
 import { sessionReducer } from '@fitcore/training/domain/session';
 import type { Session } from '@fitcore/training/domain/types';
 import type { Profile, WaterLog } from './domain/types';
-import { SETUP_STEPS, type GuideStep, type SetupStep } from './domain/guide';
+import { SETUP_STEPS, TOUR_STEPS, type GuideStep, type SetupStep } from './domain/guide';
 import { DEFAULT_VOICE_NAME, type VoiceName } from './domain/voice';
 import { isCurrent, LEGAL_VERSION, type LegalAcceptance } from './domain/legal';
 import { LegalScreen } from './ui/LegalScreen';
@@ -208,6 +208,16 @@ export function App() {
       storage.saveGuide(next);
       return next;
     });
+  };
+  /** Vuelve a mostrar los recorridos por el inicio y por la sesión, partiendo por el inicio. */
+  const replayTours = () => {
+    setGuide((current) => {
+      const next = current.filter((step) => !TOUR_STEPS.includes(step));
+      storage.saveGuide(next);
+      return next;
+    });
+    setInSettings(false);
+    setTab('home');
   };
   const setupDone = SETUP_STEPS.filter((step) => guide.includes(step));
 
@@ -518,6 +528,7 @@ export function App() {
               )
             }
             onDelete={account.user ? deleteAccount : clearPhone}
+            onReplayGuide={replayTours}
             onBack={() => setInSettings(false)}
           />
         ) : tab === 'profile' ? (

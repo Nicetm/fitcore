@@ -42,6 +42,8 @@ interface SettingsScreenProps {
    * Sin cuenta (navegador): borra los datos del teléfono.
    */
   onDelete: (password?: string) => Promise<void>;
+  /** Vuelve a mostrar los recorridos de la guía, partiendo por el inicio. */
+  onReplayGuide: () => void;
   onBack: () => void;
 }
 
@@ -55,7 +57,7 @@ const BACKUP_TEXT: Record<BackupStatus, string> = {
 export function SettingsScreen(props: SettingsScreenProps) {
   const { profile, preferences, unit, onPreferencesChange, onUnitChange, reminders, onRemindersChange, voiceName, onVoiceNameChange, coachVoice, onCoachVoiceChange } =
     props;
-  const { voiceAutoStart, onVoiceAutoStartChange, account, onExport, onDelete, onBack } = props;
+  const { voiceAutoStart, onVoiceAutoStartChange, account, onExport, onDelete, onReplayGuide, onBack } = props;
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [working, setWorking] = useState(false);
   const [error, setError] = useState<string>();
@@ -95,12 +97,13 @@ export function SettingsScreen(props: SettingsScreenProps) {
         <h1 className="title">Ajustes</h1>
         <HeaderMenu
           title="Más opciones"
-          subtitle={`Lee las condiciones de uso y cómo cuidamos tus datos, descarga una copia de todo lo que has registrado o ${account.user ? 'elimina tu cuenta y todo lo guardado' : 'borra lo guardado en este teléfono'}.`}
+          subtitle={`Lee las condiciones de uso y cómo cuidamos tus datos, descarga una copia de todo lo que has registrado o ${account.user ? 'elimina tu cuenta y todo lo guardado' : 'borra lo guardado en este teléfono'}. Con la guía vuelves a ver cómo usar el inicio y la sesión de entrenamiento.`}
           options={[
             { icon: 'document', label: 'Términos y condiciones', onSelect: () => setReading('terms') },
             { icon: 'shield', label: 'Política de privacidad', onSelect: () => setReading('privacy') },
             { icon: 'download', label: 'Exportar mis datos', onSelect: () => void exportAll() },
             { icon: 'trash', label: deleteLabel, onSelect: () => setConfirmingDelete(true) },
+            { icon: 'help', label: 'Ver la guía otra vez', onSelect: onReplayGuide },
           ]}
         />
       </header>

@@ -143,6 +143,10 @@ body {
 .menu-buttons {
   margin-top: var(--space-3);
 }
+/* Con un número impar de opciones, la última ocupa la fila entera. */
+.menu-buttons .button:last-child:nth-child(odd) {
+  grid-column: span 2;
+}
 .menu-buttons .button {
   height: auto;
   min-height: var(--control-lg);
