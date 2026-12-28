@@ -159,10 +159,14 @@ body {
 }
 
 /* ---------- Botones naranjos ---------- */
-/* En FitCoach el texto e ícono de los botones naranjos van en el gris de los controles (en FitCore, en negro). */
+/*
+ * En FitCoach los botones naranjos llevan un naranjo algo más oscuro que el de la marca y el texto en un blanco cálido:
+ * así se ven claros y siguen leyéndose (contraste ≈ 3,2:1, sobre el mínimo de 3:1 para texto grande en negrita).
+ */
 .button-primary,
 .mini-button.mini-primary {
-  color: var(--surface-3);
+  background: #d96500;
+  color: #fff3e6;
 }
 /* ---------- Foto de perfil ---------- */
 /* Foto a la izquierda y nombre a la derecha, en una tarjeta compacta. */
@@ -362,11 +366,12 @@ body {
   inset: 0;
   z-index: 25;
 }
+/* Lo explicado queda enmarcado en naranjo sobre un fondo casi negro, para que no se pierda entre los colores. */
 .tour-highlight {
   position: fixed;
   border: 2px solid var(--accent);
   border-radius: var(--radius-md);
-  box-shadow: 0 0 0 9999px rgb(0 0 0 / 75%);
+  box-shadow: 0 0 0 9999px rgb(0 0 0 / 88%);
   pointer-events: none;
   transition:
     top 0.2s ease,
@@ -382,8 +387,62 @@ body {
   flex-direction: column;
   gap: var(--space-2);
   padding: var(--space-4);
+  border: 2px solid var(--accent);
   border-radius: var(--radius-md);
+  background: var(--surface);
+}
+.tour-step {
+  color: var(--accent);
+}
+.tour-title {
+  font-size: var(--text-lg);
+}
+/* Flecha de la burbuja hacia lo explicado; `--arrow-x` es su posición dentro de la burbuja. */
+.tour-bubble::before {
+  content: '';
+  position: absolute;
+  left: var(--arrow-x);
+  width: 16px;
+  height: 16px;
+  border: 2px solid var(--accent);
+  background: var(--surface);
+  transform: translateX(-50%) rotate(45deg);
+}
+.tour-bubble.is-below::before {
+  top: -10px;
+  border-right: none;
+  border-bottom: none;
+}
+.tour-bubble.is-above::before {
+  bottom: -10px;
+  border-top: none;
+  border-left: none;
+}
+/* ---------- Cómo usar FitCoach ---------- */
+.help-sections {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+}
+.help-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-4);
+  border-radius: var(--radius-sm);
   background: var(--surface-3);
+}
+.help-section .with-icon .icon {
+  color: var(--accent);
+}
+.help-points {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding-left: var(--space-4);
+  color: var(--muted);
 }
 .tour-actions {
   display: flex;

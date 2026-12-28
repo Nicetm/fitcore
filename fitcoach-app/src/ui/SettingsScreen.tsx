@@ -14,6 +14,7 @@ import type { VoiceName } from '../domain/voice';
 import type { BackupStatus, CloudAccount } from '../useCloudAccount';
 import { CoachVoiceField } from './CoachVoiceField';
 import { HeaderMenu } from './HeaderMenu';
+import { HelpSheet } from './HelpSheet';
 import { LegalSheet } from './LegalSheet';
 import { ControlRow, Field, InfoRow, ToggleRow } from './SettingsRows';
 import { VoiceCommandsSheet } from './VoiceCommandsSheet';
@@ -62,7 +63,7 @@ export function SettingsScreen(props: SettingsScreenProps) {
   const [working, setWorking] = useState(false);
   const [error, setError] = useState<string>();
   const [password, setPassword] = useState('');
-  const [reading, setReading] = useState<'terms' | 'privacy'>();
+  const [reading, setReading] = useState<'terms' | 'privacy' | 'help'>();
   const [showingCommands, setShowingCommands] = useState(false);
   useBack(onBack);
 
@@ -97,13 +98,14 @@ export function SettingsScreen(props: SettingsScreenProps) {
         <h1 className="title">Ajustes</h1>
         <HeaderMenu
           title="Más opciones"
-          subtitle={`Lee las condiciones de uso y cómo cuidamos tus datos, descarga una copia de todo lo que has registrado o ${account.user ? 'elimina tu cuenta y todo lo guardado' : 'borra lo guardado en este teléfono'}. Con la guía vuelves a ver cómo usar el inicio y la sesión de entrenamiento.`}
+          subtitle={`Lee las condiciones de uso y cómo cuidamos tus datos, descarga una copia de todo lo que has registrado o ${account.user ? 'elimina tu cuenta y todo lo guardado' : 'borra lo guardado en este teléfono'}. En «Cómo usar FitCoach» tienes la ayuda de cada sección, y con la guía vuelves a recorrer el inicio y la sesión.`}
           options={[
             { icon: 'document', label: 'Términos y condiciones', onSelect: () => setReading('terms') },
             { icon: 'shield', label: 'Política de privacidad', onSelect: () => setReading('privacy') },
             { icon: 'download', label: 'Exportar mis datos', onSelect: () => void exportAll() },
             { icon: 'trash', label: deleteLabel, onSelect: () => setConfirmingDelete(true) },
-            { icon: 'help', label: 'Ver la guía otra vez', onSelect: onReplayGuide },
+            { icon: 'help', label: 'Cómo usar FitCoach', onSelect: () => setReading('help') },
+            { icon: 'refresh', label: 'Ver la guía otra vez', onSelect: onReplayGuide },
           ]}
         />
       </header>
@@ -186,6 +188,7 @@ export function SettingsScreen(props: SettingsScreenProps) {
       {showingCommands && <VoiceCommandsSheet name={voiceName} onClose={() => setShowingCommands(false)} />}
       {reading === 'terms' && <LegalSheet title="Términos y condiciones" sections={TERMS} onClose={() => setReading(undefined)} />}
       {reading === 'privacy' && <LegalSheet title="Política de privacidad" sections={PRIVACY} onClose={() => setReading(undefined)} />}
+      {reading === 'help' && <HelpSheet voiceName={voiceName} onClose={() => setReading(undefined)} />}
 
       {confirmingDelete && (
         <Sheet
