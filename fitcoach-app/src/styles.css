@@ -538,9 +538,14 @@ button.measure-row {
   display: inline-flex;
   grid-column: 4;
   align-items: center;
+  gap: var(--space-1);
   padding-left: var(--space-3);
   color: var(--muted);
   font-size: var(--text-sm);
+}
+/* La marca de tendencia es un `span` con el ícono: como flex, el ícono queda centrado con el texto y no sobre la línea base. */
+.measure-change > [role='img'] {
+  display: flex;
 }
 .measure-change .icon {
   width: 0.9em;
