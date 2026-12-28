@@ -380,6 +380,7 @@ function TodayPlan(props: HomeScreenProps & { plan: Plan }) {
                     name={exercise.name}
                     muscle={exercise.muscle}
                     detail={`${index === activeSession.currentExerciseIndex ? 'Aquí quedaste · ' : ''}${sets.filter((set) => set.done).length}/${sets.length} series`}
+                    current={index === activeSession.currentExerciseIndex}
                     onClick={() => onContinueAt(index)}
                   />
                 </li>
@@ -463,12 +464,14 @@ interface ExerciseRowProps {
   name: string;
   muscle: string;
   detail: string;
+  /** El ejercicio en que quedó el entrenamiento en curso: va enmarcado en naranjo. */
+  current?: boolean;
   onClick: () => void;
 }
 
-function ExerciseRow({ exerciseId, name, muscle, detail, onClick }: ExerciseRowProps) {
+function ExerciseRow({ exerciseId, name, muscle, detail, current = false, onClick }: ExerciseRowProps) {
   return (
-    <button type="button" className="row-card" onClick={onClick}>
+    <button type="button" className={current ? 'row-card is-current' : 'row-card'} aria-current={current ? 'step' : undefined} onClick={onClick}>
       <ExerciseThumb exerciseId={exerciseId} muscle={muscle} />
       <span className="row-main row-stack">
         <span className="item-text">{name}</span>

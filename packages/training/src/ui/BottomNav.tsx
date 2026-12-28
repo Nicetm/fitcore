@@ -26,11 +26,11 @@ export function BottomNav({ tab, tabs = DEFAULT_TABS, onChange }: BottomNavProps
           key={value}
           type="button"
           className={tab === value ? 'nav-item is-on' : 'nav-item'}
+          aria-label={label}
           aria-current={tab === value ? 'page' : undefined}
           onClick={() => onChange(value)}
         >
           <Icon name={icon} size="md" />
-          {label}
         </button>
       ))}
     </nav>

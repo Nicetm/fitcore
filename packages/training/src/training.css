@@ -417,6 +417,12 @@ span.stepper-input {
   color: var(--muted);
 }
 
+/* El ejercicio en que quedó el entrenamiento en curso: marco naranjo de 2 px sin cambiar el alto de la fila. */
+.row-card.is-current {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
 .row-main {
   flex: 1;
   min-width: 0;
@@ -1279,6 +1285,12 @@ span.stepper-input {
 
 .nav-item.is-on {
   color: var(--accent);
+}
+
+/* Solo íconos, sin texto: un poco más grandes que el tamaño md. */
+.nav-item .icon {
+  width: 26px;
+  height: 26px;
 }
 
 /* ---------- Perfil ---------- */
