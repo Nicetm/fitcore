@@ -21,12 +21,17 @@ export const HOME_TOUR: TourStop[] = [
   {
     selector: '.bottom-nav .nav-item:nth-child(2)',
     title: 'Estadísticas',
-    text: 'Tu agua, tus calorías, tus controles de peso y medidas, y cómo avanzas en cada ejercicio.',
+    text: 'Tu semana, tu peso y medidas con un gráfico de cada una, el balance de lo que comes frente a lo que gastas, tu agua y cómo avanzas en cada sesión.',
   },
   {
     selector: '.bottom-nav .nav-item:nth-child(3)',
+    title: 'Comidas',
+    text: 'Anota lo que comes en cada comida: buscas el alimento, ajustas los gramos y calculo las calorías y la proteína. Puedes guardar una comida para repetirla con un toque.',
+  },
+  {
+    selector: '.bottom-nav .nav-item:nth-child(4)',
     title: 'Perfil',
-    text: 'Aquí cambias tus datos o tu plan. Con el engranaje entras a Ajustes: avisos, control por voz y tu cuenta.',
+    text: 'Aquí cambias tus datos o tu plan. Con los tres puntos de arriba entras a Ajustes: avisos, control por voz y tu cuenta.',
   },
 ];
 

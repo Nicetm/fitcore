@@ -15,7 +15,7 @@ interface StepText {
 const STEP_TEXT: Record<SetupStep, StepText> = {
   datos: {
     title: 'Tus datos',
-    detail: 'Nombre, sexo, fecha de nacimiento, peso y altura.',
+    detail: 'Nombre, apellido, cómo quieres que te llame, sexo, fecha de nacimiento, peso y altura.',
     intro: 'Antes de empezar, configuremos tus datos.',
     action: 'Configurar mis datos',
   },
@@ -33,7 +33,7 @@ const STEP_TEXT: Record<SetupStep, StepText> = {
   },
   avisos: {
     title: 'Avisos',
-    detail: 'Te aviso cuándo entrenar, tomar agua y registrar tu control. En Perfil › Ajustes los activas o desactivas.',
+    detail: 'Te aviso cuándo entrenar, tomar agua y registrar tu control. En Perfil › ⋮ › Ajustes los activas o desactivas.',
     intro: 'Por último, activemos los avisos.',
     action: 'Activar avisos',
   },

@@ -62,6 +62,7 @@ export function ProfileScreen(props: ProfileScreenProps) {
         <h1 className="title">Perfil</h1>
         <HeaderMenu
           title="Más opciones"
+          subtitle={`En Ajustes eliges la unidad de peso, los avisos, el control por voz y lo de tu cuenta.${onSignOut ? ' Al cerrar sesión tu progreso queda guardado: vuelve al entrar con la misma cuenta.' : ''}`}
           options={[
             { icon: 'settings', label: 'Ajustes', onSelect: onOpenSettings },
             ...(onSignOut ? [{ icon: 'logout' as const, label: 'Cerrar sesión', onSelect: () => setConfirmingSignOut({}) }] : []),

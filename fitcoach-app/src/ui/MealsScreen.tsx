@@ -16,6 +16,7 @@ import {
 import type { Meals } from '../useMeals';
 import { AddFoodSheet, AmountSheet, SaveMealSheet } from './FoodSheets';
 import { HeaderMenu } from './HeaderMenu';
+import { Heading } from './Heading';
 import { MealEntryList } from './MealEntryList';
 
 /** Alimentos que se ofrecen sin escribir al agregar. */
@@ -46,7 +47,7 @@ export function MealsScreen({ meals, today }: MealsScreenProps) {
 
   return (
     <div className="screen home">
-      <h1 className="title">Comidas</h1>
+      <Heading title="Comidas">Anota lo que comes en cada comida con el +. Tu balance del día lo ves en Estadísticas.</Heading>
       <div className="day-switch">
         <button type="button" className="icon-button" aria-label="Día anterior" onClick={() => setDay(shiftDay(day, -1))}>
           <Icon name="back" size="md" />

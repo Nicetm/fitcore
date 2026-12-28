@@ -181,7 +181,11 @@ export function BodyCheckCard({ checks, now, weightKg, sex, onSave }: BodyCheckC
           <Icon name="calendar" />
           Tu peso y medidas
         </span>
-        <HeaderMenu title="Tu peso y medidas" options={menuOptions} />
+        <HeaderMenu
+          title="Tu peso y medidas"
+          subtitle={`Registra tu peso y tus medidas cada 4 semanas para ver cómo cambias.${sorted.length > 1 ? ' En todos tus controles ves cada uno con lo que cambió desde el anterior.' : ''}`}
+          options={menuOptions}
+        />
       </div>
       {last ? (
         <div className="row-stack">

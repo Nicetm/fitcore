@@ -86,7 +86,8 @@ function toDraft(profile?: Profile): Draft {
         nickname: profile.nickname,
         sex: profile.sex,
         birthDate: profile.birthDate,
-        weight: String(profile.weightKg),
+        // Con coma decimal, como el resto de la app (77,5).
+        weight: profile.weightKg.toLocaleString('es-CL', { useGrouping: false, maximumFractionDigits: 1 }),
         height: String(profile.heightCm),
         goal: profile.goal,
         training: profile.training,
@@ -258,64 +259,67 @@ export function Onboarding({ initial, section, onDone, onCancel }: OnboardingPro
           <Heading title={initial ? 'Tus datos' : 'Hola, soy tu coach'}>
             Con estos datos te armo el plan y calculo lo que gastas.
           </Heading>
-          <div className="grid-2">
-            <label className="field">
-              <span className="eyebrow">Nombre</span>
-              <input className="text-field" value={draft.name} maxLength={NAME_MAX} onChange={(event) => set({ name: event.target.value })} autoComplete="given-name" />
-            </label>
-            <label className="field">
-              <span className="eyebrow">Apellido</span>
-              <input className="text-field" value={draft.lastName} maxLength={NAME_MAX} onChange={(event) => set({ lastName: event.target.value })} autoComplete="family-name" />
-            </label>
-          </div>
-          <label className="field">
-            <span className="eyebrow">Seudónimo (opcional)</span>
-            <input
-              className="text-field"
-              value={draft.nickname}
-              maxLength={NAME_MAX}
-              placeholder="Cómo quieres que te llame"
-              onChange={(event) => set({ nickname: event.target.value })}
-              autoComplete="nickname"
-            />
-            <span className="muted small">Así te saludo y te nombro al entrenar. Si lo dejas vacío, uso tu nombre.</span>
-          </label>
-          <div className="field">
-            <span className="eyebrow">Sexo</span>
-            <div className="pills">
-              {SEXES.map(({ value, label }) => (
-                <button key={value} type="button" className={draft.sex === value ? 'pill is-on' : 'pill'} aria-pressed={draft.sex === value} onClick={() => set({ sex: value })}>
-                  {label}
-                </button>
-              ))}
+          {/* Los campos y sus textos van en una tarjeta: sueltos sobre la foto de fondo no se leen. */}
+          <div className="card settings-card">
+            <div className="grid-2">
+              <label className="field">
+                <span className="eyebrow">Nombre</span>
+                <input className="text-field" value={draft.name} maxLength={NAME_MAX} onChange={(event) => set({ name: event.target.value })} autoComplete="given-name" />
+              </label>
+              <label className="field">
+                <span className="eyebrow">Apellido</span>
+                <input className="text-field" value={draft.lastName} maxLength={NAME_MAX} onChange={(event) => set({ lastName: event.target.value })} autoComplete="family-name" />
+              </label>
             </div>
-          </div>
-          <label className="field">
-            <span className="eyebrow">Fecha de nacimiento</span>
-            <input className="text-field" type="date" value={draft.birthDate} onChange={(event) => set({ birthDate: event.target.value })} />
-          </label>
-          {age !== undefined && !oldEnough && <p className="banner">FitCoach es para personas de {MIN_AGE} años o más.</p>}
-          <div className="grid-2">
-            {/* Ejemplos del sexo elegido; antes de elegirlo, los de un hombre. */}
-            <NumberField
-              label="Peso (kg)"
-              value={draft.weight}
-              example={WEIGHT_EXAMPLES_KG[draft.sex || 'hombre']}
-              min={30}
-              max={300}
-              step={0.5}
-              onChange={(weight) => set({ weight })}
-            />
-            <NumberField
-              label="Altura (cm)"
-              value={draft.height}
-              example={HEIGHT_EXAMPLES_CM[draft.sex || 'hombre']}
-              min={100}
-              max={250}
-              step={1}
-              decimal={false}
-              onChange={(height) => set({ height })}
-            />
+            <label className="field">
+              <span className="eyebrow">Seudónimo (opcional)</span>
+              <input
+                className="text-field"
+                value={draft.nickname}
+                maxLength={NAME_MAX}
+                placeholder="Cómo quieres que te llame"
+                onChange={(event) => set({ nickname: event.target.value })}
+                autoComplete="nickname"
+              />
+              <span className="muted small">Así te saludo y te nombro al entrenar. Si lo dejas vacío, uso tu nombre.</span>
+            </label>
+            <div className="field">
+              <span className="eyebrow">Sexo</span>
+              <div className="pills">
+                {SEXES.map(({ value, label }) => (
+                  <button key={value} type="button" className={draft.sex === value ? 'pill is-on' : 'pill'} aria-pressed={draft.sex === value} onClick={() => set({ sex: value })}>
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <label className="field">
+              <span className="eyebrow">Fecha de nacimiento</span>
+              <input className="text-field" type="date" value={draft.birthDate} onChange={(event) => set({ birthDate: event.target.value })} />
+            </label>
+            {age !== undefined && !oldEnough && <p className="banner">FitCoach es para personas de {MIN_AGE} años o más.</p>}
+            <div className="grid-2">
+              {/* Ejemplos del sexo elegido; antes de elegirlo, los de un hombre. */}
+              <NumberField
+                label="Peso (kg)"
+                value={draft.weight}
+                example={WEIGHT_EXAMPLES_KG[draft.sex || 'hombre']}
+                min={30}
+                max={300}
+                step={0.5}
+                onChange={(weight) => set({ weight })}
+              />
+              <NumberField
+                label="Altura (cm)"
+                value={draft.height}
+                example={HEIGHT_EXAMPLES_CM[draft.sex || 'hombre']}
+                min={100}
+                max={250}
+                step={1}
+                decimal={false}
+                onChange={(height) => set({ height })}
+              />
+            </div>
           </div>
         </>
       )}
