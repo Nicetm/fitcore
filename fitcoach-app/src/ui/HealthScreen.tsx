@@ -34,15 +34,24 @@ function whole(value: number): string {
   return Math.round(value).toLocaleString('es-CL');
 }
 
+interface GoalBarProps {
+  label: string;
+  done: number;
+  goal: number;
+  /** Cómo se escribe cada cantidad, sin la unidad: «1.522», «2,7». */
+  format: (value: number) => string;
+  unit: string;
+}
+
 /** Avance hacia una meta, con la barra llena hasta el 100 %. */
-function GoalBar({ label, done, goal, unit }: { label: string; done: number; goal: number; unit: string }) {
+function GoalBar({ label, done, goal, format, unit }: GoalBarProps) {
   const percent = goal > 0 ? Math.min(100, Math.round((done / goal) * 100)) : 0;
   return (
     <div className="row-stack">
       <div className="health-water-head">
         <span className="item-text">{label}</span>
         <span className="muted small">
-          {whole(done)} de {whole(goal)} {unit}
+          {format(done)} de {format(goal)} {unit}
         </span>
       </div>
       <div className="progress water-progress" aria-label={`${label} ${percent}% de la meta`}>
@@ -85,12 +94,11 @@ export function HealthScreen({ profile, today, now, history, activeSession, wate
   const waterGoal = waterGoalMl(profile);
   /** El registro llega hasta la meta: lo que tome de más no cuenta. */
   const drunk = Math.min(waterMl, waterGoal);
-  const waterPercent = Math.round((drunk / waterGoal) * 100);
 
   return (
     <div className="screen home">
       <Heading title="Salud">
-        Lo que gastas y lo que comes hoy, tu meta según tu objetivo y tu agua. Son estimaciones con valores del USDA, no consejo médico ni nutricional.
+        Lo que gastas y lo que comes hoy, y tus metas de calorías, proteína y agua. Son estimaciones con valores del USDA, no consejo médico ni nutricional.
       </Heading>
       {warning && <p className="banner">{warning}</p>}
 
@@ -111,43 +119,24 @@ export function HealthScreen({ profile, today, now, history, activeSession, wate
         </button>
       </section>
 
+      {/* Las metas van juntas, una barra por cosa con su nombre: Calorías, Proteína y Agua. */}
       <section className="exercise-section">
-        <h2 className="section-title">Tu meta de hoy</h2>
+        <h2 className="section-title">Tus metas de hoy</h2>
         <div className="card health-water">
-          <GoalBar label="Calorías" done={nutrition.kcal} goal={target.kcal} unit="kcal" />
-          <GoalBar label="Proteína" done={nutrition.protein} goal={target.protein} unit="g" />
+          <GoalBar label="Calorías" done={nutrition.kcal} goal={target.kcal} format={whole} unit="kcal" />
+          <GoalBar label="Proteína" done={nutrition.protein} goal={target.protein} format={whole} unit="g" />
           <p className="item-text">{remainingText(profile, nutrition.kcal, nutrition.protein, target)}</p>
           <p className="muted small">
-            Tu meta para {GOAL_LABELS[profile.goal].toLowerCase()}: {describeTarget(profile.goal)}.
+            Para {GOAL_LABELS[profile.goal].toLowerCase()}: {describeTarget(profile.goal)}.
           </p>
         </div>
-      </section>
-
-      <section className="exercise-section">
-        <h2 className="section-title">Agua</h2>
         <div className="card health-water">
-          <div className="health-water-head">
-            <span className="item-text with-icon">
-              <Icon name="drop" />
-              Tu meta de agua
-            </span>
-            <span className="muted small">
-              {(drunk / 1000).toLocaleString('es-CL')} de {(waterGoal / 1000).toLocaleString('es-CL')} litros
-            </span>
-          </div>
-          <div className="progress water-progress" aria-label={`Agua ${waterPercent}% de la meta`}>
-            <span className="progress-track">
-              <i style={{ width: `${waterPercent}%` }} />
-            </span>
-            <span className="item-text">{waterPercent}%</span>
-          </div>
-          {drunk >= waterGoal ? (
-            <p className="muted small">¡Cumpliste tu meta de agua de hoy!</p>
-          ) : (
-            <p className="muted small">
-              Te faltan {glassesLeft(waterGoal, drunk)} vasos de {GLASS_ML} ml. Te aviso uno a uno a lo largo del día.
-            </p>
-          )}
+          <GoalBar label="Agua" done={drunk} goal={waterGoal} format={(ml) => (ml / 1000).toLocaleString('es-CL')} unit="litros" />
+          <p className="muted small">
+            {drunk >= waterGoal
+              ? '¡Cumpliste tu meta de agua de hoy!'
+              : `Te faltan ${glassesLeft(waterGoal, drunk)} vasos de ${GLASS_ML} ml. Te aviso uno a uno a lo largo del día.`}
+          </p>
         </div>
       </section>
 

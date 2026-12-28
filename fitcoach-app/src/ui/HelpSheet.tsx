@@ -57,9 +57,8 @@ function helpSections(voiceName: VoiceName): HelpSection[] {
       points: [
         'Lo que comiste frente a lo que gastaste: tu cuerpo en el día, según cómo fue, más lo que entrenaste.',
         'Toca «Hoy fue» para elegir si estuviste sentado, caminaste algo o fuiste activo. Si no eliges, uso tu día más común.',
-        'Tu meta de hoy: las calorías y la proteína que te tocan para tu objetivo, con lo que te falta.',
+        'Tus metas de hoy: las calorías y la proteína que te tocan para tu objetivo, con lo que te falta, y tu agua, que sumas respondiendo los avisos.',
         'Si en la semana comes en contra de tu objetivo, o bajas de peso queriendo ganar músculo, te aviso arriba.',
-        'Tu agua: lo que llevas de tu meta, que sumas respondiendo los avisos.',
       ],
     },
     {
