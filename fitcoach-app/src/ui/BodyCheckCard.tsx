@@ -3,7 +3,7 @@ import { ActionButton } from '@fitcore/training/ui/ActionButton';
 import { formatLongDate, parseDecimal } from '@fitcore/training/ui/format';
 import { Sheet } from '@fitcore/training/ui/Sheet';
 import { TrendMark } from '@fitcore/training/ui/TrendMark';
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import { HeaderMenu, type MenuOption } from './HeaderMenu';
 import { LineChart } from './LineChart';
 import { NumberField } from './NumberField';
@@ -57,62 +57,73 @@ const MEASURE_ROWS: MeasureRow[] = [
 const SIDES = ['izq.', 'der.'];
 const SIDE_NAMES = ['Lado izquierdo', 'Lado derecho'];
 
-/** El valor con su unidad y, si cambió desde el control anterior, una flecha con cuánto subió o bajó: «27,5 cm ↓ 1 cm». */
-function Measured({ current, previous, unit }: { current: number; previous: number | undefined; unit: string }) {
-  const difference = previous === undefined ? 0 : current - previous;
+/** Cuánto cambió desde el control anterior: «↓ 1 cm», «= 0 cm», o «—» si antes no se anotó. */
+function MeasureChange({ current, previous, unit }: { current: number; previous: number | undefined; unit: string }) {
+  if (previous === undefined) return <span className="measure-change">—</span>;
+  const difference = current - previous;
   return (
-    <span className="measure-value">
-      {number(current)} {unit}
-      {difference !== 0 && (
-        <span className="measure-change">
-          <TrendMark trend={difference > 0 ? 'up' : 'down'} />
-          {number(Math.abs(difference))} {unit}
-        </span>
-      )}
+    <span className="measure-change">
+      <TrendMark trend={difference > 0 ? 'up' : difference < 0 ? 'down' : 'same'} />
+      {number(Math.abs(difference))} {unit}
     </span>
   );
 }
 
-/** Los valores de una fila en un control, uno por lado, cada uno con su cambio desde el control anterior. */
-function MeasureValues({ row, check, previous }: { row: MeasureRow; check: BodyCheck; previous: BodyCheck | undefined }) {
-  return (
-    <span className="small measure-sides">
+interface MeasureLineProps {
+  /** Lo que va en la primera columna: la medida en el control, o la fecha en el gráfico. */
+  label: string;
+  row: MeasureRow;
+  check: BodyCheck;
+  previous: BodyCheck | undefined;
+  /** Si está, la fila se toca para ver su gráfico y lleva la flecha «›». */
+  onSelect?: () => void;
+}
+
+/**
+ * Una fila de la tabla, con una línea por lado: nombre, lado, valor y cambio en columnas fijas,
+ * para que los valores de todas las filas queden alineados.
+ */
+function MeasureLine({ label, row, check, previous, onSelect }: MeasureLineProps) {
+  const span = { gridRow: `1 / span ${row.metrics.length}` };
+  const content = (
+    <>
+      <span className="muted measure-label" style={span}>
+        {label}
+      </span>
       {row.metrics.map((metric, index) => {
         const value = check[metric];
         return (
-          <span key={metric} className="measure-value">
-            {row.metrics.length > 1 && <span className="muted">{SIDES[index]}</span>}
-            {value === undefined ? '—' : <Measured current={value} previous={previous?.[metric]} unit={row.unit} />}
-          </span>
+          <Fragment key={metric}>
+            <span className="muted measure-side">{row.metrics.length > 1 && SIDES[index]}</span>
+            <span className="measure-value">{value === undefined ? '—' : `${number(value)} ${row.unit}`}</span>
+            {value === undefined ? <span className="measure-change">—</span> : <MeasureChange current={value} previous={previous?.[metric]} unit={row.unit} />}
+          </Fragment>
         );
       })}
-    </span>
+      {onSelect && (
+        <span className="measure-open" style={span}>
+          <Icon name="chevron" />
+        </span>
+      )}
+    </>
+  );
+  return onSelect ? (
+    <button type="button" className="measure-row small" onClick={onSelect}>
+      {content}
+    </button>
+  ) : (
+    <div className="measure-row small">{content}</div>
   );
 }
 
-/** Tabla con las medidas anotadas en un control, cada una con su cambio; con `onSelect`, cada fila abre su gráfico. */
+/** Tabla con el peso y las medidas anotadas en un control, cada una con su cambio; con `onSelect`, cada fila abre su gráfico. */
 function MeasureTable({ last, previous, onSelect }: { last: BodyCheck; previous: BodyCheck | undefined; onSelect?: (row: MeasureRow) => void }) {
-  const rows = MEASURE_ROWS.filter(({ metrics }) => metrics.some((metric) => last[metric] !== undefined));
-  if (rows.length === 0) return <span className="muted small">Aún no has ingresado tus medidas.</span>;
+  const rows = [WEIGHT_ROW, ...MEASURE_ROWS].filter(({ metrics }) => metrics.some((metric) => last[metric] !== undefined));
   return (
     <div className="measure-table">
-      {rows.map((row) => {
-        const content = (
-          <>
-            <span className="muted small">{row.label}</span>
-            <MeasureValues row={row} check={last} previous={previous} />
-          </>
-        );
-        return onSelect ? (
-          <button key={row.label} type="button" className="measure-row" onClick={() => onSelect(row)}>
-            {content}
-          </button>
-        ) : (
-          <div key={row.label} className="measure-row">
-            {content}
-          </div>
-        );
-      })}
+      {rows.map((row) => (
+        <MeasureLine key={row.label} label={row.label} row={row} check={last} previous={previous} onSelect={onSelect && (() => onSelect(row))} />
+      ))}
     </div>
   );
 }
@@ -139,10 +150,7 @@ function MeasureChartSheet({ row, checks, onClose }: { row: MeasureRow; checks: 
       )}
       <div className="measure-table">
         {measured.map(({ check, previous }) => (
-          <div key={check.at} className="measure-row">
-            <span className="muted small">{formatLongDate(check.at)}</span>
-            <MeasureValues row={row} check={check} previous={previous} />
-          </div>
+          <MeasureLine key={check.at} label={formatLongDate(check.at)} row={row} check={check} previous={previous} />
         ))}
       </div>
     </Sheet>
@@ -189,10 +197,7 @@ export function BodyCheckCard({ checks, now, weightKg, sex, onSave }: BodyCheckC
       </div>
       {last ? (
         <div className="row-stack">
-          <button type="button" className="item-text measure-weight" onClick={() => setCharting(WEIGHT_ROW)}>
-            <Measured current={last.weightKg} previous={previous?.weightKg} unit="kg" />
-          </button>
-          <span className="muted small">Toca tu peso o una medida para ver su gráfico.</span>
+          <span className="muted small">Toca una fila para ver su gráfico.</span>
           <MeasureTable last={last} previous={previous} onSelect={setCharting} />
           <span className="muted small">Último control: {formatLongDate(last.at).toLowerCase()}</span>
           <span className="muted small">{nextText}</span>
@@ -220,12 +225,7 @@ export function BodyCheckCard({ checks, now, weightKg, sex, onSave }: BodyCheckC
               .reverse()
               .map(({ check, before }) => (
                 <li key={check.at} className="day-exercise">
-                  <span className="check-head">
-                    <span className="item-text">{formatLongDate(check.at)}</span>
-                    <span className="item-text">
-                      <Measured current={check.weightKg} previous={before?.weightKg} unit="kg" />
-                    </span>
-                  </span>
+                  <span className="item-text">{formatLongDate(check.at)}</span>
                   <MeasureTable last={check} previous={before} />
                 </li>
               ))}

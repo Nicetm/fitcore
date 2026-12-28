@@ -494,39 +494,51 @@ body {
   margin-top: var(--space-3);
 }
 
-/* Tabla de medidas del último control: nombre a la izquierda, valor y cambio a la derecha. */
+/*
+ * Tabla de peso y medidas en columnas fijas: nombre, lado, valor, cambio y la flecha para ver el gráfico.
+ * Cada fila usa las columnas de la tabla (subgrid), así los valores de todas quedan alineados.
+ */
 .measure-table {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: 1fr auto auto auto auto;
   margin: var(--space-2) 0;
 }
 .measure-row {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: var(--space-3);
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: center;
+  row-gap: var(--space-1);
   padding: var(--space-2) 0;
   border-bottom: 1px solid var(--line);
+  white-space: nowrap;
 }
 .measure-row:last-child {
   border-bottom: none;
 }
-/* Las dos medidas de un lado y otro, una bajo la otra. */
-.measure-sides {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: var(--space-1);
-  white-space: nowrap;
+button.measure-row {
+  width: 100%;
+  text-align: left;
+}
+.measure-label {
+  grid-column: 1;
+  align-self: start;
+  white-space: normal;
+}
+.measure-side {
+  grid-column: 2;
+  padding-left: var(--space-2);
 }
 .measure-value {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
+  grid-column: 3;
+  padding-left: var(--space-2);
+  text-align: right;
 }
 .measure-change {
   display: inline-flex;
+  grid-column: 4;
   align-items: center;
+  padding-left: var(--space-3);
   color: var(--muted);
   font-size: var(--text-sm);
 }
@@ -534,11 +546,11 @@ body {
   width: 0.9em;
   height: 0.9em;
 }
-/* Una fila o el peso, que se tocan para ver su gráfico. */
-button.measure-row,
-.measure-weight {
-  width: 100%;
-  text-align: left;
+.measure-open {
+  display: inline-flex;
+  grid-column: 5;
+  padding-left: var(--space-2);
+  color: var(--muted);
 }
 /* Gráfico de progreso de una medida. */
 .line-chart {
@@ -589,13 +601,6 @@ button.measure-row,
   border-radius: 2px;
   background: currentColor;
   vertical-align: middle;
-}
-/* En «Tus controles»: la fecha a la izquierda y el peso a la derecha. */
-.check-head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: var(--space-3);
 }
 /* ---------- Comidas ---------- */
 .day-switch {

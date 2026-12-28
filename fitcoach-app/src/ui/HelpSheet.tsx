@@ -36,7 +36,7 @@ function helpSections(voiceName: VoiceName): HelpSection[] {
       title: 'Estadísticas',
       points: [
         'Tu semana de entrenamiento: racha, días y kilos levantados.',
-        'Tu peso y medidas: registra un control cada 4 semanas en sus tres puntos. Toca el peso o una medida para ver su gráfico.',
+        'Tu peso y medidas: registra un control cada 4 semanas en sus tres puntos. Toca una fila de la tabla (las que tienen «›») para ver su gráfico.',
         'Tu salud hoy: lo que comiste frente a lo que gastaste, tu proteína y tu agua.',
         'Tu progreso: cada sesión terminada, para revisarla.',
       ],
