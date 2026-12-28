@@ -1,5 +1,46 @@
-import { describe, expect, it } from 'vitest';
-import { toFood } from './openFoodFacts';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { searchProducts, toFood } from './openFoodFacts';
+
+const BAR = { code: '1', product_name: 'Barra', nutriments: { 'energy-kcal_100g': 380, proteins_100g: 30 } };
+
+function respond(status: number) {
+  return new Response(JSON.stringify({ products: [BAR] }), { status });
+}
+
+describe('searchProducts', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  it('reintenta cuando Open Food Facts responde 503 y entrega lo que llega después', async () => {
+    vi.useFakeTimers();
+    const fetch = vi.fn().mockResolvedValueOnce(respond(503)).mockResolvedValueOnce(respond(200));
+    vi.stubGlobal('fetch', fetch);
+    const search = searchProducts('barra');
+    await vi.runAllTimersAsync();
+    await expect(search).resolves.toMatchObject([{ id: 'off-1' }]);
+    expect(fetch).toHaveBeenCalledTimes(2);
+  });
+
+  it('deja de reintentar después de 3 intentos copados', async () => {
+    vi.useFakeTimers();
+    const fetch = vi.fn().mockImplementation(() => Promise.resolve(respond(503)));
+    vi.stubGlobal('fetch', fetch);
+    const search = searchProducts('barra');
+    const failed = expect(search).rejects.toThrow('mucha demanda');
+    await vi.runAllTimersAsync();
+    await failed;
+    expect(fetch).toHaveBeenCalledTimes(3);
+  });
+
+  it('no reintenta si la persona pasó su límite de búsquedas por minuto', async () => {
+    const fetch = vi.fn().mockResolvedValue(respond(429));
+    vi.stubGlobal('fetch', fetch);
+    await expect(searchProducts('barra')).rejects.toThrow('muchas búsquedas seguidas');
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+});
 
 describe('toFood', () => {
   it('usa los valores por 100 g y la porción del envase', () => {

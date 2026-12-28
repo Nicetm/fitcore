@@ -122,7 +122,9 @@ seguidas marcó casi todo «Al fallo» o llegó con energía baja. El usuario pu
 ## 5. Mediciones y resultados
 
 - **Control periódico** (hecho): cada 4 semanas la app pide un control: peso obligatorio y 14 medidas opcionales
-  (cuello, hombros, pecho, espalda, cintura, cadera, y brazos y piernas por lado). **Pendiente**: % de grasa, foto y la
+  (cuello, hombros, pecho, espalda, cintura, cadera, y brazos y piernas por lado). Al tocar el peso o una medida en
+  Estadísticas se abre un gráfico de líneas con su valor en cada control (una línea por lado en brazos y piernas).
+  **Pendiente**: % de grasa, foto y la
   pregunta de si cambió el objetivo al terminar.
 - **Resultados** (hecho): racha semanal, días y kilos de la semana, y «Tu progreso» con cada sesión terminada; al
   revisarla se ve su resumen, el peso y las medidas frente al control anterior, y cada ejercicio frente a la vez

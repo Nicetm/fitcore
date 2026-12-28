@@ -134,8 +134,16 @@ export function AddFoodSheet({ meal, foods, frequent, onAdd, onCreate, saved, on
             <span className="muted small">Marcas vendidas en Chile, en Open Food Facts (necesita internet)</span>
           </button>
         )}
+        {current?.status === 'loading' && (
+          <div className="menu-item food-loading" role="status">
+            <span className="spinner" aria-hidden="true" />
+            <span className="food-loading-text">
+              <strong>Buscando «{text}» en productos envasados…</strong>
+              <span className="muted small">Espera un momento, puede tardar unos segundos.</span>
+            </span>
+          </div>
+        )}
       </div>
-      {current?.status === 'loading' && <p className="muted small spaced">Buscando en Open Food Facts…</p>}
       {current?.status === 'error' && <p className="banner">{current.message}</p>}
       {current?.status === 'done' && (
         <>

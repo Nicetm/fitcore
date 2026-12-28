@@ -9,6 +9,10 @@ const FIELDS = 'code,product_name,brands,nutriments,serving_quantity,quantity';
 const PAGE_SIZE = 20;
 /** Sin respuesta en este tiempo, la búsqueda se da por fallida y se avisa. */
 const TIMEOUT_MS = 10_000;
+const BUSY_STATUS = 503;
+/** Esperas antes de cada reintento cuando Open Food Facts está copado; con la primera búsqueda suman 3 de las 10 por minuto. */
+const BUSY_RETRY_DELAYS_MS = [2_000, 4_000];
+const RETRY_JITTER_MS = 1_000;
 
 export interface Product {
   code: string;
@@ -51,6 +55,26 @@ export function toFood(product: Product): Food | undefined {
   };
 }
 
+async function fetchOnce(url: string): Promise<Response> {
+  try {
+    return await fetch(url, { signal: AbortSignal.timeout(TIMEOUT_MS) });
+  } catch {
+    throw new FoodSearchError('No se pudo buscar en Open Food Facts. Revisa tu conexión.');
+  }
+}
+
+/**
+ * Open Food Facts responde 503 cuando su límite global (de todos sus usuarios) está copado, algo pasajero. Su
+ * documentación pide reintentar con una espera que se duplica y un poco de azar, con un número limitado de intentos.
+ */
+async function fetchRetryingBusy(url: string): Promise<Response> {
+  for (let attempt = 0; ; attempt++) {
+    const response = await fetchOnce(url);
+    if (response.status !== BUSY_STATUS || attempt === BUSY_RETRY_DELAYS_MS.length) return response;
+    await new Promise((resolve) => setTimeout(resolve, BUSY_RETRY_DELAYS_MS[attempt] + Math.random() * RETRY_JITTER_MS));
+  }
+}
+
 export async function searchProducts(query: string): Promise<Food[]> {
   const params = new URLSearchParams({
     search_terms: query,
@@ -60,16 +84,10 @@ export async function searchProducts(query: string): Promise<Food[]> {
     countries_tags_en: 'chile',
     fields: FIELDS,
   });
-  let response: Response;
-  try {
-    response = await fetch(`${SEARCH_URL}?${params}`, { signal: AbortSignal.timeout(TIMEOUT_MS) });
-  } catch {
-    throw new FoodSearchError('No se pudo buscar en Open Food Facts. Revisa tu conexión.');
-  }
-  // Open Food Facts responde 429 o 503 cuando recibe más búsquedas por minuto de las que acepta.
-  if (response.status === 429 || response.status === 503) {
-    throw new FoodSearchError('Open Food Facts está recibiendo muchas búsquedas. Espera un minuto y vuelve a intentar.');
-  }
+  const response = await fetchRetryingBusy(`${SEARCH_URL}?${params}`);
+  // 429: esta persona hizo más de 10 búsquedas en un minuto.
+  if (response.status === 429) throw new FoodSearchError('Hiciste muchas búsquedas seguidas. Espera un minuto y vuelve a intentar.');
+  if (response.status === BUSY_STATUS) throw new FoodSearchError('Open Food Facts está con mucha demanda. Intenta de nuevo en un minuto.');
   if (!response.ok) throw new FoodSearchError('Open Food Facts no respondió. Intenta de nuevo en un rato.');
   const { products } = (await response.json()) as { products?: Product[] };
   return (products ?? []).flatMap((product) => toFood(product) ?? []);

@@ -458,6 +458,62 @@ body {
   width: 0.9em;
   height: 0.9em;
 }
+/* Una fila o el peso, que se tocan para ver su gráfico. */
+button.measure-row,
+.measure-weight {
+  width: 100%;
+  text-align: left;
+}
+/* Gráfico de progreso de una medida. */
+.line-chart {
+  margin: var(--space-3) 0;
+}
+.line-chart svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.chart-grid {
+  stroke: var(--line);
+  stroke-width: 1;
+}
+.chart-label {
+  fill: var(--muted);
+  font-size: 11px;
+}
+.chart-series-0 {
+  color: var(--accent);
+}
+.chart-series-1 {
+  color: var(--text);
+}
+.chart-series polyline {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.chart-series circle {
+  fill: currentColor;
+}
+.chart-legend {
+  display: flex;
+  justify-content: center;
+  gap: var(--space-4);
+  margin-top: var(--space-2);
+  font-size: var(--text-sm);
+}
+.chart-key::before {
+  content: '';
+  display: inline-block;
+  width: 14px;
+  height: 3px;
+  margin-right: var(--space-2);
+  border-radius: 2px;
+  background: currentColor;
+  vertical-align: middle;
+}
 /* En «Tus controles»: la fecha a la izquierda y el peso a la derecha. */
 .check-head {
   display: flex;
@@ -522,6 +578,31 @@ body {
 /* Con alimentos anotados, «Agregar» y «Guardar» (la comida) van uno al lado del otro. */
 .food-search {
   width: 100%;
+}
+/* Mientras se busca en Open Food Facts: un círculo que gira junto al aviso. */
+.food-loading {
+  flex-direction: row;
+  align-items: center;
+  gap: var(--space-3);
+}
+.food-loading-text {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+.spinner {
+  flex-shrink: 0;
+  width: 24px;
+  height: 24px;
+  border: 3px solid var(--line);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
 }
 .food-results {
   margin-top: var(--space-3);
