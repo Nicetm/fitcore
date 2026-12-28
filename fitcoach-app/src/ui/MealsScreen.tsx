@@ -61,9 +61,11 @@ export function MealsScreen({ meals, today }: MealsScreenProps) {
         return (
           <section key={meal} className="exercise-section">
             <div className="meal-head">
-              <h2 className="section-title">{MEAL_LABELS[meal]}</h2>
+              <span className="meal-title">
+                <h2 className="section-title">{MEAL_LABELS[meal]}</h2>
+                {mealEntries.length > 0 && <span className="meal-kcal">{Math.round(totalOf(mealEntries).kcal).toLocaleString('es-CL')} kcal</span>}
+              </span>
               <span className="meal-head-actions">
-                {mealEntries.length > 0 && <span className="muted small">{Math.round(totalOf(mealEntries).kcal).toLocaleString('es-CL')} kcal</span>}
                 <button type="button" className="icon-button" aria-label={`Agregar a ${MEAL_LABELS[meal].toLowerCase()}`} onClick={() => setEditing({ kind: 'add', meal })}>
                   <Icon name="plus" size="md" />
                 </button>
