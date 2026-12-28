@@ -105,6 +105,20 @@ const PATHS = {
   meal: <path d="M5.5 3.5v5a3 3 0 0 0 6 0v-5M8.5 3.5v17M18 20.5v-17c-2.2 1-3.5 3.6-3.5 7v3.5H18" />,
   /** Para arrastrar y ordenar: tres rayas. */
   grip: <path d="M4.5 8h15M4.5 12h15M4.5 16h15" />,
+  /** Ajustes: dos reguladores. */
+  settings: (
+    <>
+      <path d="M3.5 7h9M17.5 7h3M3.5 17h3M11.5 17h9" />
+      <circle cx="15" cy="7" r="2.5" />
+      <circle cx="9" cy="17" r="2.5" />
+    </>
+  ),
+  /** Un documento para leer (términos). */
+  document: <path d="M6.5 3.5h7l4 4v13h-11zM13.5 3.5v4h4M9 12h6M9 16h6" />,
+  /** Privacidad: escudo con visto. */
+  shield: <path d="M12 3.5l7 2.8v5.2c0 4.3-2.9 7.6-7 9-4.1-1.4-7-4.7-7-9V6.3zM9 12l2 2 4-4" />,
+  download: <path d="M12 3.5v11M7.5 10l4.5 4.5 4.5-4.5M4.5 17.5v3h15v-3" />,
+  trash: <path d="M3.5 6.5h17M9.5 6.5v-3h5v3M6 6.5l1 14h10l1-14M10 10.5v6M14 10.5v6" />,
 } satisfies Record<string, ReactNode>;
 
 export type IconName = keyof typeof PATHS;

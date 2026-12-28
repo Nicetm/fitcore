@@ -96,10 +96,10 @@ export function SettingsScreen(props: SettingsScreenProps) {
         <HeaderMenu
           title="Más opciones"
           options={[
-            { label: 'Términos y condiciones', onSelect: () => setReading('terms') },
-            { label: 'Política de privacidad', onSelect: () => setReading('privacy') },
-            { label: 'Exportar mis datos', onSelect: () => void exportAll() },
-            { label: deleteLabel, onSelect: () => setConfirmingDelete(true) },
+            { icon: 'document', label: 'Términos y condiciones', onSelect: () => setReading('terms') },
+            { icon: 'shield', label: 'Política de privacidad', onSelect: () => setReading('privacy') },
+            { icon: 'download', label: 'Exportar mis datos', onSelect: () => void exportAll() },
+            { icon: 'trash', label: deleteLabel, onSelect: () => setConfirmingDelete(true) },
           ]}
         />
       </header>

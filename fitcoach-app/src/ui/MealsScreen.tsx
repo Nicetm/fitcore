@@ -72,7 +72,7 @@ export function MealsScreen({ meals, today }: MealsScreenProps) {
                 {mealEntries.length > 0 && (
                   <HeaderMenu
                     title={MEAL_LABELS[meal]}
-                    options={[{ label: 'Guardar comida', onSelect: () => setEditing({ kind: 'save', meal, entries: mealEntries }) }]}
+                    options={[{ icon: 'star', label: 'Guardar comida', onSelect: () => setEditing({ kind: 'save', meal, entries: mealEntries }) }]}
                   />
                 )}
               </span>

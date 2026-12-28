@@ -1,37 +1,40 @@
-import { Icon } from '@fitcore/brand/Icons';
+import { Icon, type IconName } from '@fitcore/brand/Icons';
+import { ActionButton } from '@fitcore/training/ui/ActionButton';
 import { Sheet } from '@fitcore/training/ui/Sheet';
 import { useState } from 'react';
 
 export interface MenuOption {
+  icon: IconName;
   label: string;
   onSelect: () => void;
 }
 
-/** Menú de tres puntos junto al título de una pantalla: sus opciones se abren en una hoja, una por fila. */
+/**
+ * Menú de tres puntos: sus opciones se abren en una hoja como botones naranjos con ícono. Una sola opción va junto a
+ * «Cerrar»; varias, de a dos por fila sobre «Cerrar».
+ */
 export function HeaderMenu({ title, options }: { title: string; options: MenuOption[] }) {
   const [open, setOpen] = useState(false);
+  const button = ({ icon, label, onSelect }: MenuOption) => (
+    <ActionButton
+      key={label}
+      icon={icon}
+      label={label}
+      width={options.length === 1 ? 'grow' : 'block'}
+      onClick={() => {
+        setOpen(false);
+        onSelect();
+      }}
+    />
+  );
   return (
     <>
       <button type="button" className="icon-button header-menu-button" aria-label={title} onClick={() => setOpen(true)}>
         <Icon name="more" size="md" />
       </button>
       {open && (
-        <Sheet title={title} onClose={() => setOpen(false)}>
-          <div className="menu-list">
-            {options.map(({ label, onSelect }) => (
-              <button
-                key={label}
-                type="button"
-                className="menu-item"
-                onClick={() => {
-                  setOpen(false);
-                  onSelect();
-                }}
-              >
-                <strong>{label}</strong>
-              </button>
-            ))}
-          </div>
+        <Sheet title={title} onClose={() => setOpen(false)} action={options.length === 1 ? button(options[0]) : undefined}>
+          {options.length > 1 && <div className="grid-2 menu-buttons">{options.map(button)}</div>}
         </Sheet>
       )}
     </>

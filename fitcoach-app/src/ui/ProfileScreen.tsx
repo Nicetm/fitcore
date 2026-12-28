@@ -62,8 +62,8 @@ export function ProfileScreen(props: ProfileScreenProps) {
         <HeaderMenu
           title="Más opciones"
           options={[
-            { label: 'Ajustes', onSelect: onOpenSettings },
-            ...(onSignOut ? [{ label: 'Cerrar sesión', onSelect: () => setConfirmingSignOut({}) }] : []),
+            { icon: 'settings', label: 'Ajustes', onSelect: onOpenSettings },
+            ...(onSignOut ? [{ icon: 'logout' as const, label: 'Cerrar sesión', onSelect: () => setConfirmingSignOut({}) }] : []),
           ]}
         />
       </header>

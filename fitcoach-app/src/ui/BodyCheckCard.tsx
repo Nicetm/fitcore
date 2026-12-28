@@ -170,8 +170,8 @@ export function BodyCheckCard({ checks, now, weightKg, sex, onSave }: BodyCheckC
   const isDue = due <= now;
   const nextText = isDue ? 'Te toca registrar tu control hoy.' : `Próximo control: ${formatLongDate(due).toLowerCase()}`;
   const menuOptions: MenuOption[] = [
-    { label: 'Registrar control', onSelect: () => setEditing(true) },
-    ...(sorted.length > 1 ? [{ label: 'Ver todos tus controles', onSelect: () => setShowingAll(true) }] : []),
+    { icon: 'plus', label: 'Registrar control', onSelect: () => setEditing(true) },
+    ...(sorted.length > 1 ? [{ icon: 'calendar' as const, label: 'Ver todos tus controles', onSelect: () => setShowingAll(true) }] : []),
   ];
 
   return (
