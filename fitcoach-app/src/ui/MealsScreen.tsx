@@ -52,7 +52,10 @@ export function MealsScreen({ meals, today }: MealsScreenProps) {
         <button type="button" className="icon-button" aria-label="Día anterior" onClick={() => setDay(shiftDay(day, -1))}>
           <Icon name="back" size="md" />
         </button>
-        <span className="item-text">{dayLabel(day, today)}</span>
+        <span className="meal-title">
+          <span className="item-text">{dayLabel(day, today)}</span>
+          <span className="meal-kcal">{Math.round(totalOf(entries).kcal).toLocaleString('es-CL')} kcal</span>
+        </span>
         <button type="button" className="icon-button" aria-label="Día siguiente" disabled={day === today} onClick={() => setDay(shiftDay(day, 1))}>
           <Icon name="chevron" size="md" />
         </button>
