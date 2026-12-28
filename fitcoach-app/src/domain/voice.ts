@@ -227,7 +227,7 @@ export const VOICE_COMMAND_HELP: { say: string; does: string }[] = [
   { say: 'terminar sesión', does: 'Termina el entrenamiento. Si quedan series, pide que digas «sí».' },
   { say: '¿cómo voy?', does: 'En la sesión, las series que llevas y el tiempo. Fuera de ella, tus días de la semana, calorías y agua.' },
   { say: '¿qué sigue?', does: 'Te dice qué serie o ejercicio viene y con qué carga. Fuera de la sesión: «¿qué me toca hoy?».' },
-  { say: 'empezar entrenamiento', does: 'Desde el inicio, empieza la rutina de hoy o vuelve a la sesión en curso.' },
+  { say: 'empezar entrenamiento', does: 'Desde Entrenamiento, empieza la rutina de hoy o vuelve a la sesión en curso.' },
   { say: '¿cuánta agua llevo?', does: 'Los vasos de agua que llevas hoy y los que te faltan.' },
   { say: 'dame ánimo', does: 'Una frase para motivarte.' },
   { say: 'cuéntame un chiste', does: 'Para relajarte entre series.' },

@@ -4,13 +4,13 @@ export type Tab = 'home' | 'stats' | 'meals' | 'profile';
 
 interface BottomNavProps {
   tab: Tab;
-  /** Pestañas de la app, en orden; por omisión Inicio y Perfil. */
+  /** Pestañas de la app, en orden; por omisión Entrenamiento y Perfil. */
   tabs?: Tab[];
   onChange: (tab: Tab) => void;
 }
 
 const TABS: Record<Tab, { label: string; icon: IconName }> = {
-  home: { label: 'Inicio', icon: 'home' },
+  home: { label: 'Entrenamiento', icon: 'dumbbell' },
   stats: { label: 'Estadísticas', icon: 'chart' },
   meals: { label: 'Comidas', icon: 'meal' },
   profile: { label: 'Perfil', icon: 'user' },

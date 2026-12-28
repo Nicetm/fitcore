@@ -719,6 +719,10 @@ span.stepper-input {
   gap: var(--space-2);
 }
 
+.hero-actions.is-split {
+  flex-direction: row;
+}
+
 .stats {
   display: grid;
   grid-template-columns: repeat(3, 1fr);

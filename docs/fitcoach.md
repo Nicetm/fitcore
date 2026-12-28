@@ -191,8 +191,8 @@ Cada uno se activa y desactiva en Perfil.
 
 **Hechas**: tres pestañas, más Ajustes desde Perfil.
 
-- **Inicio**: la semana, qué toca hoy y sus ejercicios, y el micrófono del coach. Desde aquí se entrena: serie,
-  descanso, valoración y resumen.
+- **Entrenamiento**: la semana, qué toca hoy y sus ejercicios, y el micrófono del coach. Desde aquí se entrena: serie,
+  descanso, valoración y resumen. Con un entrenamiento a medias, «Terminar» y «Continuar» van lado a lado.
 - **Estadísticas**: la semana, el control de peso y medidas, la salud de hoy (calorías y agua) y «Tu progreso».
 - **Perfil**: datos, plan (objetivo, experiencia, qué entrena, lugares y días con lo que trabaja cada uno, equipo en
   casa, zonas a cuidar) y foto. **Ajustes**: unidad, recordatorios, control por voz, términos, privacidad y eliminar la

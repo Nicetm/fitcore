@@ -69,7 +69,7 @@ export function WorkoutScreen(props: WorkoutScreenProps) {
   return (
     <div className="screen workout">
       <header className="workout-header">
-        <button type="button" className="icon-button" aria-label="Volver al inicio" onClick={onBack}>
+        <button type="button" className="icon-button" aria-label="Volver a Entrenamiento" onClick={onBack}>
           <Icon name="back" size="md" />
         </button>
         <div className="workout-heading">

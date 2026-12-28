@@ -393,16 +393,22 @@ function TodayPlan(props: HomeScreenProps & { plan: Plan }) {
           ))}
       </section>
 
-      <div className="hero-actions">
-        <ActionButton icon="play" label={activeSession ? 'Continuar entrenamiento' : 'Empezar entrenamiento'} onClick={activeSession ? onContinue : onStart} />
-        {/* Con series pendientes se confirma antes: terminar no se deshace una vez cerrado el resumen. */}
-        {activeSession && (
-          <ActionButton
-            variant="ghost"
-            icon="stop"
-            label="Terminar sesión"
-            onClick={() => (progress && progress.done < progress.total ? setConfirmingFinish(true) : onFinish())}
-          />
+      {/* Con un entrenamiento en curso, «Continuar» y «Terminar» van lado a lado: son las dos salidas de lo mismo. */}
+      <div className={activeSession ? 'hero-actions is-split' : 'hero-actions'}>
+        {activeSession ? (
+          <>
+            {/* Con series pendientes se confirma antes: terminar no se deshace una vez cerrado el resumen. */}
+            <ActionButton
+              variant="ghost"
+              icon="stop"
+              label="Terminar"
+              width="grow"
+              onClick={() => (progress && progress.done < progress.total ? setConfirmingFinish(true) : onFinish())}
+            />
+            <ActionButton icon="play" label="Continuar" width="grow" onClick={onContinue} />
+          </>
+        ) : (
+          <ActionButton icon="play" label="Empezar entrenamiento" onClick={onStart} />
         )}
       </div>
 
@@ -419,7 +425,7 @@ function TodayPlan(props: HomeScreenProps & { plan: Plan }) {
       )}
       {confirmingFinish && progress && (
         <Sheet
-          title="¿Terminar la sesión?"
+          title="¿Terminar el entrenamiento?"
           subtitle={`Llevas ${progress.done} de ${progress.total} series. Lo que no hiciste queda sin hacer.`}
           onClose={() => setConfirmingFinish(false)}
           closeLabel="Cancelar"

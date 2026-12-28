@@ -98,7 +98,7 @@ export function SettingsScreen(props: SettingsScreenProps) {
         <h1 className="title">Ajustes</h1>
         <HeaderMenu
           title="Más opciones"
-          subtitle={`Lee las condiciones de uso y cómo cuidamos tus datos, descarga una copia de todo lo que has registrado o ${account.user ? 'elimina tu cuenta y todo lo guardado' : 'borra lo guardado en este teléfono'}. En «Cómo usar FitCoach» tienes la ayuda de cada sección, y con la guía vuelves a recorrer el inicio y la sesión.`}
+          subtitle={`Lee las condiciones de uso y cómo cuidamos tus datos, descarga una copia de todo lo que has registrado o ${account.user ? 'elimina tu cuenta y todo lo guardado' : 'borra lo guardado en este teléfono'}. En «Cómo usar FitCoach» tienes la ayuda de cada sección, y con la guía vuelves a recorrer Entrenamiento y la sesión.`}
           options={[
             { icon: 'document', label: 'Términos y condiciones', onSelect: () => setReading('terms') },
             { icon: 'shield', label: 'Política de privacidad', onSelect: () => setReading('privacy') },

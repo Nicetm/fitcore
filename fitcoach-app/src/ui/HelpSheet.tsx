@@ -12,16 +12,17 @@ interface HelpSection {
 function helpSections(voiceName: VoiceName): HelpSection[] {
   return [
     {
-      icon: 'home',
-      title: 'Inicio',
+      icon: 'dumbbell',
+      title: 'Entrenamiento',
       points: [
         'Los días con punto tienen rutina. Toca un día para ver lo que hiciste o lo que te toca.',
         'Toca el nombre de la rutina si hoy quieres hacer otra de tu plan, y el lugar si hoy entrenas en otro.',
-        'Con el botón de abajo empiezas la sesión. El micrófono de arriba activa el control por voz.',
+        'Con el botón de abajo empiezas. Si dejaste un entrenamiento a medias, «Continuar» te lleva de vuelta y «Terminar» lo cierra.',
+        'El micrófono de arriba activa el control por voz.',
       ],
     },
     {
-      icon: 'dumbbell',
+      icon: 'play',
       title: 'Durante la sesión',
       points: [
         'Cada barra de arriba es un ejercicio: tócala para ir a ese ejercicio.',
