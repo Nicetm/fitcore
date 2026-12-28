@@ -33,7 +33,7 @@ export function fullName(profile: Pick<Profile, 'name' | 'lastName'>): string {
   return [profile.name, profile.lastName].filter(Boolean).join(' ');
 }
 
-/** Cómo lo saluda y lo nombra el coach: su seudónimo, o su nombre si no eligió uno. */
+/** Cómo lo saluda y lo nombra el coach: su apodo, o su nombre si no eligió uno. */
 export function callName(profile: Pick<Profile, 'name' | 'nickname'>): string {
   return profile.nickname || profile.name;
 }

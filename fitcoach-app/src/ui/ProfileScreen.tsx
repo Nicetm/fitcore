@@ -2,7 +2,7 @@ import { EQUIPMENT_LABELS, ZONE_LABELS } from '@fitcore/shared/catalog';
 import { formatLongDate } from '@fitcore/shared/membership';
 import { describeWeekdays, GOAL_LABELS, PLACE_LABELS, WEEKDAY_LABELS } from '@fitcore/shared/plan';
 import { ActionButton } from '@fitcore/training/ui/ActionButton';
-import { ageOn, restingKcal, waterGoalMl } from '../domain/health';
+import { ageOn } from '../domain/health';
 import { fullName } from '../domain/profile';
 import { CARDIO_MACHINE_LABELS, CARDIO_ORDER_LABELS, EXPERIENCE_LABELS, TRAINING_LABELS } from '../domain/labels';
 import { focusesName } from '../domain/plan';
@@ -83,16 +83,16 @@ export function ProfileScreen(props: ProfileScreenProps) {
 
       <Field title="Tus datos">
         <InfoRow icon="user" action={{ label: 'Editar', onClick: () => onEdit('datos') }}>
-          <span className="item-text">{fullName(profile)}</span>
-          {profile.nickname && <span className="muted small">Te llamo {profile.nickname}</span>}
+          <span className="item-text">
+            {fullName(profile)}
+            {profile.nickname && ` - ${profile.nickname}`}
+          </span>
+          <span className="muted small">{formatLongDate(profile.birthDate)}</span>
           <span className="muted small">
-            {profile.sex === 'mujer' ? 'Mujer' : 'Hombre'} · {ageOn(profile.birthDate, today)} años · nació el {formatLongDate(profile.birthDate)}
+            {profile.sex === 'mujer' ? 'Mujer' : 'Hombre'} - {ageOn(profile.birthDate, today)} años
           </span>
           <span className="muted small">
-            {profile.weightKg.toLocaleString('es-CL')} kg · {profile.heightCm} cm
-          </span>
-          <span className="muted small">
-            Gasto en reposo: {restingKcal(profile, today)} kcal al día · agua: {(waterGoalMl(profile) / 1000).toLocaleString('es-CL')} litros al día
+            {profile.weightKg.toLocaleString('es-CL')} kg - {profile.heightCm} cm
           </span>
         </InfoRow>
       </Field>

@@ -272,7 +272,7 @@ export function Onboarding({ initial, section, onDone, onCancel }: OnboardingPro
               </label>
             </div>
             <label className="field">
-              <span className="eyebrow">Seudónimo (opcional)</span>
+              <span className="eyebrow">Apodo (opcional)</span>
               <input
                 className="text-field"
                 value={draft.nickname}
