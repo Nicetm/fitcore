@@ -29,6 +29,7 @@ import type {
   Zone,
 } from '../domain/types';
 
+const NAME_MAX = 40;
 const GOALS = Object.keys(GOAL_LABELS) as Goal[];
 const PLACES: Place[] = ['gimnasio', 'casa'];
 const SEXES: { value: Sex; label: string }[] = [
@@ -61,6 +62,8 @@ const CARDIO_ORDERS = Object.keys(CARDIO_ORDER_LABELS) as CardioOrder[];
 
 interface Draft {
   name: string;
+  lastName: string;
+  nickname: string;
   sex: Sex | '';
   birthDate: string;
   weight: string;
@@ -79,6 +82,8 @@ function toDraft(profile?: Profile): Draft {
   return profile
     ? {
         name: profile.name,
+        lastName: profile.lastName,
+        nickname: profile.nickname,
         sex: profile.sex,
         birthDate: profile.birthDate,
         weight: String(profile.weightKg),
@@ -94,6 +99,8 @@ function toDraft(profile?: Profile): Draft {
       }
     : {
         name: '',
+        lastName: '',
+        nickname: '',
         sex: '',
         birthDate: '',
         weight: '',
@@ -169,7 +176,7 @@ export function Onboarding({ initial, section, onDone, onCancel }: OnboardingPro
   const weight = Number(draft.weight.replace(',', '.'));
   const height = Number(draft.height);
   const canContinue: Record<Step, boolean> = {
-    datos: draft.name.trim() !== '' && draft.sex !== '' && oldEnough && weight >= 30 && weight <= 300 && height >= 100 && height <= 250,
+    datos: draft.name.trim() !== '' && draft.lastName.trim() !== '' && draft.sex !== '' && oldEnough && weight >= 30 && weight <= 300 && height >= 100 && height <= 250,
     objetivo: true,
     entrenamiento: true,
     experiencia: true,
@@ -206,6 +213,8 @@ export function Onboarding({ initial, section, onDone, onCancel }: OnboardingPro
   const finish = () =>
     onDone({
       name: draft.name.trim(),
+      lastName: draft.lastName.trim(),
+      nickname: draft.nickname.trim(),
       sex: draft.sex as Sex,
       birthDate: draft.birthDate,
       weightKg: weight,
@@ -249,9 +258,27 @@ export function Onboarding({ initial, section, onDone, onCancel }: OnboardingPro
           <Heading title={initial ? 'Tus datos' : 'Hola, soy tu coach'}>
             Con estos datos te armo el plan y calculo lo que gastas.
           </Heading>
+          <div className="grid-2">
+            <label className="field">
+              <span className="eyebrow">Nombre</span>
+              <input className="text-field" value={draft.name} maxLength={NAME_MAX} onChange={(event) => set({ name: event.target.value })} autoComplete="given-name" />
+            </label>
+            <label className="field">
+              <span className="eyebrow">Apellido</span>
+              <input className="text-field" value={draft.lastName} maxLength={NAME_MAX} onChange={(event) => set({ lastName: event.target.value })} autoComplete="family-name" />
+            </label>
+          </div>
           <label className="field">
-            <span className="eyebrow">Nombre</span>
-            <input className="text-field" value={draft.name} onChange={(event) => set({ name: event.target.value })} autoComplete="given-name" />
+            <span className="eyebrow">Seudónimo (opcional)</span>
+            <input
+              className="text-field"
+              value={draft.nickname}
+              maxLength={NAME_MAX}
+              placeholder="Cómo quieres que te llame"
+              onChange={(event) => set({ nickname: event.target.value })}
+              autoComplete="nickname"
+            />
+            <span className="muted small">Así te saludo y te nombro al entrenar. Si lo dejas vacío, uso tu nombre.</span>
           </label>
           <div className="field">
             <span className="eyebrow">Sexo</span>
@@ -475,14 +502,15 @@ export function Onboarding({ initial, section, onDone, onCancel }: OnboardingPro
         <Sheet title={DAY_FOCUS_LABELS[explaining]} subtitle={DAY_FOCUS_DETAILS[explaining]} onClose={() => setExplaining(undefined)} />
       )}
 
-      <div className="hero-actions onboarding-actions">
+      <div className="onboarding-actions">
         <ActionButton
           icon={isLast ? 'check' : 'arrow-right'}
           label={isLast ? 'Guardar' : 'Continuar'}
+          width="grow"
           disabled={!canContinue[step]}
           onClick={next}
         />
-        {canGoBack && <ActionButton variant="ghost" icon="back" label={index === 0 ? 'Cancelar' : 'Atrás'} onClick={back} />}
+        {canGoBack && <ActionButton variant="ghost" icon="back" label={index === 0 ? 'Cancelar' : 'Atrás'} width="grow" onClick={back} />}
       </div>
     </div>
   );

@@ -94,7 +94,10 @@ body {
 }
 
 /* Las acciones quedan al pie aunque el paso tenga poco contenido. */
+/* Continuar y Atrás, uno al lado del otro al pie. */
 .onboarding-actions {
+  display: flex;
+  gap: var(--space-3);
   margin-top: auto;
 }
 

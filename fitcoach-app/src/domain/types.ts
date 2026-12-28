@@ -36,6 +36,9 @@ export type CardioOrder = 'antes' | 'despues';
 /** Lo que el usuario cuenta en el primer ingreso; se edita en Perfil. */
 export interface Profile {
   name: string;
+  lastName: string;
+  /** Cómo quiere que lo llame el coach; vacío si prefiere su nombre. */
+  nickname: string;
   sex: Sex;
   /** «AAAA-MM-DD». */
   birthDate: string;

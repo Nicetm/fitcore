@@ -5,6 +5,8 @@ import type { Profile } from './types';
 
 const profile: Profile = {
   name: 'Pablo',
+  lastName: 'Pérez',
+  nickname: '',
   sex: 'hombre',
   birthDate: '1982-04-05',
   weightKg: 79,

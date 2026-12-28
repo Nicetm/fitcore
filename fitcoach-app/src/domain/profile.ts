@@ -1,6 +1,6 @@
 import type { DayFocus, Practice, Profile, TrainingDay, Weekday } from './types';
 /** Campos que se agregaron al perfil después: pueden faltar en lo guardado por versiones anteriores. */
-type AddedFields = 'training' | 'experience' | 'cardioMachine' | 'cardioOrder';
+type AddedFields = 'lastName' | 'nickname' | 'training' | 'experience' | 'cardioMachine' | 'cardioOrder';
 /**
  * Días como se guardaron: solo el número de la semana (antes de elegir qué trabajar), con un solo foco (antes de
  * poder combinarlos) o como ahora.
@@ -28,6 +28,16 @@ function migratePractice(stored: StoredPractice): Practice {
   return { ...stored, days };
 }
 
+/** Nombre y apellido, para mostrarlo en Perfil. */
+export function fullName(profile: Pick<Profile, 'name' | 'lastName'>): string {
+  return [profile.name, profile.lastName].filter(Boolean).join(' ');
+}
+
+/** Cómo lo saluda y lo nombra el coach: su seudónimo, o su nombre si no eligió uno. */
+export function callName(profile: Pick<Profile, 'name' | 'nickname'>): string {
+  return profile.nickname || profile.name;
+}
+
 /**
  * Los perfiles anteriores entrenaban solo pesas, con el peso de principiante y las series del objetivo (lo mismo que
  * «retomando»), y cada día con lo que la app repartía: se completan así, sin cambiar su plan.
@@ -36,6 +46,8 @@ export function migrateProfile(stored: StoredProfile): Profile {
   return {
     ...stored,
     practices: stored.practices.map(migratePractice),
+    lastName: stored.lastName ?? '',
+    nickname: stored.nickname ?? '',
     training: stored.training ?? 'pesas',
     experience: stored.experience ?? 'retomando',
     cardioMachine: stored.cardioMachine ?? 'bici',

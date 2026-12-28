@@ -3,6 +3,7 @@ import { formatLongDate } from '@fitcore/shared/membership';
 import { describeWeekdays, GOAL_LABELS, PLACE_LABELS, WEEKDAY_LABELS } from '@fitcore/shared/plan';
 import { ActionButton } from '@fitcore/training/ui/ActionButton';
 import { ageOn, restingKcal, waterGoalMl } from '../domain/health';
+import { fullName } from '../domain/profile';
 import { CARDIO_MACHINE_LABELS, CARDIO_ORDER_LABELS, EXPERIENCE_LABELS, TRAINING_LABELS } from '../domain/labels';
 import { focusesName } from '../domain/plan';
 import { capitalize } from '@fitcore/training/ui/format';
@@ -72,7 +73,7 @@ export function ProfileScreen(props: ProfileScreenProps) {
       <div className="card profile-identity">
         <ProfileAvatar name={profile.name} avatar={avatar} accountPhoto={accountPhoto} onChange={onAvatarChange} />
         <span className="row-main row-stack">
-          <strong className="profile-name">{profile.name}</strong>
+          <strong className="profile-name">{fullName(profile)}</strong>
           <span className="muted small">
             {GOAL_LABELS[profile.goal]} · {TRAINING_LABELS[profile.training].toLowerCase()}
           </span>
@@ -81,7 +82,8 @@ export function ProfileScreen(props: ProfileScreenProps) {
 
       <Field title="Tus datos">
         <InfoRow icon="user" action={{ label: 'Editar', onClick: () => onEdit('datos') }}>
-          <span className="item-text">{profile.name}</span>
+          <span className="item-text">{fullName(profile)}</span>
+          {profile.nickname && <span className="muted small">Te llamo {profile.nickname}</span>}
           <span className="muted small">
             {profile.sex === 'mujer' ? 'Mujer' : 'Hombre'} · {ageOn(profile.birthDate, today)} años · nació el {formatLongDate(profile.birthDate)}
           </span>

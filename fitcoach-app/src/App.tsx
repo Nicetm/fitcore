@@ -10,6 +10,7 @@ import { useTraining } from '@fitcore/training/ui/useTraining';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { sortChecks, weightOn, type BodyCheck } from './domain/bodyChecks';
 import { GLASS_ML, waterGoalMl } from './domain/health';
+import { callName } from './domain/profile';
 import { sessionKcal } from './domain/calories';
 import { buildDayInfo } from './domain/voiceDay';
 import { exportData } from './dataExport';
@@ -119,7 +120,7 @@ export function App() {
     enabled: voiceOn && voiceAvailable,
     name: voiceName,
     voice: coachVoice,
-    userName: profile?.name ?? '',
+    userName: profile ? callName(profile) : '',
     greetRef,
     session: workoutRunning ? training.session : undefined,
     day: profile
@@ -541,7 +542,7 @@ export function App() {
             showWeekStats={false}
             canChooseRoutine
             showWeekDetail
-            userName={profile.name}
+            userName={callName(profile)}
             onResumeFinished={resumeFinished}
             headerAction={voiceButton}
           />
