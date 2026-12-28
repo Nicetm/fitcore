@@ -80,6 +80,11 @@ export function useTraining(setup: TrainingSetup | undefined, onFinished?: (sess
     return () => document.removeEventListener('visibilitychange', onVisibilityChange);
   }, [dispatch]);
 
+  /** Lo mismo al dejar la pantalla del entrenamiento (atrás o a otra pantalla): nada corre mientras no se ve. */
+  useEffect(() => {
+    if (!inWorkout) dispatch({ type: 'pause', now: Date.now() });
+  }, [inWorkout, dispatch]);
+
   const timing = inWorkout && session !== undefined && session.finishedAt === undefined;
   const now = useNow(timing ? WORKOUT_TICK_MS : IDLE_TICK_MS);
 

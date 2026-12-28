@@ -308,6 +308,17 @@ function RoutinePicker({ setup, plan, onSelect }: RoutinePickerProps) {
   );
 }
 
+/** Dónde quedó el entrenamiento en curso, junto a «Terminar» y «Continuar»: «Quedaste en Press banca con barra, serie 2 de 3.». */
+function whereYouLeft(session: Session): string {
+  const current = session.exercises[session.currentExerciseIndex];
+  const paused = session.pausedAt === undefined ? '' : ' Está en pausa: el tiempo no corre hasta que lo reanudes.';
+  if (!current) return `Tienes un entrenamiento a medias.${paused}`;
+  const nextSet = current.sets.findIndex((set) => !set.done);
+  const where =
+    nextSet === -1 ? `Terminaste ${current.exercise.name}.` : `Quedaste en ${current.exercise.name}, serie ${nextSet + 1} de ${current.sets.length}.`;
+  return `${where}${paused}`;
+}
+
 /** Rutina de hoy: tarjeta resumen, lista de ejercicios y acción principal. */
 function TodayPlan(props: HomeScreenProps & { plan: Plan }) {
   const { plan, day, setup, activeSession, unit, onStart, onContinue, onContinueAt, onFinish, onSelectPlace, onSelectRoutine, onPain } = props;
@@ -368,7 +379,7 @@ function TodayPlan(props: HomeScreenProps & { plan: Plan }) {
                     exerciseId={exercise.id}
                     name={exercise.name}
                     muscle={exercise.muscle}
-                    detail={`${sets.filter((set) => set.done).length}/${sets.length} series`}
+                    detail={`${index === activeSession.currentExerciseIndex ? 'Aquí quedaste · ' : ''}${sets.filter((set) => set.done).length}/${sets.length} series`}
                     onClick={() => onContinueAt(index)}
                   />
                 </li>
@@ -394,6 +405,7 @@ function TodayPlan(props: HomeScreenProps & { plan: Plan }) {
       </section>
 
       {/* Con un entrenamiento en curso, «Continuar» y «Terminar» van lado a lado: son las dos salidas de lo mismo. */}
+      {activeSession && <p className="banner">{whereYouLeft(activeSession)}</p>}
       <div className={activeSession ? 'hero-actions is-split' : 'hero-actions'}>
         {activeSession ? (
           <>
