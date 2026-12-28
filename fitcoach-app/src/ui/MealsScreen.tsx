@@ -6,6 +6,7 @@ import {
   frequentFoods,
   MEAL_LABELS,
   MEALS,
+  savedMealPlaces,
   savedMealsFor,
   shiftDay,
   totalOf,
@@ -72,6 +73,7 @@ export function MealsScreen({ meals, today }: MealsScreenProps) {
                 {mealEntries.length > 0 && (
                   <HeaderMenu
                     title={MEAL_LABELS[meal]}
+                    subtitle={`Guarda estos alimentos con sus cantidades y un nombre. La próxima vez los agregas todos con un toque al tocar + ${savedMealPlaces(meal)}.`}
                     options={[{ icon: 'star', label: 'Guardar comida', onSelect: () => setEditing({ kind: 'save', meal, entries: mealEntries }) }]}
                   />
                 )}

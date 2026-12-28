@@ -176,6 +176,12 @@ export function savedMealsFor(saved: SavedMeal[], meal: Meal): SavedMeal[] {
   return saved.filter((item) => MEAL_KIND[item.meal] === MEAL_KIND[meal]);
 }
 
+/** Dónde se ofrece una comida guardada en esta comida, para explicarlo: «en el desayuno y la once». */
+export function savedMealPlaces(meal: Meal): string {
+  if (meal === 'colaciones') return 'en las colaciones';
+  return MEAL_KIND[meal] === MEAL_KIND.desayuno ? 'en el desayuno y la once' : 'en el almuerzo y la cena';
+}
+
 /** kcal y proteína de una comida guardada. */
 export function savedMealTotal(saved: SavedMeal): Nutrition {
   return totalOf(saved.items.map(({ food, amount }, index) => ({ id: String(index), meal: saved.meal, at: 0, food, amount })));

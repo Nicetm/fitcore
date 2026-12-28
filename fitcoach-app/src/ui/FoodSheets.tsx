@@ -8,6 +8,7 @@ import {
   MAX_AMOUNT,
   MEAL_LABELS,
   nutritionOf,
+  savedMealPlaces,
   savedMealTotal,
   searchFoods,
   totalOf,
@@ -259,12 +260,11 @@ interface SaveMealSheetProps {
 /** Guardar lo anotado en una comida con un nombre, para agregarlo otro día con un toque. */
 export function SaveMealSheet({ meal, entries, onSave, onClose }: SaveMealSheetProps) {
   const [name, setName] = useState('');
-  const offeredIn = meal === 'colaciones' ? 'en las colaciones' : meal === 'desayuno' || meal === 'once' ? 'en el desayuno y la once' : 'en el almuerzo y la cena';
   return (
     <Sheet
       eyebrow={MEAL_LABELS[meal]}
       title="Guardar esta comida"
-      subtitle={`${entries.length} ${entries.length === 1 ? 'alimento' : 'alimentos'} · ${describeNutrition(totalOf(entries))}. La tendrás a mano ${offeredIn}.`}
+      subtitle={`${entries.length} ${entries.length === 1 ? 'alimento' : 'alimentos'} · ${describeNutrition(totalOf(entries))}. La tendrás a mano ${savedMealPlaces(meal)}.`}
       onClose={onClose}
       action={<ActionButton icon="check" label="Guardar" width="grow" disabled={name.trim() === ''} onClick={() => onSave(name.trim())} />}
     >
