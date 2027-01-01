@@ -182,8 +182,9 @@ pestaña «Salud». Pendiente: dieta semanal, pasos del teléfono y alimentos ch
 ## 7. Recordatorios
 
 Notificaciones del propio teléfono, que no necesitan servidor ni internet. **Hecho**: entrenamiento (a la hora que
-elige, por omisión a las 8:00, los días que toca), comidas (¿ya anotaste tu desayuno, almuerzo, once y cena?, a la hora
-que elige y sin avisar de la que ya anotó hoy), agua (un aviso por vaso, de 9:00 a 21:00) y control periódico.
+elige, por omisión a las 8:00, los días que toca; el aviso llega 10 minutos antes: «Recuerda que tu entrenamiento de
+hoy comienza a las 20:00»), comidas (10 minutos antes de la hora de su desayuno, almuerzo, once y cena, para que la
+anote; sin avisar de la que ya anotó hoy), agua (un aviso por vaso, de 9:00 a 21:00) y control periódico.
 **Pendiente**: moverse y semana sin cumplir. Si en el teléfono nunca se pidió el permiso de avisos (uno nuevo donde la
 cuenta traía la guía hecha), la app lo pide al abrirse.
 

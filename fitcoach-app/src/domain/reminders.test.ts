@@ -40,24 +40,25 @@ function remind(overrides: Partial<ReminderSettings> = {}, meals: MealLog = {}) 
 const time = (date: Date) => `${date.getHours()}:${String(date.getMinutes()).padStart(2, '0')}`;
 
 describe('plannedReminders', () => {
-  it('avisa del entrenamiento a la hora elegida', () => {
-    const training = remind().find(({ title }) => title === 'Hoy es tu sesión');
-    expect(training && time(training.at)).toBe('19:30');
+  it('avisa del entrenamiento 10 minutos antes de la hora elegida', () => {
+    const training = remind().find(({ opens }) => opens === 'home');
+    expect(training && time(training.at)).toBe('19:20');
+    expect(training?.body).toContain('Recuerda que tu entrenamiento de hoy comienza a las 19:30');
   });
 
-  it('pregunta por cada comida a su hora cada día', () => {
+  it('avisa de cada comida 10 minutos antes de su hora, cada día', () => {
     const today = remind().filter(({ opens, at }) => opens === 'meals' && at.getDate() === 28);
-    expect(today.map(({ title, at }) => `${title} ${time(at)}`)).toEqual([
-      '¿Ya anotaste tu desayuno? 9:30',
-      '¿Ya anotaste tu almuerzo? 14:30',
-      '¿Ya anotaste tu once? 18:00',
-      '¿Ya anotaste tu cena? 22:00',
+    expect(today.map(({ title, at }) => `${title} · aviso ${time(at)}`)).toEqual([
+      'Tu desayuno es a las 09:30 · aviso 9:20',
+      'Tu almuerzo es a las 14:30 · aviso 14:20',
+      'Tu once es a las 18:00 · aviso 17:50',
+      'Tu cena es a las 22:00 · aviso 21:50',
     ]);
   });
 
-  it('no pregunta por una comida ya anotada hoy, pero sí los días siguientes', () => {
+  it('no avisa de una comida ya anotada hoy, pero sí los días siguientes', () => {
     const entry = { id: 'a', at: 0, meal: 'desayuno' } as unknown as FoodEntry;
-    const reminders = remind({}, { '2026-12-28': [entry] }).filter(({ title }) => title === '¿Ya anotaste tu desayuno?');
+    const reminders = remind({}, { '2026-12-28': [entry] }).filter(({ title }) => title.startsWith('Tu desayuno'));
     expect(reminders.map(({ at }) => at.getDate())).not.toContain(28);
     expect(reminders.map(({ at }) => at.getDate())).toContain(29);
   });

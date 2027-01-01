@@ -10,7 +10,7 @@ import { notificationsState, type NotificationsState } from '../notifications';
 import { waterGoalMl } from '../domain/health';
 import { PRIVACY, TERMS } from '../domain/legal';
 import { MEAL_LABELS } from '../domain/meals';
-import { glassesLeft, REMINDER_MEALS, WATER_END_HOUR, WATER_START_HOUR, type ReminderSettings } from '../domain/reminders';
+import { glassesLeft, REMINDER_LEAD_MINUTES, REMINDER_MEALS, WATER_END_HOUR, WATER_START_HOUR, type ReminderSettings } from '../domain/reminders';
 import { ReminderTimesSheet } from './ReminderTimesSheet';
 import type { Profile } from '../domain/types';
 import type { VoiceName } from '../domain/voice';
@@ -156,7 +156,7 @@ export function SettingsScreen(props: SettingsScreenProps) {
             <ToggleRow
               icon="calendar"
               title="Entrenamiento"
-              detail={`A las ${reminders.trainingTime} los días que te toca, y el control cada 4 semanas`}
+              detail={`${REMINDER_LEAD_MINUTES} minutos antes de las ${reminders.trainingTime}, los días que te toca, y el control cada 4 semanas`}
               on={reminders.training}
               onToggle={() => onRemindersChange({ ...reminders, training: !reminders.training })}
             />
@@ -165,7 +165,7 @@ export function SettingsScreen(props: SettingsScreenProps) {
             <ToggleRow
               icon="meal"
               title="Comidas"
-              detail={`Te pregunto si anotaste tu ${REMINDER_MEALS.map((meal) => MEAL_LABELS[meal].toLowerCase()).join(', ')} a la hora que elijas. Si ya la anotaste, no aviso`}
+              detail={`${REMINDER_LEAD_MINUTES} minutos antes de tu ${REMINDER_MEALS.map((meal) => MEAL_LABELS[meal].toLowerCase()).join(', ')}, para que la anotes. Si ya la anotaste, no aviso`}
               on={reminders.meals}
               onToggle={() => onRemindersChange({ ...reminders, meals: !reminders.meals })}
             />

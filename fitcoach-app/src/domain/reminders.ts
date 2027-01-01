@@ -18,9 +18,9 @@ export interface ReminderSettings {
   water: boolean;
   /** Preguntar si anotó cada comida. */
   meals: boolean;
-  /** Hora del aviso «Hoy es tu sesión» los días con rutina, «HH:MM». */
+  /** Hora a la que entrena los días con rutina, «HH:MM»; el aviso llega unos minutos antes. */
   trainingTime: string;
-  /** Hora del aviso de cada comida, «HH:MM». */
+  /** Hora de cada comida, «HH:MM»; el aviso llega unos minutos antes. */
   mealTimes: Record<ReminderMeal, string>;
 }
 
@@ -37,10 +37,13 @@ export function withReminderDefaults(stored: Partial<ReminderSettings>): Reminde
   return { ...DEFAULT_REMINDERS, ...stored, mealTimes: { ...DEFAULT_REMINDERS.mealTimes, ...stored.mealTimes } };
 }
 
-/** El momento de `day` a la hora «HH:MM». */
-function atTime(day: Date, time: string): Date {
+/** Cuántos minutos antes de la hora elegida llega el aviso del entrenamiento y de cada comida. */
+export const REMINDER_LEAD_MINUTES = 10;
+
+/** El momento en que llega el aviso de `day` para la hora «HH:MM» elegida: unos minutos antes. */
+function beforeTime(day: Date, time: string): Date {
   const [hours, minutes] = time.split(':').map(Number);
-  return new Date(day.getFullYear(), day.getMonth(), day.getDate(), hours, minutes);
+  return new Date(day.getFullYear(), day.getMonth(), day.getDate(), hours, minutes - REMINDER_LEAD_MINUTES);
 }
 /** Los avisos de agua se reparten entre estas horas: uno por cada vaso de la meta. */
 export const WATER_START_HOUR = 9;
@@ -140,17 +143,23 @@ export function plannedReminders({ profile, setup, history, moved, water, meals,
     const trained = history.some((session) => isSameDay(day, session.startedAt));
     if (settings.training && planned.length > 0 && !trained) {
       const names = planned.map(({ routine, place }) => `${routine.name} en ${PLACE_LABELS[place].toLowerCase()}`).join(' y ');
-      reminders.push({ id: idBase, at: atTime(day, settings.trainingTime), title: 'Hoy es tu sesión', body: `Te toca ${names}. ¡Vamos!`, opens: 'home' });
+      reminders.push({
+        id: idBase,
+        at: beforeTime(day, settings.trainingTime),
+        title: `Entrenas a las ${settings.trainingTime}`,
+        body: `Recuerda que tu entrenamiento de hoy comienza a las ${settings.trainingTime}: te toca ${names}. ¡Vamos!`,
+        opens: 'home',
+      });
     }
     if (settings.meals) {
       const loggedMeals = new Set((meals[todayInChile(day)] ?? []).map((entry) => entry.meal));
       REMINDER_MEALS.filter((meal) => !loggedMeals.has(meal)).forEach((meal) => {
-        const title = `¿Ya anotaste tu ${MEAL_LABELS[meal].toLowerCase()}?`;
+        const name = MEAL_LABELS[meal].toLowerCase();
         reminders.push({
           id: idBase + MEAL_ID_OFFSET + REMINDER_MEALS.indexOf(meal),
-          at: atTime(day, settings.mealTimes[meal]),
-          title,
-          body: 'Anota lo que comiste para ver cuánto te falta para tu meta de hoy.',
+          at: beforeTime(day, settings.mealTimes[meal]),
+          title: `Tu ${name} es a las ${settings.mealTimes[meal]}`,
+          body: `Recuerda anotar tu ${name} en FitCoach para ver cuánto te falta para tu meta de hoy.`,
           opens: 'meals',
         });
       });

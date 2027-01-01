@@ -1,6 +1,6 @@
 import { Sheet } from '@fitcore/training/ui/Sheet';
 import { MEAL_LABELS } from '../domain/meals';
-import { REMINDER_MEALS, WATER_END_HOUR, WATER_START_HOUR, type ReminderSettings } from '../domain/reminders';
+import { REMINDER_LEAD_MINUTES, REMINDER_MEALS, WATER_END_HOUR, WATER_START_HOUR, type ReminderSettings } from '../domain/reminders';
 
 interface ReminderTimesSheetProps {
   settings: ReminderSettings;
@@ -29,7 +29,7 @@ export function ReminderTimesSheet({ settings, onChange, onClose }: ReminderTime
   return (
     <Sheet
       title="Horarios de los avisos"
-      subtitle={`Elige a qué hora te aviso del entrenamiento y de cada comida. El agua se reparte entre las ${WATER_START_HOUR}:00 y las ${WATER_END_HOUR}:00.`}
+      subtitle={`Elige a qué hora entrenas y a qué hora comes. Te aviso ${REMINDER_LEAD_MINUTES} minutos antes. El agua se reparte entre las ${WATER_START_HOUR}:00 y las ${WATER_END_HOUR}:00.`}
       onClose={onClose}
     >
       <div className="sheet-form-fields">
