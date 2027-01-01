@@ -85,7 +85,8 @@ entretenido** es la más difícil de guiar sin video y música. **[DECIDIR]** ¿
 descritos y temporizador, o dejamos baile solo con registro hasta tener videos?
 
 **Calorías gastadas por actividad**: se estiman con el valor MET de cada disciplina e intensidad (tabla estándar de
-actividades físicas), el peso y la duración: `kcal = MET × peso (kg) × horas`.
+actividades físicas), el peso y la duración: `kcal = (MET − 1) × peso (kg) × horas`. Se resta 1 MET, el del reposo,
+porque el gasto del día ya lo cuenta; así esa hora no se suma dos veces.
 
 ## 4. Gimnasio: cómo arma y ajusta las rutinas
 

@@ -18,13 +18,19 @@ function cardioSeconds(session: Session): { exerciseId: string; seconds: number 
     .map(({ exercise, sets }) => ({ exerciseId: exercise.id, seconds: sets.filter((set) => set.done).reduce((total, set) => total + set.value, 0) }));
 }
 
-/** Calorías estimadas de una sesión (MET × peso en kg × horas): el cardio con lo suyo y el resto como pesas. */
+/** El reposo vale 1 MET: el gasto del día ya lo cuenta, así que la sesión suma solo lo que pasa de ahí. */
+const RESTING_MET = 1;
+
+/**
+ * Calorías que agrega una sesión sobre el reposo, que el gasto del día ya incluye: (MET − 1) × peso en kg × horas. El
+ * cardio va con el MET de su máquina y el resto de la sesión como pesas.
+ */
 export function sessionKcal(session: Session, now: number, weightKg: number): number {
   const cardio = cardioSeconds(session);
   const cardioMs = cardio.reduce((total, { seconds }) => total + seconds * 1000, 0);
   const weightsMs = Math.max(0, activeDuration(session, now) - cardioMs);
-  const cardioMetHours = cardio.reduce((total, { exerciseId, seconds }) => total + (CARDIO_METS[exerciseId] * seconds * 1000) / MS_PER_HOUR, 0);
-  return Math.round(weightKg * (METS[session.placeId] * (weightsMs / MS_PER_HOUR) + cardioMetHours));
+  const cardioMetHours = cardio.reduce((total, { exerciseId, seconds }) => total + ((CARDIO_METS[exerciseId] - RESTING_MET) * seconds * 1000) / MS_PER_HOUR, 0);
+  return Math.round(weightKg * ((METS[session.placeId] - RESTING_MET) * (weightsMs / MS_PER_HOUR) + cardioMetHours));
 }
 
 /**
