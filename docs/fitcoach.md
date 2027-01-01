@@ -181,9 +181,11 @@ pestaña «Salud». Pendiente: dieta semanal, pasos del teléfono y alimentos ch
 
 ## 7. Recordatorios
 
-Notificaciones del propio teléfono, que no necesitan servidor ni internet. **Hecho**: entrenamiento (a las 8:00 los
-días que toca), agua (un aviso por vaso, de 9:00 a 21:00) y control periódico. **Pendiente**: moverse y semana sin
-cumplir.
+Notificaciones del propio teléfono, que no necesitan servidor ni internet. **Hecho**: entrenamiento (a la hora que
+elige, por omisión a las 8:00, los días que toca), comidas (¿ya anotaste tu desayuno, almuerzo, once y cena?, a la hora
+que elige y sin avisar de la que ya anotó hoy), agua (un aviso por vaso, de 9:00 a 21:00) y control periódico.
+**Pendiente**: moverse y semana sin cumplir. Si en el teléfono nunca se pidió el permiso de avisos (uno nuevo donde la
+cuenta traía la guía hecha), la app lo pide al abrirse.
 
 - **Entrenamiento**: el día y la hora que eligió para cada disciplina («Hoy toca Torso a las 19:00», «Hoy tienes
   pilates»).
@@ -193,7 +195,7 @@ cumplir.
 - **Control periódico**: cuando le toca medirse.
 - **Semana sin cumplir**: un aviso amable, sin culpa, para reprogramar.
 
-Cada uno se activa y desactiva en Perfil.
+Cada uno se activa y desactiva en Ajustes › Recordatorios, donde también se eligen los horarios.
 
 ## 8. Pantallas
 
@@ -231,7 +233,7 @@ Cada uno se activa y desactiva en Perfil.
 | 1. **Base**: app aparte, primer ingreso, semana, gimnasio con rutinas armadas por la app, calorías gastadas | Hecha para gimnasio, casa y cardio. Falta el registro de otras disciplinas |
 | 2. **Sesiones guiadas** de otras disciplinas | Pendiente |
 | 3. **Salud**: calorías y proteína, comidas, semana de comidas, agua, pasos y balance | Hecha el agua; el resto pendiente |
-| 4. **Recordatorios** | Hechos entrenamiento, agua y control; faltan moverse y semana sin cumplir |
+| 4. **Recordatorios** | Hechos entrenamiento, comidas, agua y control; faltan moverse y semana sin cumplir |
 | 5. **Mediciones y progreso** | Hecho (sección 5), sin gráficos |
 | 6. **El coach de la app**: «No llegué» repetido, molestia repetida, semana de descarga y voz | Hecho salvo la semana de descarga |
 | 7. **Respaldo y borrado de datos** | Hecho |

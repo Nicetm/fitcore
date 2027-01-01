@@ -3,7 +3,7 @@ import type { GuideStep } from './domain/guide';
 import type { LegalAcceptance } from './domain/legal';
 import type { Food, MealLog, SavedMeal } from './domain/meals';
 import { DEFAULT_VOICE_NAME, type VoiceName } from './domain/voice';
-import { DEFAULT_REMINDERS, type ReminderSettings } from './domain/reminders';
+import { DEFAULT_REMINDERS, withReminderDefaults, type ReminderSettings } from './domain/reminders';
 import { migrateProfile, type StoredProfile } from './domain/profile';
 import type { ActivityLog, Profile, WaterLog } from './domain/types';
 
@@ -56,7 +56,7 @@ export const storage = {
   saveWater: (water: WaterLog) => write(KEYS.water, water),
   loadActivity: () => read<ActivityLog>(KEYS.activity, {}),
   saveActivity: (activity: ActivityLog) => write(KEYS.activity, activity),
-  loadReminders: () => read<ReminderSettings>(KEYS.reminders, DEFAULT_REMINDERS),
+  loadReminders: () => read<ReminderSettings>(KEYS.reminders, DEFAULT_REMINDERS, (stored) => withReminderDefaults(stored as Partial<ReminderSettings>)),
   saveReminders: (settings: ReminderSettings) => write(KEYS.reminders, settings),
   loadChecks: () => read<BodyCheck[]>(KEYS.checks, []),
   saveChecks: (checks: BodyCheck[]) => write(KEYS.checks, checks),

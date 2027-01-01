@@ -3,7 +3,7 @@ import { LocalNotifications } from '@capacitor/local-notifications';
 import { todayInChile } from '@fitcore/shared/membership';
 import type { Reminder, ReminderTarget } from './domain/reminders';
 
-const TARGETS: ReminderTarget[] = ['home', 'stats', 'health'];
+const TARGETS: ReminderTarget[] = ['home', 'stats', 'meals', 'health'];
 
 /**
  * Avisos de agua nativos (`WaterRemindersPlugin`): salen con la app cerrada y sus botones «Sí» y «No» se responden
@@ -32,7 +32,7 @@ export interface OpenedReminder {
 }
 
 /** Permiso de avisos del sistema: `prompt` es que todavía no se ha preguntado. */
-type NotificationsState = 'granted' | 'denied' | 'prompt';
+export type NotificationsState = 'granted' | 'denied' | 'prompt';
 
 function toState(display: string): NotificationsState {
   if (display === 'granted' || display === 'denied') return display;
@@ -40,7 +40,7 @@ function toState(display: string): NotificationsState {
 }
 
 /** Estado del permiso de avisos; en el navegador no hay permiso que pedir. */
-async function notificationsState(): Promise<NotificationsState> {
+export async function notificationsState(): Promise<NotificationsState> {
   if (!Capacitor.isNativePlatform()) return 'granted';
   return toState((await LocalNotifications.checkPermissions()).display);
 }
@@ -49,6 +49,16 @@ async function notificationsState(): Promise<NotificationsState> {
 export async function requestNotifications(): Promise<NotificationsState> {
   if (!Capacitor.isNativePlatform()) return 'granted';
   return toState((await LocalNotifications.requestPermissions()).display);
+}
+
+/**
+ * Pide el permiso de avisos si todavía no se ha preguntado en este teléfono (p. ej. uno nuevo donde la cuenta ya tenía la
+ * guía hecha y nunca se llegó a pedir). Devuelve si se preguntó.
+ */
+export async function askNotificationsIfNeeded(): Promise<boolean> {
+  if ((await notificationsState()) !== 'prompt') return false;
+  await requestNotifications();
+  return true;
 }
 
 /**

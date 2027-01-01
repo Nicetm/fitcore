@@ -4,11 +4,14 @@ import { ActionButton } from '@fitcore/training/ui/ActionButton';
 import { Sheet } from '@fitcore/training/ui/Sheet';
 import { UnitToggle } from '@fitcore/training/ui/UnitToggle';
 import { useBack } from '@fitcore/training/ui/useBack';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { cloudErrorMessage, isSignInCanceled } from '../cloud';
+import { notificationsState, type NotificationsState } from '../notifications';
 import { waterGoalMl } from '../domain/health';
 import { PRIVACY, TERMS } from '../domain/legal';
-import { glassesLeft, TRAINING_HOUR, WATER_END_HOUR, WATER_START_HOUR, type ReminderSettings } from '../domain/reminders';
+import { MEAL_LABELS } from '../domain/meals';
+import { glassesLeft, REMINDER_MEALS, WATER_END_HOUR, WATER_START_HOUR, type ReminderSettings } from '../domain/reminders';
+import { ReminderTimesSheet } from './ReminderTimesSheet';
 import type { Profile } from '../domain/types';
 import type { VoiceName } from '../domain/voice';
 import type { BackupStatus, CloudAccount } from '../useCloudAccount';
@@ -65,6 +68,12 @@ export function SettingsScreen(props: SettingsScreenProps) {
   const [password, setPassword] = useState('');
   const [reading, setReading] = useState<'terms' | 'privacy' | 'help'>();
   const [showingCommands, setShowingCommands] = useState(false);
+  const [editingTimes, setEditingTimes] = useState(false);
+  /** Si el teléfono tiene bloqueados los avisos de la app, ningún recordatorio llega. */
+  const [notifications, setNotifications] = useState<NotificationsState>();
+  useEffect(() => {
+    notificationsState().then(setNotifications, () => undefined);
+  }, []);
   useBack(onBack);
 
   const [exportError, setExportError] = useState<string>();
@@ -139,14 +148,26 @@ export function SettingsScreen(props: SettingsScreenProps) {
       </Field>
 
       <Field title="Recordatorios">
+        {notifications === 'denied' && (
+          <p className="banner">Los avisos están bloqueados en este teléfono. Actívalos en Ajustes del teléfono › Aplicaciones › FitCoach › Notificaciones.</p>
+        )}
         <ul className="row-list">
           <li>
             <ToggleRow
               icon="calendar"
               title="Entrenamiento"
-              detail={`A las ${TRAINING_HOUR}:00 los días que te toca, y el control cada 4 semanas`}
+              detail={`A las ${reminders.trainingTime} los días que te toca, y el control cada 4 semanas`}
               on={reminders.training}
               onToggle={() => onRemindersChange({ ...reminders, training: !reminders.training })}
+            />
+          </li>
+          <li>
+            <ToggleRow
+              icon="meal"
+              title="Comidas"
+              detail={`Te pregunto si anotaste tu ${REMINDER_MEALS.map((meal) => MEAL_LABELS[meal].toLowerCase()).join(', ')} a la hora que elijas. Si ya la anotaste, no aviso`}
+              on={reminders.meals}
+              onToggle={() => onRemindersChange({ ...reminders, meals: !reminders.meals })}
             />
           </li>
           <li>
@@ -157,6 +178,14 @@ export function SettingsScreen(props: SettingsScreenProps) {
               on={reminders.water}
               onToggle={() => onRemindersChange({ ...reminders, water: !reminders.water })}
             />
+          </li>
+          <li>
+            <InfoRow icon="clock" action={{ label: 'Cambiar', onClick: () => setEditingTimes(true) }}>
+              <span className="item-text">Horarios de los avisos</span>
+              <span className="muted small">
+                Entrenamiento {reminders.trainingTime} · {REMINDER_MEALS.map((meal) => reminders.mealTimes[meal]).join(', ')}
+              </span>
+            </InfoRow>
           </li>
         </ul>
       </Field>
@@ -185,6 +214,7 @@ export function SettingsScreen(props: SettingsScreenProps) {
         </ul>
       </Field>
 
+      {editingTimes && <ReminderTimesSheet settings={reminders} onChange={onRemindersChange} onClose={() => setEditingTimes(false)} />}
       {showingCommands && <VoiceCommandsSheet name={voiceName} onClose={() => setShowingCommands(false)} />}
       {reading === 'terms' && <LegalSheet title="Términos y condiciones" sections={TERMS} onClose={() => setReading(undefined)} />}
       {reading === 'privacy' && <LegalSheet title="Política de privacidad" sections={PRIVACY} onClose={() => setReading(undefined)} />}

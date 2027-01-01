@@ -5,18 +5,43 @@ import type { MovedDay, Session, TrainingSetup } from '@fitcore/training/domain/
 import { routinesPlannedOn } from '@fitcore/training/domain/schedule';
 import { nextCheckAt, type BodyCheck } from './bodyChecks';
 import { GLASS_ML, waterGoalMl } from './health';
+import { MEAL_LABELS, type Meal, type MealLog } from './meals';
 import type { Profile, WaterLog } from './types';
 
-/** Qué recordatorios quiere el usuario; se eligen en Perfil. */
+/** Comidas que tienen aviso: las cuatro principales; las colaciones no. */
+export type ReminderMeal = Exclude<Meal, 'colaciones'>;
+export const REMINDER_MEALS: ReminderMeal[] = ['desayuno', 'almuerzo', 'once', 'cena'];
+
+/** Qué recordatorios quiere el usuario y a qué hora; se eligen en Ajustes. */
 export interface ReminderSettings {
   training: boolean;
   water: boolean;
+  /** Preguntar si anotó cada comida. */
+  meals: boolean;
+  /** Hora del aviso «Hoy es tu sesión» los días con rutina, «HH:MM». */
+  trainingTime: string;
+  /** Hora del aviso de cada comida, «HH:MM». */
+  mealTimes: Record<ReminderMeal, string>;
 }
 
-export const DEFAULT_REMINDERS: ReminderSettings = { training: true, water: true };
+export const DEFAULT_REMINDERS: ReminderSettings = {
+  training: true,
+  water: true,
+  meals: true,
+  trainingTime: '08:00',
+  mealTimes: { desayuno: '09:30', almuerzo: '14:30', once: '18:00', cena: '22:00' },
+};
 
-/** Hora del aviso «Hoy es tu sesión» los días con rutina. */
-export const TRAINING_HOUR = 8;
+/** Lo guardado antes de que existieran los horarios y el aviso de comidas: lo que falta toma su valor por omisión. */
+export function withReminderDefaults(stored: Partial<ReminderSettings>): ReminderSettings {
+  return { ...DEFAULT_REMINDERS, ...stored, mealTimes: { ...DEFAULT_REMINDERS.mealTimes, ...stored.mealTimes } };
+}
+
+/** El momento de `day` a la hora «HH:MM». */
+function atTime(day: Date, time: string): Date {
+  const [hours, minutes] = time.split(':').map(Number);
+  return new Date(day.getFullYear(), day.getMonth(), day.getDate(), hours, minutes);
+}
 /** Los avisos de agua se reparten entre estas horas: uno por cada vaso de la meta. */
 export const WATER_START_HOUR = 9;
 export const WATER_END_HOUR = 21;
@@ -30,11 +55,12 @@ const DAY_MS = 86_400_000;
 const CHECK_HOUR = 9;
 /** Fuera del rango de los avisos diarios (día × 100 + casilla). */
 const CHECK_REMINDER_ID = 99_999;
-/** Id de cada aviso: día (0 = hoy) × 100 + casilla (0 = entrenamiento, 1… = agua), único y estable. */
+/** Id de cada aviso: día (0 = hoy) × 100 + casilla (0 = entrenamiento, 1… = agua, 90… = comidas), único y estable. */
 const ID_DAY_STEP = 100;
+const MEAL_ID_OFFSET = 90;
 
-/** Pestaña que abre el aviso al tocarlo: la sesión en Entrenamiento, el control en Estadísticas y el agua en Salud. */
-export type ReminderTarget = 'home' | 'stats' | 'health';
+/** Pestaña que abre el aviso al tocarlo: la sesión en Entrenamiento, el control en Estadísticas, las comidas en Comidas y el agua en Salud. */
+export type ReminderTarget = 'home' | 'stats' | 'meals' | 'health';
 
 /** Pregunta del aviso de agua y de la hoja que se abre al tocarlo. */
 export const WATER_QUESTION = '¿Te tomaste un vaso de agua?';
@@ -56,6 +82,8 @@ interface ReminderInput {
   /** Días que pasó a otro: el aviso de entrenamiento va al día nuevo. */
   moved: MovedDay[];
   water: WaterLog;
+  /** Lo anotado en Comidas: una comida ya anotada hoy no se vuelve a preguntar. */
+  meals: MealLog;
   checks: BodyCheck[];
   settings: ReminderSettings;
   now: number;
@@ -96,24 +124,36 @@ function pickSlots(slots: Date[], count: number): Date[] {
 }
 
 /**
- * Avisos de los próximos días: la sesión del día (si no entrenó ya) y un aviso de agua por cada vaso que falta
- * para la meta, en los horarios fijos del día que todavía no pasan.
+ * Avisos de los próximos días: la sesión del día (si no entrenó ya) a la hora elegida, un aviso de agua por cada vaso que
+ * falta para la meta en los horarios fijos del día que todavía no pasan, y uno por cada comida que aún no anotó.
  */
-export function plannedReminders({ profile, setup, history, moved, water, checks, settings, now }: ReminderInput): Reminder[] {
+export function plannedReminders({ profile, setup, history, moved, water, meals, checks, settings, now }: ReminderInput): Reminder[] {
   const goal = waterGoalMl(profile);
   const start = new Date(now);
   const reminders: Reminder[] = [];
 
   for (let offset = 0; offset < DAYS_AHEAD; offset += 1) {
     const day = new Date(start.getFullYear(), start.getMonth(), start.getDate() + offset);
-    const at = (hour: number) => new Date(day.getFullYear(), day.getMonth(), day.getDate(), hour);
     const idBase = offset * ID_DAY_STEP;
 
     const planned = routinesPlannedOn(setup, day, moved);
     const trained = history.some((session) => isSameDay(day, session.startedAt));
     if (settings.training && planned.length > 0 && !trained) {
       const names = planned.map(({ routine, place }) => `${routine.name} en ${PLACE_LABELS[place].toLowerCase()}`).join(' y ');
-      reminders.push({ id: idBase, at: at(TRAINING_HOUR), title: 'Hoy es tu sesión', body: `Te toca ${names}. ¡Vamos!`, opens: 'home' });
+      reminders.push({ id: idBase, at: atTime(day, settings.trainingTime), title: 'Hoy es tu sesión', body: `Te toca ${names}. ¡Vamos!`, opens: 'home' });
+    }
+    if (settings.meals) {
+      const loggedMeals = new Set((meals[todayInChile(day)] ?? []).map((entry) => entry.meal));
+      REMINDER_MEALS.filter((meal) => !loggedMeals.has(meal)).forEach((meal) => {
+        const title = `¿Ya anotaste tu ${MEAL_LABELS[meal].toLowerCase()}?`;
+        reminders.push({
+          id: idBase + MEAL_ID_OFFSET + REMINDER_MEALS.indexOf(meal),
+          at: atTime(day, settings.mealTimes[meal]),
+          title,
+          body: 'Anota lo que comiste para ver cuánto te falta para tu meta de hoy.',
+          opens: 'meals',
+        });
+      });
     }
 
     const drunk = Math.min(goal, water[todayInChile(day)] ?? 0);

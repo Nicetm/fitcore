@@ -3,7 +3,7 @@ import { FirebaseFirestore } from '@capacitor-firebase/firestore';
 import { Capacitor } from '@capacitor/core';
 import type { Preferences, Session, WeightUnit } from '@fitcore/training/domain/types';
 import type { BodyCheck } from './domain/bodyChecks';
-import type { ReminderSettings } from './domain/reminders';
+import { withReminderDefaults, type ReminderSettings } from './domain/reminders';
 import type { GuideStep } from './domain/guide';
 import type { LegalAcceptance } from './domain/legal';
 import type { Food, FoodEntry, MealLog, SavedMeal } from './domain/meals';
@@ -164,7 +164,7 @@ export async function readCloud(uid: string): Promise<{ data: CloudData | null; 
   const all = snapshots.flatMap(({ data }) => (data ? [data] : []));
   const unfinished = all.filter((session) => session.finishedAt === undefined).sort((a, b) => b.startedAt - a.startedAt);
   return {
-    data: stored && { ...stored, profile: migrateProfile(stored.profile) },
+    data: stored && { ...stored, profile: migrateProfile(stored.profile), reminders: withReminderDefaults(stored.reminders) },
     sessions: all.filter((session) => session.finishedAt !== undefined),
     active: unfinished[0],
     meals,

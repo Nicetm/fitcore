@@ -26,6 +26,7 @@ import { DEFAULT_VOICE_NAME, type VoiceName } from './domain/voice';
 import { isCurrent, LEGAL_VERSION, type LegalAcceptance } from './domain/legal';
 import { LegalScreen } from './ui/LegalScreen';
 import {
+  askNotificationsIfNeeded,
   onReminderOpened,
   onWaterAnswered,
   replaceReminders,
@@ -198,12 +199,25 @@ export function App() {
   const { loaded, history } = training;
   useEffect(() => {
     if (!loaded) return;
-    const reminders = profile && setup ? plannedReminders({ profile, setup, history, moved: training.movedDays, water, checks, settings: reminderSettings, now: Date.now() }) : [];
+    const reminders = profile && setup ? plannedReminders({ profile, setup, history, moved: training.movedDays, water, meals: meals.meals, checks, settings: reminderSettings, now: Date.now() }) : [];
     replaceReminders(reminders).then(
       () => setReminderError(undefined),
       () => setReminderError('No se pudieron programar los recordatorios en el teléfono.'),
     );
-  }, [loaded, profile, setup, history, training.preferences.movedDays, water, checks, reminderSettings, today, refreshCount]);
+  }, [loaded, profile, setup, history, training.preferences.movedDays, water, meals.meals, checks, reminderSettings, today, refreshCount]);
+
+  /**
+   * Con la configuración ya hecha, si en este teléfono nunca se pidió el permiso de avisos (uno nuevo, donde la cuenta
+   * traía la guía hecha), se pide ahora y, con la respuesta, se programan los avisos.
+   */
+  const configured = profile !== null && guide.includes('listo');
+  useEffect(() => {
+    if (!loaded || !configured) return;
+    askNotificationsIfNeeded().then(
+      (asked) => asked && setRefreshCount((count) => count + 1),
+      () => setReminderError('No se pudo pedir el permiso de avisos.'),
+    );
+  }, [loaded, configured]);
 
   const completeGuide = (step: GuideStep) => {
     setGuide((current) => {

@@ -74,7 +74,7 @@ function helpSections(voiceName: VoiceName): HelpSection[] {
       icon: 'settings',
       title: 'Ajustes',
       points: [
-        'Tu cuenta, la unidad de peso, los recordatorios y el control por voz.',
+        'Tu cuenta, la unidad de peso, los recordatorios (entrenamiento, comidas y agua, con «Horarios de los avisos» para elegir a qué hora llega cada uno) y el control por voz.',
         'En los tres puntos lees los términos y la privacidad, descargas tus datos o eliminas tu cuenta.',
       ],
     },
