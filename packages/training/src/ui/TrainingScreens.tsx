@@ -32,7 +32,7 @@ export function SessionScreens({ training, setup, headerAction }: SessionScreens
         finishedAt={session.finishedAt}
         history={history}
         weeklyTarget={weeklyTarget ?? null}
-        after={trainingPlan && dayStatus(trainingPlan, [...history, session], session.finishedAt, training.chosenRoutine)}
+        after={trainingPlan && dayStatus(trainingPlan, [...history, session], session.finishedAt, training.chosenRoutine, training.movedDays)}
         unit={unit}
         onDone={() => training.closeSummary(session)}
         onReopen={() => training.dispatch({ type: 'reopen', now: Date.now() })}
@@ -122,6 +122,8 @@ export function TrainingHome(props: TrainingHomeProps) {
         onDismissPain={(zone) => changePreferences({ ...preferences, dismissedPainAlerts: [...preferences.dismissedPainAlerts, zone] })}
         showWeekStats={showWeekStats}
         onSelectRoutine={canChooseRoutine ? training.chooseRoutine : undefined}
+        onMoveDay={canChooseRoutine ? training.moveDay : undefined}
+        freeDays={training.freeDays}
         showWeekDetail={showWeekDetail}
         userName={userName}
         onResumeFinished={onResumeFinished}

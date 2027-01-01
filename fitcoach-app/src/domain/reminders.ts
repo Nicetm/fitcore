@@ -1,7 +1,7 @@
 import { PLACE_LABELS } from '@fitcore/shared/plan';
 import { todayInChile } from '@fitcore/shared/membership';
 import { isSameDay } from '@fitcore/training/domain/history';
-import type { Session, TrainingSetup } from '@fitcore/training/domain/types';
+import type { MovedDay, Session, TrainingSetup } from '@fitcore/training/domain/types';
 import { routinesPlannedOn } from '@fitcore/training/domain/schedule';
 import { nextCheckAt, type BodyCheck } from './bodyChecks';
 import { GLASS_ML, waterGoalMl } from './health';
@@ -53,6 +53,8 @@ interface ReminderInput {
   profile: Profile;
   setup: TrainingSetup;
   history: Session[];
+  /** Días que pasó a otro: el aviso de entrenamiento va al día nuevo. */
+  moved: MovedDay[];
   water: WaterLog;
   checks: BodyCheck[];
   settings: ReminderSettings;
@@ -97,7 +99,7 @@ function pickSlots(slots: Date[], count: number): Date[] {
  * Avisos de los próximos días: la sesión del día (si no entrenó ya) y un aviso de agua por cada vaso que falta
  * para la meta, en los horarios fijos del día que todavía no pasan.
  */
-export function plannedReminders({ profile, setup, history, water, checks, settings, now }: ReminderInput): Reminder[] {
+export function plannedReminders({ profile, setup, history, moved, water, checks, settings, now }: ReminderInput): Reminder[] {
   const goal = waterGoalMl(profile);
   const start = new Date(now);
   const reminders: Reminder[] = [];
@@ -107,7 +109,7 @@ export function plannedReminders({ profile, setup, history, water, checks, setti
     const at = (hour: number) => new Date(day.getFullYear(), day.getMonth(), day.getDate(), hour);
     const idBase = offset * ID_DAY_STEP;
 
-    const planned = routinesPlannedOn(setup, day);
+    const planned = routinesPlannedOn(setup, day, moved);
     const trained = history.some((session) => isSameDay(day, session.startedAt));
     if (settings.training && planned.length > 0 && !trained) {
       const names = planned.map(({ routine, place }) => `${routine.name} en ${PLACE_LABELS[place].toLowerCase()}`).join(' y ');

@@ -1,7 +1,7 @@
 import { weekdayOf, type Weekday } from '@fitcore/shared/plan';
 import { isSameDay, sessionsInWeekOf } from './history';
 import { nextRoutine } from './routine';
-import type { PlanPlace, PlanRoutine, Session, TrainingPlan, TrainingSetup } from './types';
+import type { MovedDay, PlanPlace, PlanRoutine, Session, TrainingPlan, TrainingSetup } from './types';
 
 const DAYS_PER_WEEK = 7;
 
@@ -27,19 +27,49 @@ export function isScheduled(plan: TrainingPlan): boolean {
   return plan.routines.some((routine) => routine.days.length > 0);
 }
 
-function routinesOn(plan: TrainingPlan, weekday: Weekday): PlanRoutine[] {
-  return plan.routines.filter((routine) => routine.days.includes(weekday));
+function routinesOn(plan: TrainingPlan, weekday: Weekday | undefined): PlanRoutine[] {
+  return weekday === undefined ? [] : plan.routines.filter((routine) => routine.days.includes(weekday));
 }
 
-/** Rutinas de todos los planes (gimnasio y casa) asignadas al día de la semana de `day`, con su lugar. */
-export function routinesPlannedOn(setup: TrainingSetup, day: Date): { routine: PlanRoutine; place: PlanPlace }[] {
-  const weekday = weekdayOf(day);
+/**
+ * Día de la semana cuyas rutinas se hacen en `day`: el suyo, el del día que se pasó a este, o ninguno si las suyas se
+ * pasaron a otro día. Un día pasado a otro que a su vez recibió uno anterior sigue esa cadena hasta el original.
+ */
+function plannedWeekday(day: Date, moved: MovedDay[]): Weekday | undefined {
+  if (moved.some(({ from }) => isSameDay(day, from))) return undefined;
+  const into = moved.find(({ to }) => isSameDay(day, to));
+  return into ? plannedWeekday(new Date(into.from), moved.filter((move) => move !== into)) : weekdayOf(day);
+}
+
+/** Rutinas de todos los planes (gimnasio y casa) asignadas a `day`, con su lugar, contando los días pasados a otro. */
+export function routinesPlannedOn(setup: TrainingSetup, day: Date, moved: MovedDay[] = []): { routine: PlanRoutine; place: PlanPlace }[] {
+  const weekday = plannedWeekday(day, moved);
   return setup.plans.flatMap((plan) => routinesOn(plan, weekday).map((routine) => ({ routine, place: plan.place })));
 }
 
-function startOfDay(timestamp: number): Date {
+export function startOfDay(timestamp: number): Date {
   const date = new Date(timestamp);
   return new Date(date.getFullYear(), date.getMonth(), date.getDate());
+}
+
+/** Cuántos días hacia adelante se ofrecen al pasar un día a otro. */
+const MOVE_DAYS_AHEAD = 6;
+
+/** Días libres (sin rutinas) de los próximos días, a los que se puede pasar el día de hoy. */
+export function freeDaysToMove(setup: TrainingSetup, timestamp: number, moved: MovedDay[]): Date[] {
+  const today = startOfDay(timestamp);
+  return Array.from({ length: MOVE_DAYS_AHEAD }, (_, index) => new Date(today.getFullYear(), today.getMonth(), today.getDate() + index + 1)).filter(
+    (day) => routinesPlannedOn(setup, day, moved).length === 0,
+  );
+}
+
+/**
+ * Pasa las rutinas de hoy a `target`. Si hoy ya tenía las de otro día, la cadena se mantiene y solo se conservan los días
+ * que aún no llegaron, para que la lista no crezca.
+ */
+export function moveToday(moved: MovedDay[], timestamp: number, target: Date): MovedDay[] {
+  const today = startOfDay(timestamp);
+  return [...moved.filter(({ to }) => to >= today.getTime()), { from: today.getTime(), to: target.getTime() }];
 }
 
 /** Días distintos de la semana que tienen rutinas: la meta semanal del plan. */
@@ -48,28 +78,31 @@ export function scheduledDaysPerWeek(plan: TrainingPlan): number {
 }
 
 /** Próximo día (desde mañana) con rutinas asignadas. */
-function nextScheduledDay(plan: TrainingPlan, timestamp: number): Upcoming | undefined {
+function nextScheduledDay(plan: TrainingPlan, timestamp: number, moved: MovedDay[]): Upcoming | undefined {
   const today = startOfDay(timestamp);
   for (let offset = 1; offset <= DAYS_PER_WEEK; offset += 1) {
     const day = new Date(today.getFullYear(), today.getMonth(), today.getDate() + offset);
-    const routines = routinesOn(plan, weekdayOf(day));
+    const routines = routinesOn(plan, plannedWeekday(day, moved));
     if (routines.length > 0) return { day, routines };
   }
   return undefined;
 }
 
-/** `chosen`: rutina que el usuario eligió hacer hoy en lugar de la asignada (FitCoach); cuenta como la del día. */
-export function dayStatus(plan: TrainingPlan, history: Session[], timestamp: number, chosen?: PlanRoutine): DayStatus {
+/**
+ * `chosen`: rutina que el usuario eligió hacer hoy en lugar de la asignada (FitCoach); cuenta como la del día.
+ * `moved`: días que pasó a otro; hoy toca lo del día que se pasó a hoy, o nada si el suyo se pasó a otro.
+ */
+export function dayStatus(plan: TrainingPlan, history: Session[], timestamp: number, chosen?: PlanRoutine, moved: MovedDay[] = []): DayStatus {
   if (!chosen && !isScheduled(plan)) return { kind: 'routine', routine: nextRoutine(plan, history) };
 
   const today = startOfDay(timestamp);
-  const scheduled = chosen ? [chosen] : routinesOn(plan, weekdayOf(today));
-  if (scheduled.length === 0) return { kind: 'rest', next: nextScheduledDay(plan, timestamp) };
+  const scheduled = chosen ? [chosen] : routinesOn(plan, plannedWeekday(today, moved));
+  if (scheduled.length === 0) return { kind: 'rest', next: nextScheduledDay(plan, timestamp, moved) };
 
   const doneToday = history.filter((session) => session.placeId === plan.place && isSameDay(today, session.startedAt));
   const doneIds = new Set(doneToday.map((session) => session.workoutId));
   const pending = scheduled.find((routine) => !doneIds.has(String(routine.id)));
-  if (!pending) return { kind: 'done', sessions: doneToday, next: nextScheduledDay(plan, timestamp) };
+  if (!pending) return { kind: 'done', sessions: doneToday, next: nextScheduledDay(plan, timestamp, moved) };
   return { kind: 'routine', routine: pending, index: scheduled.indexOf(pending) + 1, total: scheduled.length };
 }
 

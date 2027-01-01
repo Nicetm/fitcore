@@ -198,12 +198,12 @@ export function App() {
   const { loaded, history } = training;
   useEffect(() => {
     if (!loaded) return;
-    const reminders = profile && setup ? plannedReminders({ profile, setup, history, water, checks, settings: reminderSettings, now: Date.now() }) : [];
+    const reminders = profile && setup ? plannedReminders({ profile, setup, history, moved: training.movedDays, water, checks, settings: reminderSettings, now: Date.now() }) : [];
     replaceReminders(reminders).then(
       () => setReminderError(undefined),
       () => setReminderError('No se pudieron programar los recordatorios en el teléfono.'),
     );
-  }, [loaded, profile, setup, history, water, checks, reminderSettings, today, refreshCount]);
+  }, [loaded, profile, setup, history, training.preferences.movedDays, water, checks, reminderSettings, today, refreshCount]);
 
   const completeGuide = (step: GuideStep) => {
     setGuide((current) => {

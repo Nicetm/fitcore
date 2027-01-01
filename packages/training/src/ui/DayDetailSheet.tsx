@@ -2,7 +2,7 @@ import { PLACE_LABELS } from '@fitcore/shared/plan';
 import { isSameDay } from '../domain/history';
 import { routinesPlannedOn } from '../domain/schedule';
 import { activeDuration, countSets, sessionVolumeKg } from '../domain/session';
-import type { Session, SessionExercise, TrainingSetup, WeightUnit } from '../domain/types';
+import type { MovedDay, Session, SessionExercise, TrainingSetup, WeightUnit } from '../domain/types';
 import { formatClock, formatLongDate, formatPrescription, formatSetCount, formatVolume } from './format';
 import { Sheet } from './Sheet';
 import { useSessionKcal } from './calories';
@@ -12,14 +12,16 @@ interface DayDetailSheetProps {
   now: number;
   history: Session[];
   setup: TrainingSetup;
+  /** Días que se pasaron a otro, para saber qué toca cada día. */
+  moved: MovedDay[];
   unit: WeightUnit;
   onClose: () => void;
 }
 
 /** Lo entrenado un día de la semana (rutina, lugar, tiempo y series de cada ejercicio) o lo que tenía o tiene planificado. */
-export function DayDetailSheet({ day, now, history, setup, unit, onClose }: DayDetailSheetProps) {
+export function DayDetailSheet({ day, now, history, setup, moved, unit, onClose }: DayDetailSheetProps) {
   const sessions = history.filter((session) => isSameDay(day, session.startedAt));
-  const planned = routinesPlannedOn(setup, day);
+  const planned = routinesPlannedOn(setup, day, moved);
   const plannedNames = planned.map(({ routine, place }) => `${routine.name} (${PLACE_LABELS[place].toLowerCase()})`).join(' y ');
 
   return (

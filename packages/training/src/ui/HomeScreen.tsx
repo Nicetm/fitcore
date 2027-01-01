@@ -5,11 +5,11 @@ import { routinesPlannedOn, type DayStatus, type Upcoming } from '../domain/sche
 import { repeatedPainZones } from '../domain/pain';
 import { estimateMinutes, muscles, planFor, sessionLoads, type Plan, type PlannedExercise } from '../domain/routine';
 import { activeDuration, countSets, sessionVolumeKg } from '../domain/session';
-import type { PainReport, PlanPlace, PlanRoutine, Preferences, Session, TrainingSetup, WeightUnit, Zone } from '../domain/types';
+import type { MovedDay, PainReport, PlanPlace, PlanRoutine, Preferences, Session, TrainingSetup, WeightUnit, Zone } from '../domain/types';
 import { ActionButton } from './ActionButton';
 import { DayDetailSheet } from './DayDetailSheet';
 import { ExerciseInfoSheet } from './ExerciseInfoSheet';
-import { formatClock, formatLongDate, formatPrescription, formatSetCount, formatVolume, greeting } from './format';
+import { capitalize, formatClock, formatLongDate, formatPrescription, formatSetCount, formatVolume, greeting } from './format';
 import { Icon } from '@fitcore/brand/Icons';
 import { useHumanCoach } from './coach';
 import { ExerciseThumb } from './ExerciseThumb';
@@ -48,6 +48,9 @@ interface HomeScreenProps {
   showWeekDetail?: boolean;
   /** Permite hacer hoy otra rutina del plan en lugar de la asignada (FitCoach); sin esto, el nombre no es un selector. */
   onSelectRoutine?: (routine: PlanRoutine) => void;
+  /** Pasa lo de hoy a uno de los `freeDays` (FitCoach); sin esto, no se ofrece «Cambiar día». */
+  onMoveDay?: (target: Date) => void;
+  freeDays?: Date[];
   /** Racha, días y volumen de la semana bajo lo de hoy; FitCoach los muestra en su pestaña de estadísticas. */
   showWeekStats?: boolean;
   /** Nombre para el saludo («Buenas tardes, Juan»). */
@@ -76,7 +79,7 @@ export function HomeScreen(props: HomeScreenProps) {
         {props.headerAction}
       </header>
 
-      <WeekStrip history={history} now={now} setup={setup} unit={unit} detailed={showWeekDetail} />
+      <WeekStrip history={history} now={now} setup={setup} unit={unit} moved={preferences.movedDays ?? []} detailed={showWeekDetail} />
 
       {offline && <p className="banner">Sin conexión: usas la última versión de tu plan que se descargó.</p>}
 
@@ -110,11 +113,13 @@ interface WeekStripProps {
   now: number;
   setup: TrainingSetup;
   unit: WeightUnit;
+  /** Días que se pasaron a otro: la semana marca el día al que se pasaron. */
+  moved: MovedDay[];
   /** Marca los días con rutina asignada y cada día abre lo que se hizo o toca ese día. */
   detailed: boolean;
 }
 
-function WeekStrip({ history, now, setup, unit, detailed }: WeekStripProps) {
+function WeekStrip({ history, now, setup, unit, moved, detailed }: WeekStripProps) {
   const [shownDay, setShownDay] = useState<Date>();
   return (
     <>
@@ -123,7 +128,7 @@ function WeekStrip({ history, now, setup, unit, detailed }: WeekStripProps) {
           const trained = history.some((session) => isSameDay(day, session.startedAt));
           const today = isSameDay(day, now);
           const future = !today && day.getTime() > now;
-          const planned = detailed && routinesPlannedOn(setup, day).length > 0;
+          const planned = detailed && routinesPlannedOn(setup, day, moved).length > 0;
           const className = ['week-day', trained && 'is-done', today && 'is-today', future && 'is-future', planned && 'is-planned'].filter(Boolean).join(' ');
           const content = (
             <>
@@ -149,7 +154,7 @@ function WeekStrip({ history, now, setup, unit, detailed }: WeekStripProps) {
           );
         })}
       </div>
-      {shownDay && <DayDetailSheet day={shownDay} now={now} history={history} setup={setup} unit={unit} onClose={() => setShownDay(undefined)} />}
+      {shownDay && <DayDetailSheet day={shownDay} now={now} history={history} setup={setup} moved={moved} unit={unit} onClose={() => setShownDay(undefined)} />}
     </>
   );
 }
@@ -321,7 +326,8 @@ function whereYouLeft(session: Session): string {
 
 /** Rutina de hoy: tarjeta resumen, lista de ejercicios y acción principal. */
 function TodayPlan(props: HomeScreenProps & { plan: Plan }) {
-  const { plan, day, setup, activeSession, unit, onStart, onContinue, onContinueAt, onFinish, onSelectPlace, onSelectRoutine, onPain } = props;
+  const { plan, day, setup, activeSession, unit, onStart, onContinue, onContinueAt, onFinish, onSelectPlace, onSelectRoutine, onPain, onMoveDay, freeDays = [] } = props;
+  const [movingDay, setMovingDay] = useState(false);
   const [info, setInfo] = useState<PlannedExercise>();
   const [confirmingFinish, setConfirmingFinish] = useState(false);
   const label = day.kind === 'routine' && day.total !== undefined && day.total > 1 ? `Hoy · Rutina ${day.index} de ${day.total}` : 'Hoy';
@@ -421,9 +427,43 @@ function TodayPlan(props: HomeScreenProps & { plan: Plan }) {
             <ActionButton icon="play" label="Continuar" width="grow" onClick={onContinue} />
           </>
         ) : (
-          <ActionButton icon="play" label="Empezar entrenamiento" onClick={onStart} />
+          <>
+            <ActionButton icon="play" label="Empezar entrenamiento" onClick={onStart} />
+            {/* Solo si hoy no hizo nada todavía: con una rutina ya hecha, el día no se pasa a otro. */}
+            {onMoveDay && day.kind === 'routine' && (day.index ?? 1) === 1 && (
+              <ActionButton variant="ghost" icon="calendar" label="Cambiar día" onClick={() => setMovingDay(true)} />
+            )}
+          </>
         )}
       </div>
+
+      {movingDay && onMoveDay && (
+        <Sheet
+          title="Cambiar el día"
+          subtitle={
+            freeDays.length > 0
+              ? `Pasa ${activeSession?.name ?? plan.routine.name} a otro día sin rutina de los próximos días. Solo cambia esta vez: tu plan de las semanas siguientes sigue igual.`
+              : 'No tienes días libres en los próximos días. Para cambiar tus días de entrenamiento de todas las semanas, ve a Perfil › Tu plan.'
+          }
+          onClose={() => setMovingDay(false)}
+        >
+          <div className="menu-list">
+            {freeDays.map((target) => (
+              <button
+                key={target.getTime()}
+                type="button"
+                className="menu-item"
+                onClick={() => {
+                  onMoveDay(target);
+                  setMovingDay(false);
+                }}
+              >
+                <strong>{capitalize(formatLongDate(target.getTime()))}</strong>
+              </button>
+            ))}
+          </div>
+        </Sheet>
+      )}
 
       {info && (
         <ExerciseInfoSheet

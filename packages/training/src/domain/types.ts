@@ -58,6 +58,12 @@ export interface ChosenRoutine {
   chosenAt: number;
 }
 
+/** Un día que el cliente pasó a otro: las rutinas que tocaban `from` se hacen en `to`. Son el inicio de cada día, en ms. */
+export interface MovedDay {
+  from: number;
+  to: number;
+}
+
 /** Preferencias del cliente en este teléfono. */
 export interface Preferences {
   version: 3;
@@ -66,6 +72,8 @@ export interface Preferences {
   dismissedPainAlerts: Zone[];
   askDayCheck: boolean;
   chosenRoutine?: ChosenRoutine;
+  /** Días pasados a otro; solo rigen esa vez, el plan de las semanas siguientes no cambia. */
+  movedDays?: MovedDay[];
 }
 
 export interface PainReport {
