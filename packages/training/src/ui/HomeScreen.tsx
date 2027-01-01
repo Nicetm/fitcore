@@ -87,8 +87,8 @@ export function HomeScreen(props: HomeScreenProps) {
         moved={preferences.movedDays ?? []}
         detailed={showWeekDetail}
         freeDays={props.freeDays ?? []}
-        /* Con un entrenamiento en curso, el día no se pasa a otro. */
-        onMoveDay={activeSession ? undefined : props.onMoveDay}
+        onMoveDay={props.onMoveDay}
+        busyAt={activeSession?.startedAt}
       />
 
       {offline && <p className="banner">Sin conexión: usas la última versión de tu plan que se descargó.</p>}
@@ -129,9 +129,11 @@ interface WeekStripProps {
   detailed: boolean;
   freeDays: Date[];
   onMoveDay?: (from: Date, target: Date) => void;
+  /** Cuándo empezó el entrenamiento en curso: ese día no se pasa a otro. */
+  busyAt?: number;
 }
 
-function WeekStrip({ history, now, setup, unit, moved, detailed, freeDays, onMoveDay }: WeekStripProps) {
+function WeekStrip({ history, now, setup, unit, moved, detailed, freeDays, onMoveDay, busyAt }: WeekStripProps) {
   const [shownDay, setShownDay] = useState<Date>();
   return (
     <>
@@ -175,7 +177,7 @@ function WeekStrip({ history, now, setup, unit, moved, detailed, freeDays, onMov
           moved={moved}
           unit={unit}
           freeDays={freeDays}
-          onMove={onMoveDay && ((target) => onMoveDay(shownDay, target))}
+          onMove={onMoveDay && !(busyAt !== undefined && isSameDay(shownDay, busyAt)) ? (target) => onMoveDay(shownDay, target) : undefined}
           onClose={() => setShownDay(undefined)}
         />
       )}
