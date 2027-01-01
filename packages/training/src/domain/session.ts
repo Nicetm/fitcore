@@ -1,3 +1,4 @@
+import { isSameDay } from './history';
 import { clampWeight, DEFAULT_FEEDBACK } from './progression';
 import type { Exercise, Feedback, Session, SessionExercise, WorkSet } from './types';
 
@@ -87,6 +88,14 @@ function canToggleSet(item: SessionExercise, setIndex: number): boolean {
 export function countSets(session: Session): { done: number; total: number } {
   const sets = session.exercises.flatMap((item) => item.sets);
   return { done: sets.filter((set) => set.done).length, total: sets.length };
+}
+
+/**
+ * Una sesión sin terminar de un día anterior en la que no se hizo ninguna serie: no tiene nada que conservar y, si se
+ * dejara, el inicio la mostraría «en curso» aunque hoy sea de descanso.
+ */
+export function isStaleUnstarted(session: Session, now: number): boolean {
+  return session.finishedAt === undefined && !isSameDay(new Date(now), session.startedAt) && countSets(session).done === 0;
 }
 
 export function sessionVolumeKg(session: Session): number {

@@ -352,7 +352,7 @@ function whereYouLeft(session: Session): string {
 
 /** Rutina de hoy: tarjeta resumen, lista de ejercicios y acción principal. */
 function TodayPlan(props: HomeScreenProps & { plan: Plan }) {
-  const { plan, day, setup, activeSession, unit, onStart, onContinue, onContinueAt, onFinish, onSelectPlace, onSelectRoutine, onPain } = props;
+  const { plan, day, setup, activeSession, unit, now, onStart, onContinue, onContinueAt, onFinish, onSelectPlace, onSelectRoutine, onPain } = props;
   const [info, setInfo] = useState<PlannedExercise>();
   const [confirmingFinish, setConfirmingFinish] = useState(false);
   const label = day.kind === 'routine' && day.total !== undefined && day.total > 1 ? `Hoy · Rutina ${day.index} de ${day.total}` : 'Hoy';
@@ -367,7 +367,7 @@ function TodayPlan(props: HomeScreenProps & { plan: Plan }) {
           <div className="hero-text">
             <p className="eyebrow hero-status">
               {activeSession && <span className="live-dot" aria-hidden="true" />}
-              {activeSession ? 'En curso' : label}
+              {activeSession ? (isSameDay(new Date(now), activeSession.startedAt) ? 'En curso' : `Sin terminar · ${formatLongDate(activeSession.startedAt)}`) : label}
             </p>
             {!activeSession && onSelectRoutine ? (
               <RoutinePicker setup={setup} plan={plan} onSelect={onSelectRoutine} />

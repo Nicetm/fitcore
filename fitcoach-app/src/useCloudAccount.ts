@@ -1,3 +1,4 @@
+import { isStaleUnstarted } from '@fitcore/training/domain/session';
 import type { Session } from '@fitcore/training/domain/types';
 import type { Training } from '@fitcore/training/ui/useTraining';
 import { useEffect, useRef, useState } from 'react';
@@ -97,6 +98,11 @@ export function useCloudAccount({ training, local, applyLocal, clearPhone }: Clo
   const sync = async (signedIn: CloudUser) => {
     setStatus('syncing');
     const cloud = await readCloud(signedIn.uid);
+    // Una sesión vieja sin series quedó en la cuenta sin terminar: se saca del respaldo en vez de traerla de vuelta.
+    if (cloud.active && isStaleUnstarted(cloud.active, Date.now())) {
+      await deleteCloudSession(signedIn.uid, cloud.active.id);
+      cloud.active = undefined;
+    }
     const fromCloud = local.profile === null && cloud.data !== null;
     await training.restoreData({
       sessions: cloud.sessions,

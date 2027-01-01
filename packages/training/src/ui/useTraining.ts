@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { mergePain } from '../domain/pain';
 import { createSession, findRoutine, planFor, planRoutine, refreshSession } from '../domain/routine';
 import { dayStatus, freeDaysToMove, isScheduled, moveDay, scheduledDaysPerWeek } from '../domain/schedule';
-import { countSets, sessionReducer, type SessionAction } from '../domain/session';
+import { countSets, isStaleUnstarted, sessionReducer, type SessionAction } from '../domain/session';
 import { isSameDay } from '../domain/history';
 import type { DayCheck, PainReport, PlanRoutine, Preferences, Session, TrainingSetup, WeightUnit } from '../domain/types';
 import {
@@ -61,7 +61,8 @@ export function useTraining(setup: TrainingSetup | undefined, onFinished?: (sess
   }, []);
 
   useEffect(() => {
-    if (session) saveActiveSession(session).catch(reportStorageError);
+    // Una sesión vieja sin series se descarta (más abajo): guardarla la dejaría volver en el próximo arranque.
+    if (session && !isStaleUnstarted(session, Date.now())) saveActiveSession(session).catch(reportStorageError);
   }, [session, reportStorageError]);
 
   const dispatch = useCallback((action: SessionAction) => {
@@ -87,6 +88,17 @@ export function useTraining(setup: TrainingSetup | undefined, onFinished?: (sess
 
   const timing = inWorkout && session !== undefined && session.finishedAt === undefined;
   const now = useNow(timing ? WORKOUT_TICK_MS : IDLE_TICK_MS);
+
+  /**
+   * Una sesión de un día anterior en la que no se hizo ninguna serie no tiene nada que conservar: se descarta. Si no, el
+   * inicio la seguiría mostrando «en curso» aunque hoy sea de descanso. Una con series hechas se conserva.
+   */
+  const staleUnstarted = loaded && session !== undefined && isStaleUnstarted(session, now);
+  useEffect(() => {
+    if (!staleUnstarted) return;
+    setSession(undefined);
+    clearActiveSession().catch(reportStorageError);
+  }, [staleUnstarted, reportStorageError]);
 
   useEffect(() => {
     if (session?.rest && now >= session.rest.endsAt) dispatch({ type: 'end-rest', now: session.rest.endsAt });
@@ -179,7 +191,7 @@ export function useTraining(setup: TrainingSetup | undefined, onFinished?: (sess
    * retoma la sesión en curso respaldada si en el teléfono no hay otra y, si vienen, reemplaza preferencias y unidad.
    */
   const restoreData = async (restored: { sessions: Session[]; active?: Session; preferences?: Preferences; unit?: WeightUnit }) => {
-    if (restored.active && !session) setSession(restored.active);
+    if (restored.active && !session && !isStaleUnstarted(restored.active, Date.now())) setSession(restored.active);
     const known = new Set(history.map((session) => session.id));
     const missing = restored.sessions.filter((session) => !known.has(session.id));
     await saveHistory(missing);
