@@ -6,7 +6,7 @@ export const HOME_TOUR: TourStop[] = [
   {
     selector: '.week',
     title: 'Tu semana',
-    text: 'Los días con punto tienen rutina. Toca un día para ver lo que hiciste o lo que te toca.',
+    text: 'Los días con punto tienen rutina. Toca un día para ver lo que hiciste o lo que te toca, o para cambiarlo a otro día.',
   },
   {
     selector: '.routine-picker',

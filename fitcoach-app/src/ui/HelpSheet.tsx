@@ -17,7 +17,7 @@ function helpSections(voiceName: VoiceName): HelpSection[] {
       points: [
         'Los días con punto tienen rutina. Toca un día para ver lo que hiciste o lo que te toca.',
         'Toca el nombre de la rutina si hoy quieres hacer otra de tu plan, y el lugar si hoy entrenas en otro.',
-        'Si hoy no puedes entrenar, toca «Cambiar día» y elige un día libre de los próximos: la rutina pasa a ese día y el aviso también. Solo cambia esa vez.',
+        'Si un día no puedes entrenar, tócalo en la semana, toca «Cambiar día» y elige un día libre: la rutina pasa a ese día y el aviso también. Solo cambia esa vez.',
         'Con el botón de abajo empiezas. Si dejaste un entrenamiento a medias, «Continuar» te lleva de vuelta y «Terminar» lo cierra.',
         'El micrófono de arriba activa el control por voz.',
       ],

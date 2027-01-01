@@ -52,24 +52,24 @@ export function startOfDay(timestamp: number): Date {
   return new Date(date.getFullYear(), date.getMonth(), date.getDate());
 }
 
-/** Cuántos días hacia adelante se ofrecen al pasar un día a otro. */
+/** Cuántos días después de hoy se ofrecen al pasar un día a otro. */
 const MOVE_DAYS_AHEAD = 6;
 
-/** Días libres (sin rutinas) de los próximos días, a los que se puede pasar el día de hoy. */
+/** Días libres (sin rutinas) desde hoy hasta 6 días después, a los que se puede pasar lo de otro día. */
 export function freeDaysToMove(setup: TrainingSetup, timestamp: number, moved: MovedDay[]): Date[] {
   const today = startOfDay(timestamp);
-  return Array.from({ length: MOVE_DAYS_AHEAD }, (_, index) => new Date(today.getFullYear(), today.getMonth(), today.getDate() + index + 1)).filter(
+  return Array.from({ length: MOVE_DAYS_AHEAD + 1 }, (_, index) => new Date(today.getFullYear(), today.getMonth(), today.getDate() + index)).filter(
     (day) => routinesPlannedOn(setup, day, moved).length === 0,
   );
 }
 
 /**
- * Pasa las rutinas de hoy a `target`. Si hoy ya tenía las de otro día, la cadena se mantiene y solo se conservan los días
- * que aún no llegaron, para que la lista no crezca.
+ * Pasa las rutinas de `from` a `target`. Si `from` ya tenía las de otro día, la cadena se mantiene; solo se conservan
+ * los cambios cuyo día nuevo aún no llegó, para que la lista no crezca.
  */
-export function moveToday(moved: MovedDay[], timestamp: number, target: Date): MovedDay[] {
+export function moveDay(moved: MovedDay[], timestamp: number, from: Date, target: Date): MovedDay[] {
   const today = startOfDay(timestamp);
-  return [...moved.filter(({ to }) => to >= today.getTime()), { from: today.getTime(), to: target.getTime() }];
+  return [...moved.filter(({ to }) => to >= today.getTime()), { from: from.getTime(), to: target.getTime() }];
 }
 
 /** Días distintos de la semana que tienen rutinas: la meta semanal del plan. */

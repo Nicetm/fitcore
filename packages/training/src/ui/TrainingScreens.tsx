@@ -122,7 +122,7 @@ export function TrainingHome(props: TrainingHomeProps) {
         onDismissPain={(zone) => changePreferences({ ...preferences, dismissedPainAlerts: [...preferences.dismissedPainAlerts, zone] })}
         showWeekStats={showWeekStats}
         onSelectRoutine={canChooseRoutine ? training.chooseRoutine : undefined}
-        onMoveDay={canChooseRoutine ? training.moveDay : undefined}
+        onMoveDay={canChooseRoutine ? training.changeDay : undefined}
         freeDays={training.freeDays}
         showWeekDetail={showWeekDetail}
         userName={userName}

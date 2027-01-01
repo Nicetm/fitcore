@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { mergePain } from '../domain/pain';
 import { createSession, findRoutine, planFor, planRoutine, refreshSession } from '../domain/routine';
-import { dayStatus, freeDaysToMove, isScheduled, moveToday, scheduledDaysPerWeek } from '../domain/schedule';
+import { dayStatus, freeDaysToMove, isScheduled, moveDay, scheduledDaysPerWeek } from '../domain/schedule';
 import { countSets, sessionReducer, type SessionAction } from '../domain/session';
 import { isSameDay } from '../domain/history';
 import type { DayCheck, PainReport, PlanRoutine, Preferences, Session, TrainingSetup, WeightUnit } from '../domain/types';
@@ -120,7 +120,7 @@ export function useTraining(setup: TrainingSetup | undefined, onFinished?: (sess
   /** Qué toca hoy en el plan del lugar: rutina pendiente, día cumplido o descanso. */
   const movedDays = preferences.movedDays ?? [];
   const day = trainingPlan && dayStatus(trainingPlan, history, now, chosenRoutine, movedDays);
-  /** Días libres a los que se puede pasar lo de hoy. */
+  /** Días libres a los que se puede pasar lo de otro día. */
   const freeDays = setup ? freeDaysToMove(setup, now, movedDays) : [];
   const weeklyTarget = trainingPlan && isScheduled(trainingPlan) ? scheduledDaysPerWeek(trainingPlan) : (setup?.daysPerWeek ?? null);
 
@@ -141,9 +141,10 @@ export function useTraining(setup: TrainingSetup | undefined, onFinished?: (sess
     savePreferences(next).catch(reportStorageError);
   };
 
-  /** Pasa las rutinas de hoy a otro día; la rutina elegida para hoy, si había, queda sin efecto. */
-  const moveDay = (target: Date) => {
-    changePreferences({ ...preferences, chosenRoutine: undefined, movedDays: moveToday(movedDays, now, target) });
+  /** Pasa las rutinas de un día a otro; si es el de hoy, la rutina elegida para hoy, si había, queda sin efecto. */
+  const changeDay = (from: Date, target: Date) => {
+    const chosen = isSameDay(from, now) ? undefined : preferences.chosenRoutine;
+    changePreferences({ ...preferences, chosenRoutine: chosen, movedDays: moveDay(movedDays, now, from, target) });
   };
 
   const chooseRoutine = (routine: PlanRoutine) => {
@@ -243,7 +244,7 @@ export function useTraining(setup: TrainingSetup | undefined, onFinished?: (sess
     chooseRoutine,
     movedDays,
     freeDays,
-    moveDay,
+    changeDay,
     day,
     weeklyTarget,
     plan: todayPlan({ energy: 'normal', pains: todayPains }),

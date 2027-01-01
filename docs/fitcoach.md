@@ -199,9 +199,10 @@ Cada uno se activa y desactiva en Perfil.
 **Hechas**: cinco pestañas (solo íconos), más Ajustes desde Perfil.
 
 - **Entrenamiento**: la semana, qué toca hoy y sus ejercicios, y el micrófono del coach. Desde aquí se entrena: serie,
-  descanso, valoración y resumen. Con un entrenamiento a medias, «Terminar» y «Continuar» van lado a lado. Si hoy no
-  puede entrenar, «Cambiar día» pasa las rutinas de hoy a uno de los próximos 6 días sin rutina (solo esa vez; el plan
-  de las semanas siguientes no cambia); la semana, el detalle del día y el aviso de entrenamiento siguen el cambio.
+  descanso, valoración y resumen. Con un entrenamiento a medias, «Terminar» y «Continuar» van lado a lado. Si un día
+  no puede entrenar, al tocarlo en la semana «Cambiar día» pasa sus rutinas a un día sin rutina de hoy a 6 días después
+  (solo esa vez; el plan de las semanas siguientes no cambia); la semana, el detalle del día y el aviso de entrenamiento
+  siguen el cambio.
 - **Estadísticas**: la semana, el control de peso y medidas y «Tu progreso».
 - **Comidas**: lo comido por día y por comida.
 - **Salud**: el gasto del día, la meta de calorías y proteína, el aviso de la semana y el agua.
