@@ -17,6 +17,9 @@ import type {
 
 /** Tiempo estimado de ejecución por serie, usado para calcular la duración de la rutina. */
 const WORK_SECONDS_PER_SET = 45;
+/** Calentamiento antes del primer ejercicio y tiempo para pasar de un ejercicio al siguiente. */
+const WARMUP_SECONDS = 5 * 60;
+const TRANSITION_SECONDS = 60;
 const DURATION_ROUNDING_MINUTES = 5;
 const MIN_SETS = 2;
 const LOW_ENERGY_LOAD_FACTOR = 0.9;
@@ -184,8 +187,13 @@ export interface ExerciseLoad {
   sets: number;
 }
 
+/**
+ * Duración estimada de la sesión: las series con su descanso, más el calentamiento y lo que toma pasar de un ejercicio al
+ * siguiente (cambiar de máquina, montar las pesas). Sin eso, la cuenta quedaba 10 a 15 minutos corta.
+ */
 export function estimateMinutes(exercises: ExerciseLoad[]): number {
-  const seconds = exercises.reduce((total, { sets, exercise }) => total + sets * setSeconds(exercise), 0);
+  const setsSeconds = exercises.reduce((total, { sets, exercise }) => total + sets * setSeconds(exercise), 0);
+  const seconds = exercises.length === 0 ? 0 : setsSeconds + WARMUP_SECONDS + exercises.length * TRANSITION_SECONDS;
   return Math.max(DURATION_ROUNDING_MINUTES, Math.round(seconds / 60 / DURATION_ROUNDING_MINUTES) * DURATION_ROUNDING_MINUTES);
 }
 
