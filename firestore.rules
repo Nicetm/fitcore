@@ -1,0 +1,11 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Cada usuario lee y escribe solo lo suyo: su perfil (users/{uid}) y lo que cuelga de él (sessions y meals).
+    // Todo lo demás queda cerrado, porque una ruta sin regla no se permite.
+    match /users/{uid}/{document=**} {
+      allow read, write: if request.auth != null && request.auth.uid == uid;
+    }
+  }
+}
