@@ -224,6 +224,10 @@ Cada uno se activa y desactiva en Ajustes › Recordatorios, donde también se e
   pudo respaldar, la app avisa antes. «Eliminar mi cuenta» en Ajustes borra
   el teléfono y el respaldo. La copia automática de Android está desactivada: los datos de salud solo se respaldan en la
   cuenta. «Exportar mis datos» (menú de Ajustes) arma un archivo JSON con todo y lo comparte con la app que elijas.
+- **Dos teléfonos con la misma cuenta** (hecho): las sesiones, el agua, los controles, las comidas y la guía se suman.
+  Lo demás (perfil, recordatorios, voz, preferencias y unidad) se junta campo por campo contra lo último que el teléfono
+  vio en la cuenta: el que no cambió algo toma lo que cambió el otro, y el que lo cambió lo conserva y lo sube. Solo si
+  los dos cambian el mismo campo gana el del teléfono que sincroniza. Antes, el último en sincronizar pisaba todo.
 - **Pendiente** (decidido): pasos del sensor del teléfono, sin reloj. Suman a las calorías gastadas del día y sirven
   para el recordatorio de moverse. Pide el permiso de actividad física al activarlo.
 

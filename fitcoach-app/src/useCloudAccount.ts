@@ -17,6 +17,7 @@ import {
   type CloudUser,
 } from './cloud';
 import { storage } from './storage';
+import { mergeSynced, nextBase, sameValue, type SyncedSettings } from './domain/syncMerge';
 import { mergeChecks, type BodyCheck } from './domain/bodyChecks';
 import { mergeById, mergeMealLogs, type Food, type FoodEntry, type MealLog, type SavedMeal } from './domain/meals';
 import { ALL_GUIDE_STEPS, mergeGuide, type GuideStep } from './domain/guide';
@@ -58,6 +59,20 @@ interface CloudAccountInput {
 }
 
 export type BackupStatus = 'syncing' | 'saved' | 'error';
+
+/** Lo que trae la cuenta de lo que se junta campo por campo; lo que no trae queda sin valor. */
+function remoteSettings(data: CloudData | null): Partial<SyncedSettings> {
+  if (!data) return {};
+  return {
+    profile: data.profile,
+    reminders: data.reminders,
+    voiceName: data.voiceName,
+    coachVoice: data.coachVoice,
+    voiceAutoStart: data.voiceAutoStart,
+    preferences: data.preferences,
+    unit: data.unit,
+  };
+}
 
 /** Por día se queda lo más alto entre los dos registros de agua. */
 function mergeWater(a: WaterLog, b: WaterLog): WaterLog {
@@ -103,12 +118,16 @@ export function useCloudAccount({ training, local, applyLocal, clearPhone }: Clo
       await deleteCloudSession(signedIn.uid, cloud.active.id);
       cloud.active = undefined;
     }
-    const fromCloud = local.profile === null && cloud.data !== null;
+    // Lo que se guarda como un solo valor se junta campo por campo: el teléfono que no cambió algo toma lo que cambió el
+    // otro, y el que lo cambió lo conserva. Así un teléfono con datos viejos no pisa los cambios de otro.
+    const remote = remoteSettings(cloud.data);
+    const settings = mergeSynced({ profile: local.profile, reminders: local.reminders, voiceName: local.voiceName, coachVoice: local.coachVoice, voiceAutoStart: local.voiceAutoStart, preferences, unit }, remote, storage.loadSyncBase());
+    storage.saveSyncBase(nextBase(remote, settings));
     await training.restoreData({
       sessions: cloud.sessions,
       active: cloud.active,
-      preferences: fromCloud ? cloud.data?.preferences : undefined,
-      unit: fromCloud ? cloud.data?.unit : undefined,
+      preferences: sameValue(settings.preferences, preferences) ? undefined : settings.preferences,
+      unit: settings.unit === unit ? undefined : settings.unit,
     });
     const water = mergeWater(local.water, cloud.data?.water ?? {});
     // Por día manda lo elegido en el teléfono.
@@ -125,26 +144,23 @@ export function useCloudAccount({ training, local, applyLocal, clearPhone }: Clo
     const savedMeals = mergeById(local.savedMeals, cloud.data?.savedMeals ?? []);
     // Lo que ya está en la cuenta; el efecto de las comidas sube solo los días que difieran.
     uploadedMeals.current = new Map(Object.entries(cloud.meals).map(([day, entries]) => [day, JSON.stringify(entries)]));
-    applyLocal(
-      fromCloud && cloud.data
-        ? {
-            profile: cloud.data.profile,
-            water,
-            activity,
-            reminders: cloud.data.reminders,
-            checks,
-            legal,
-            avatar,
-            guide,
-            voiceName: cloud.data.voiceName ?? local.voiceName,
-            coachVoice: cloud.data.coachVoice ?? local.coachVoice,
-            voiceAutoStart: cloud.data.voiceAutoStart ?? local.voiceAutoStart,
-            meals,
-            foods,
-            savedMeals,
-          }
-        : { ...local, water, activity, checks, legal, avatar, guide, meals, foods, savedMeals },
-    );
+    applyLocal({
+      ...local,
+      profile: settings.profile,
+      reminders: settings.reminders,
+      voiceName: settings.voiceName,
+      coachVoice: settings.coachVoice,
+      voiceAutoStart: settings.voiceAutoStart,
+      water,
+      activity,
+      checks,
+      legal,
+      avatar,
+      guide,
+      meals,
+      foods,
+      savedMeals,
+    });
     const inCloud = new Set(cloud.sessions.map((session) => session.id));
     // Sin aceptar los términos vigentes no se sube nada; lo del teléfono queda pendiente para cuando acepte.
     if (isCurrent(legal)) {
@@ -202,7 +218,10 @@ export function useCloudAccount({ training, local, applyLocal, clearPhone }: Clo
     const data = cloudData();
     if (!user || !synced || !consented || !data) return;
     setStatus('syncing');
-    writeCloudData(user.uid, data).then(() => setStatus('saved'), fail);
+    writeCloudData(user.uid, data).then(() => {
+      storage.saveSyncBase(remoteSettings(data));
+      setStatus('saved');
+    }, fail);
   }, [user, synced, local.profile, local.water, local.activity, local.reminders, local.checks, local.legal, local.avatar, local.guide, local.voiceName, local.coachVoice, local.voiceAutoStart, local.foods, local.savedMeals, preferences, unit]);
 
   /** Días de comidas del teléfono que no están iguales en la cuenta. */
@@ -293,7 +312,10 @@ export function useCloudAccount({ training, local, applyLocal, clearPhone }: Clo
     if (!user) return;
     if (!synced) await sync(user);
     const data = cloudData();
-    if (data) await writeCloudData(user.uid, data);
+    if (data) {
+      await writeCloudData(user.uid, data);
+      storage.saveSyncBase(remoteSettings(data));
+    }
     const pending = history.filter((session) => !uploaded.current.has(session.id));
     await writeCloudSessions(user.uid, current ? [...pending, current] : pending);
     pending.forEach((session) => uploaded.current.add(session.id));

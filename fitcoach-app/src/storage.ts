@@ -5,6 +5,7 @@ import type { Food, MealLog, SavedMeal } from './domain/meals';
 import { DEFAULT_VOICE_NAME, type VoiceName } from './domain/voice';
 import { DEFAULT_REMINDERS, withReminderDefaults, type ReminderSettings } from './domain/reminders';
 import { migrateProfile, type StoredProfile } from './domain/profile';
+import type { SyncedSettings } from './domain/syncMerge';
 import type { ActivityLog, Profile, WaterLog } from './domain/types';
 
 /**
@@ -15,6 +16,7 @@ const KEYS = {
   profile: 'fitcoach.profile',
   water: 'fitcoach.water',
   activity: 'fitcoach.activity',
+  syncBase: 'fitcoach.syncBase',
   reminders: 'fitcoach.reminders',
   checks: 'fitcoach.checks',
   guide: 'fitcoach.guide',
@@ -56,6 +58,9 @@ export const storage = {
   saveWater: (water: WaterLog) => write(KEYS.water, water),
   loadActivity: () => read<ActivityLog>(KEYS.activity, {}),
   saveActivity: (activity: ActivityLog) => write(KEYS.activity, activity),
+  /** Lo último que se vio en la cuenta de lo que se junta campo por campo (`mergeSynced`); sin esto, gana el teléfono. */
+  loadSyncBase: () => read<Partial<SyncedSettings> | undefined>(KEYS.syncBase, undefined),
+  saveSyncBase: (base: Partial<SyncedSettings>) => write(KEYS.syncBase, base),
   loadReminders: () => read<ReminderSettings>(KEYS.reminders, DEFAULT_REMINDERS, (stored) => withReminderDefaults(stored as Partial<ReminderSettings>)),
   saveReminders: (settings: ReminderSettings) => write(KEYS.reminders, settings),
   loadChecks: () => read<BodyCheck[]>(KEYS.checks, []),
